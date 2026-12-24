@@ -237,7 +237,7 @@ Anoints(cHWND := "")
 	}
 
 	toggle := !toggle, GUI_name := "anoints" toggle, margin := settings.anoints.fWidth//2
-	Gui, %GUI_name%: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDhwnd_anoints"
+	Gui, %GUI_name%: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +Border   HWNDhwnd_anoints"
 	Gui, %GUI_name%: Font, % "s" settings.anoints.fSize " cWhite", % vars.system.font
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Margin, % (margin0 := settings.anoints.fWidth), % settings.anoints.fWidth

@@ -1473,70 +1473,50 @@
   ],
   "idols": [
     [
-      243,
-      176,
-      "tab_runes1"
-    ],
-    [
-      326,
-      0,
-      "tab_runes2"
-    ],
-    [
-      409,
-      0,
-      "tab_soulcores"
-    ],
-    [
-      491,
-      0,
-      "tab_idols"
-    ],
-    [
       94,
       300,
       "snake idol",
       "snake-idol"
     ],
     [
-      0,
-      0,
+      184,
+      300,
       "primate idol",
       "primate-idol"
     ],
     [
-      0,
-      0,
+      274,
+      300,
       "owl idol",
       "owl-idol"
     ],
     [
-      0,
-      0,
+      364,
+      300,
       "cat idol",
       "cat-idol"
     ],
     [
-      0,
-      0,
+      454,
+      300,
       "wolf idol",
       "wolf-idol"
     ],
     [
-      0,
-      0,
+      544,
+      300,
       "boar idol",
       "boar-idol"
     ],
     [
-      0,
-      0,
+      634,
+      300,
       "bear idol",
       "bear-idol"
     ],
     [
-      0,
-      0,
+      724,
+      300,
       "ox idol",
       "ox-idol"
     ],
@@ -1547,16 +1527,34 @@
       "stag-idol"
     ],
     [
-      0,
-      0,
+      274,
+      408,
       "rabbit idol",
       "rabbit-idol"
     ],
     [
-      0,
-      0,
+      364,
+      408,
       "fox idol",
       "fox-idol"
+    ],
+    [
+      454,
+      408,
+      "panther idol",
+      "panther-idol"
+    ],
+    [
+      544,
+      408,
+      "stoat idol",
+      "stoat-idol"
+    ],
+    [
+      634,
+      408,
+      "hawk idol",
+      "hawk-idol"
     ],
     [
       139,
@@ -1565,38 +1563,38 @@
       "idol-of-sirrius"
     ],
     [
-      0,
-      0,
+      229,
+      561,
       "idol of thruldana",
       "idol-of-thruldana"
     ],
     [
-      0,
-      0,
+      319,
+      561,
       "idol of grold",
       "idol-of-grold"
     ],
     [
-      0,
-      0,
+      409,
+      561,
       "idol of eeshta",
       "idol-of-eeshta"
     ],
     [
-      0,
-      0,
+      499,
+      561,
       "idol of egrin",
       "idol-of-egrin"
     ],
     [
-      0,
-      0,
+      589,
+      561,
       "idol of maxarius",
       "idol-of-maxarius"
     ],
     [
-      0,
-      0,
+      679,
+      561,
       "idol of ralakesh",
       "idol-of-ralakesh"
     ],
@@ -1607,38 +1605,38 @@
       "idol-of-greust"
     ],
     [
-      0,
-      0,
+      229,
+      714,
       "idol of yeena",
       "idol-of-yeena"
     ],
     [
-      0,
-      0,
+      319,
+      714,
       "idol of eramir",
       "idol-of-eramir"
     ],
     [
-      0,
-      0,
+      409,
+      714,
       "idol of oak",
       "idol-of-oak"
     ],
     [
-      0,
-      0,
+      499,
+      714,
       "idol of alira",
       "idol-of-alira"
     ],
     [
-      0,
-      0,
+      589,
+      714,
       "idol of kraityn",
       "idol-of-kraityn"
     ],
     [
-      0,
-      0,
+      679,
+      714,
       "idol of silk",
       "idol-of-silk"
     ],
@@ -1649,14 +1647,14 @@
       "idol-of-the-sycophant"
     ],
     [
-      0,
-      0,
+      409,
+      867,
       "idol of the martyr",
       "idol-of-the-martyr"
     ],
     [
-      0,
-      0,
+      499,
+      867,
       "idol of the pharisee",
       "idol-of-the-pharisee"
     ]
@@ -1863,76 +1861,56 @@
   ],
   "runes1": [
     [
-      243,
-      176,
-      "tab_runes1"
-    ],
-    [
-      326,
-      0,
-      "tab_runes2"
-    ],
-    [
-      409,
-      0,
-      "tab_soulcores"
-    ],
-    [
-      491,
-      0,
-      "tab_idols"
-    ],
-    [
       49,
       268,
       "lesser desert rune",
       "lesser-desert-rune"
     ],
     [
-      0,
-      0,
+      129,
+      268,
       "desert rune",
       "desert-rune"
     ],
     [
-      0,
-      0,
+      209,
+      268,
       "greater desert rune",
       "greater-desert-rune"
     ],
     [
       328,
-      0,
+      268,
       "lesser glacial rune",
       "lesser-glacial-rune"
     ],
     [
-      0,
-      0,
+      408,
+      268,
       "glacial rune",
       "glacial-rune"
     ],
     [
-      0,
-      0,
+      488,
+      268,
       "greater glacial rune",
       "greater-glacial-rune"
     ],
     [
       607,
-      0,
+      268,
       "lesser storm rune",
       "lesser-storm-rune"
     ],
     [
-      0,
-      0,
+      687,
+      268,
       "storm rune",
       "storm-rune"
     ],
     [
-      0,
-      0,
+      767,
+      268,
       "greater storm rune",
       "greater-storm-rune"
     ],
@@ -1943,50 +1921,50 @@
       "lesser-iron-rune"
     ],
     [
-      0,
-      0,
+      129,
+      358,
       "iron rune",
       "iron-rune"
     ],
     [
-      0,
-      0,
+      209,
+      358,
       "greater iron rune",
       "greater-iron-rune"
     ],
     [
       328,
-      0,
+      358,
       "lesser body rune",
       "lesser-body-rune"
     ],
     [
-      0,
-      0,
+      408,
+      358,
       "body rune",
       "body-rune"
     ],
     [
-      0,
-      0,
+      488,
+      358,
       "greater body rune",
       "greater-body-rune"
     ],
     [
       607,
-      0,
+      358,
       "lesser mind rune",
       "lesser-mind-rune"
     ],
     [
-      0,
-      0,
+      687,
+      358,
       "mind rune",
       "mind-rune"
     ],
     [
-      0,
-      0,
+      767,
+      358,
       "greater mind rune",
       "greater-mind-rune"
     ],
@@ -1997,50 +1975,50 @@
       "lesser-rebirth-rune"
     ],
     [
-      0,
-      0,
+      129,
+      448,
       "rebirth rune",
       "rebirth-rune"
     ],
     [
-      0,
-      0,
+      209,
+      448,
       "greater rebirth rune",
       "greater-rebirth-rune"
     ],
     [
       328,
-      0,
+      448,
       "lesser inspiration rune",
       "lesser-inspiration-rune"
     ],
     [
-      0,
-      0,
+      408,
+      448,
       "inspiration rune",
       "inspiration-rune"
     ],
     [
-      0,
-      0,
+      488,
+      448,
       "greater inspiration rune",
       "greater-inspiration-rune"
     ],
     [
       607,
-      0,
+      448,
       "lesser stone rune",
       "lesser-stone-rune"
     ],
     [
-      0,
-      0,
+      687,
+      448,
       "stone rune",
       "stone-rune"
     ],
     [
-      0,
-      0,
+      767,
+      448,
       "greater stone rune",
       "greater-stone-rune"
     ],
@@ -2051,50 +2029,50 @@
       "lesser-robust-rune"
     ],
     [
-      0,
-      0,
+      129,
+      538,
       "robust rune",
       "robust-rune"
     ],
     [
-      0,
-      0,
+      209,
+      538,
       "greater robust rune",
       "greater-robust-rune"
     ],
     [
       328,
-      0,
+      538,
       "lesser adept rune",
       "lesser-adept-rune"
     ],
     [
-      0,
-      0,
+      408,
+      538,
       "adept rune",
       "adept-rune"
     ],
     [
-      0,
-      0,
+      488,
+      538,
       "greater adept rune",
       "greater-adept-rune"
     ],
     [
       607,
-      0,
+      538,
       "lesser resolve rune",
       "lesser-resolve-rune"
     ],
     [
-      0,
-      0,
+      687,
+      538,
       "resolve rune",
       "resolve-rune"
     ],
     [
-      0,
-      0,
+      767,
+      538,
       "greater resolve rune",
       "greater-resolve-rune"
     ],
@@ -2105,32 +2083,32 @@
       "lesser-ward-rune"
     ],
     [
-      0,
-      0,
+      268,
+      628,
       "ward rune",
       "ward-rune"
     ],
     [
-      0,
-      0,
+      348,
+      628,
       "greater ward rune",
       "greater-ward-rune"
     ],
     [
       467,
-      0,
+      628,
       "lesser charging rune",
       "lesser-charging-rune"
     ],
     [
-      0,
-      0,
+      547,
+      628,
       "charging rune",
       "charging-rune"
     ],
     [
-      0,
-      0,
+      627,
+      628,
       "greater charging rune",
       "greater-charging-rune"
     ],
@@ -2142,37 +2120,37 @@
     ],
     [
       139,
-      0,
+      736,
       "greater rune of tithing",
       "greater-rune-of-tithing"
     ],
     [
       229,
-      0,
+      736,
       "greater rune of alacrity",
       "greater-rune-of-alacrity"
     ],
     [
       319,
-      0,
+      736,
       "greater rune of nobility",
       "greater-rune-of-nobility"
     ],
     [
       589,
-      0,
+      736,
       "farrul's rune of the hunt",
       "farruls-rune-of-the-hunt"
     ],
     [
       679,
-      0,
+      736,
       "thane myrk's rune of summer",
       "thane-myrks-rune-of-summer"
     ],
     [
       769,
-      0,
+      736,
       "lady hestra's rune of winter",
       "lady-hestras-rune-of-winter"
     ],
@@ -2184,49 +2162,49 @@
     ],
     [
       139,
-      0,
+      826,
       "fenumus' rune of agony",
       "fenumus-rune-of-agony"
     ],
     [
       229,
-      0,
+      826,
       "thane girt's rune of wildness",
       "thane-girts-rune-of-wildness"
     ],
     [
       319,
-      0,
+      826,
       "hedgewitch assandra's rune of wisdom",
       "hedgewitch-assandras-rune-of-wisdom"
     ],
     [
       409,
-      0,
+      826,
       "saqawal's rune of the sky",
       "saqawals-rune-of-the-sky"
     ],
     [
       499,
-      0,
+      826,
       "the greatwolf's rune of willpower",
       "the-greatwolfs-rune-of-willpower"
     ],
     [
       589,
-      0,
+      826,
       "craiceann's rune of recovery",
       "craiceanns-rune-of-recovery"
     ],
     [
       679,
-      0,
+      826,
       "craiceann's rune of warding",
       "craiceanns-rune-of-warding"
     ],
     [
       769,
-      0,
+      826,
       "countess seske's rune of archery",
       "countess-seskes-rune-of-archery"
     ],
@@ -2238,74 +2216,54 @@
     ],
     [
       139,
-      0,
+      916,
       "saqawal's rune of memory",
       "saqawals-rune-of-memory"
     ],
     [
       229,
-      0,
+      916,
       "the greatwolf's rune of claws",
       "the-greatwolfs-rune-of-claws"
     ],
     [
       319,
-      0,
+      916,
       "courtesan mannan's rune of cruelty",
       "courtesan-mannans-rune-of-cruelty"
     ],
     [
       409,
-      0,
+      916,
       "thane grannell's rune of mastery",
       "thane-grannells-rune-of-mastery"
     ],
     [
       499,
-      0,
+      916,
       "fenumus' rune of spinning",
       "fenumus-rune-of-spinning"
     ],
     [
       589,
-      0,
+      916,
       "fenumus' rune of draining",
       "fenumus-rune-of-draining"
     ],
     [
       679,
-      0,
+      916,
       "farrul's rune of grace",
       "farruls-rune-of-grace"
     ],
     [
       769,
-      0,
+      916,
       "farrul's rune of the chase",
       "farruls-rune-of-the-chase"
     ]
   ],
   "runes2": [
-    [
-      243,
-      176,
-      "tab_runes1"
-    ],
-    [
-      326,
-      0,
-      "tab_runes2"
-    ],
-    [
-      409,
-      0,
-      "tab_soulcores"
-    ],
-    [
-      491,
-      0,
-      "tab_idols"
-    ],
     [
       49,
       268,
@@ -2313,50 +2271,50 @@
       "warding-rune-of-reinforcement"
     ],
     [
-      0,
-      0,
+      139,
+      268,
       "warding rune of protection",
       "warding-rune-of-protection"
     ],
     [
-      0,
-      0,
+      229,
+      268,
       "warding rune of disintegration",
       "warding-rune-of-disintegration"
     ],
     [
-      0,
-      0,
+      319,
+      268,
       "warding rune of symbiosis",
       "warding-rune-of-symbiosis"
     ],
     [
-      0,
-      0,
+      409,
+      268,
       "warding rune of stability",
       "warding-rune-of-stability"
     ],
     [
-      0,
-      0,
+      499,
+      268,
       "warding rune of glancing",
       "warding-rune-of-glancing"
     ],
     [
-      0,
-      0,
+      589,
+      268,
       "warding rune of armature",
       "warding-rune-of-armature"
     ],
     [
-      0,
-      0,
+      679,
+      268,
       "warding rune of obsession",
       "warding-rune-of-obsession"
     ],
     [
-      0,
-      0,
+      769,
+      268,
       "warding rune of equinox",
       "warding-rune-of-equinox"
     ],
@@ -2367,44 +2325,44 @@
       "warding-rune-of-desperation"
     ],
     [
-      0,
-      0,
+      139,
+      358,
       "warding rune of courage",
       "warding-rune-of-courage"
     ],
     [
-      0,
-      0,
+      229,
+      358,
       "warding rune of nourishment",
       "warding-rune-of-nourishment"
     ],
     [
-      0,
-      0,
+      319,
+      358,
       "warding rune of heart",
       "warding-rune-of-heart"
     ],
     [
-      0,
-      0,
+      409,
+      358,
       "warding rune of annihilation",
       "warding-rune-of-annihilation"
     ],
     [
-      0,
-      0,
+      499,
+      358,
       "warding rune of salvaging",
       "warding-rune-of-salvaging"
     ],
     [
       634,
-      0,
+      358,
       "warding rune of bodyguards",
       "warding-rune-of-bodyguards"
     ],
     [
-      0,
-      0,
+      724,
+      358,
       "warding rune of hollowing",
       "warding-rune-of-hollowing"
     ],
@@ -2415,50 +2373,50 @@
       "ancient-rune-of-splinters"
     ],
     [
-      0,
-      0,
+      139,
+      457,
       "ancient rune of dueling",
       "ancient-rune-of-dueling"
     ],
     [
-      0,
-      0,
+      229,
+      457,
       "ancient rune of the titan",
       "ancient-rune-of-the-titan"
     ],
     [
-      0,
-      0,
+      319,
+      457,
       "ancient rune of shattering",
       "ancient-rune-of-shattering"
     ],
     [
-      0,
-      0,
+      409,
+      457,
       "ancient rune of prowess",
       "ancient-rune-of-prowess"
     ],
     [
-      0,
-      0,
+      499,
+      457,
       "ancient rune of control",
       "ancient-rune-of-control"
     ],
     [
-      0,
-      0,
+      589,
+      457,
       "ancient rune of discovery",
       "ancient-rune-of-discovery"
     ],
     [
-      0,
-      0,
+      679,
+      457,
       "ancient rune of decay",
       "ancient-rune-of-decay"
     ],
     [
-      0,
-      0,
+      769,
+      457,
       "ancient rune of witchcraft",
       "ancient-rune-of-witchcraft"
     ],
@@ -2469,46 +2427,40 @@
       "ancient-rune-of-the-horde"
     ],
     [
-      0,
-      0,
+      139,
+      547,
       "ancient rune of animosity",
       "ancient-rune-of-animosity"
     ],
     [
-      0,
-      0,
+      229,
+      547,
       "ancient rune of detonation",
       "ancient-rune-of-detonation"
     ],
     [
-      0,
-      0,
+      319,
+      547,
       "ancient rune of retaliation",
       "ancient-rune-of-retaliation"
     ],
     [
-      0,
-      0,
+      409,
+      547,
       "ancient rune of extraction",
       "ancient-rune-of-extraction"
     ],
     [
-      0,
-      0,
+      499,
+      547,
       "ancient rune of blades",
       "ancient-rune-of-blades"
     ],
     [
-      0,
-      0,
+      589,
+      547,
       "ancient rune of mechanism",
       "ancient-rune-of-mechanism"
-    ],
-    [
-      499,
-      0,
-      "rune of vitality",
-      "rune-of-vitality"
     ],
     [
       49,
@@ -2517,50 +2469,50 @@
       "rune-of-vitality"
     ],
     [
-      0,
-      0,
+      139,
+      637,
       "rune of the hunt",
       "rune-of-the-hunt"
     ],
     [
-      0,
-      0,
+      229,
+      637,
       "rune of liberation",
       "rune-of-acrobatics"
     ],
     [
-      0,
-      0,
+      319,
+      637,
       "rune of culmination",
       "rune-of-culmination"
     ],
     [
-      0,
-      0,
+      409,
+      637,
       "rune of renown",
       "rune-of-renown"
     ],
     [
-      0,
-      0,
+      499,
+      637,
       "rune of accumulation",
       "rune-of-accumulation"
     ],
     [
-      0,
-      0,
+      589,
+      637,
       "rune of foundations",
       "rune-of-foundations"
     ],
     [
-      0,
-      0,
+      679,
+      637,
       "rune of the prism",
       "rune-of-the-prism"
     ],
     [
-      0,
-      0,
+      769,
+      637,
       "rune of the blossom",
       "rune-of-the-blossom"
     ],
@@ -2571,20 +2523,20 @@
       "rune-of-consistency"
     ],
     [
-      0,
-      0,
+      139,
+      727,
       "rune of reach",
       "rune-of-reach"
     ],
     [
-      0,
-      0,
+      229,
+      727,
       "rune of vital flame",
       "rune-of-vital-flame"
     ],
     [
-      0,
-      0,
+      319,
+      727,
       "rune of confrontation",
       "rune-of-confrontation"
     ],
@@ -2595,38 +2547,38 @@
       "passion-of-aldur"
     ],
     [
-      0,
-      0,
+      229,
+      826,
       "breath of aldur",
       "breath-of-aldur"
     ],
     [
-      0,
-      0,
+      319,
+      826,
       "ire of aldur",
       "ire-of-aldur"
     ],
     [
-      0,
-      0,
+      409,
+      826,
       "betrayal of aldur",
       "betrayal-of-aldur"
     ],
     [
-      0,
-      0,
+      499,
+      826,
       "serle's triumph",
       "serles-triumph"
     ],
     [
-      0,
-      0,
+      589,
+      826,
       "cadigan's epiphany",
       "cadigans-epiphany"
     ],
     [
-      0,
-      0,
+      679,
+      826,
       "astrid's creativity",
       "astrids-creativity"
     ],
@@ -2637,69 +2589,49 @@
       "uhtreds-sidereus"
     ],
     [
-      0,
-      0,
+      139,
+      916,
       "kolr's hunt",
       "kolrs-hunt"
     ],
     [
-      0,
-      0,
+      229,
+      916,
       "vorana's carnage",
       "voranas-carnage"
     ],
     [
-      0,
-      0,
+      319,
+      916,
       "thrud's might",
       "thruds-might"
     ],
     [
-      0,
-      0,
+      409,
+      916,
       "medved's tending",
       "medveds-tending"
     ],
     [
-      0,
-      0,
+      499,
+      916,
       "katla's gloom",
       "katlas-gloom"
     ],
     [
-      0,
-      0,
+      589,
+      916,
       "masterwork rune",
       "masterwork-rune"
     ],
     [
       769,
-      0,
+      916,
       "aldur's legacy",
       "aldurs-legacy"
     ]
   ],
   "soulcores": [
-    [
-      243,
-      176,
-      "tab_runes1"
-    ],
-    [
-      326,
-      0,
-      "tab_runes2"
-    ],
-    [
-      409,
-      0,
-      "tab_soulcores"
-    ],
-    [
-      491,
-      0,
-      "tab_idols"
-    ],
     [
       94,
       282,
@@ -2707,44 +2639,44 @@
       "soul-core-of-topotante"
     ],
     [
-      0,
-      0,
+      184,
+      282,
       "soul core of tacati",
       "soul-core-of-tacati"
     ],
     [
-      0,
-      0,
+      274,
+      282,
       "soul core of opiloti",
       "soul-core-of-opiloti"
     ],
     [
-      0,
-      0,
+      364,
+      282,
       "soul core of jiquani",
       "soul-core-of-jiquani"
     ],
     [
-      0,
-      0,
+      454,
+      282,
       "soul core of zalatl",
       "soul-core-of-zalatl"
     ],
     [
-      0,
-      0,
+      544,
+      282,
       "soul core of citaqualotl",
       "soul-core-of-citaqualotl"
     ],
     [
-      0,
-      0,
+      634,
+      282,
       "soul core of puhuarte",
       "soul-core-of-puhuarte"
     ],
     [
-      0,
-      0,
+      724,
+      282,
       "soul core of tzamoto",
       "soul-core-of-tzamoto"
     ],
@@ -2755,44 +2687,44 @@
       "soul-core-of-xopec"
     ],
     [
-      0,
-      0,
+      184,
+      372,
       "soul core of quipolatl",
       "soul-core-of-quipolatl"
     ],
     [
-      0,
-      0,
+      274,
+      372,
       "soul core of ticaba",
       "soul-core-of-ticaba"
     ],
     [
-      0,
-      0,
+      364,
+      372,
       "soul core of atmohua",
       "soul-core-of-atmohua"
     ],
     [
-      0,
-      0,
+      454,
+      372,
       "soul core of cholotl",
       "soul-core-of-cholotl"
     ],
     [
-      0,
-      0,
+      544,
+      372,
       "soul core of zantipi",
       "soul-core-of-zantipi"
     ],
     [
-      0,
-      0,
+      634,
+      372,
       "soul core of azcapa",
       "soul-core-of-azcapa"
     ],
     [
-      0,
-      0,
+      724,
+      372,
       "soul core of vizoma",
       "soul-core-of-vizoma"
     ],
@@ -2803,44 +2735,44 @@
       "atmohuas-soul-core-of-retreat"
     ],
     [
-      0,
-      0,
+      184,
+      488,
       "hayoxi's soul core of heatproofing",
       "hayoxis-soul-core-of-heatproofing"
     ],
     [
-      0,
-      0,
+      274,
+      488,
       "zalatl's soul core of insulation",
       "zalatls-soul-core-of-insulation"
     ],
     [
-      0,
-      0,
+      364,
+      488,
       "topotante's soul core of dampening",
       "topotantes-soul-core-of-dampening"
     ],
     [
-      0,
-      0,
+      454,
+      488,
       "cholotl's soul core of war",
       "cholotls-soul-core-of-war"
     ],
     [
-      0,
-      0,
+      544,
+      488,
       "quipolatl's soul core of flow",
       "quipolatls-soul-core-of-flow"
     ],
     [
-      0,
-      0,
+      634,
+      488,
       "tzamoto's soul core of ferocity",
       "tzamotos-soul-core-of-ferocity"
     ],
     [
-      0,
-      0,
+      724,
+      488,
       "uromoti's soul core of attenuation",
       "uromotis-soul-core-of-attenuation"
     ],
@@ -2851,142 +2783,246 @@
       "opilotis-soul-core-of-assault"
     ],
     [
-      0,
-      0,
+      229,
+      578,
       "guatelitzi's soul core of endurance",
       "guatelitzis-soul-core-of-endurance"
     ],
     [
-      0,
-      0,
+      319,
+      578,
       "xopec's soul core of power",
       "xopecs-soul-core-of-power"
     ],
     [
-      0,
-      0,
+      409,
+      578,
       "estazunti's soul core of convalescence",
       "estazuntis-soul-core-of-convalescence"
     ],
     [
-      0,
-      0,
+      499,
+      578,
       "tacati's soul core of affliction",
       "tacatis-soul-core-of-affliction"
     ],
     [
-      0,
-      0,
+      589,
+      578,
       "xipocado's soul core of dominion",
       "xipocados-soul-core-of-dominion"
     ],
     [
-      0,
-      0,
+      679,
+      578,
       "citaqualotl's soul core of foulness",
       "citaqualotls-soul-core-of-foulness"
     ],
     [
       139,
       696,
-      "jiquanis soul core of automation",
+      "jiquani's soul core of automation",
       "jiquanis-soul-core-of-automation"
     ],
     [
-      0,
-      0,
-      "jiquanis soul core of malediction",
+      229,
+      696,
+      "jiquani's soul core of malediction",
       "jiquanis-soul-core-of-malediction"
     ],
     [
-      0,
-      0,
-      "jiquanis soul core of targeting",
+      319,
+      696,
+      "jiquani's soul core of targeting",
       "jiquanis-soul-core-of-targeting"
     ],
     [
-      0,
-      0,
-      "jiquanis soul core of rallying",
+      409,
+      696,
+      "jiquani's soul core of rallying",
       "jiquanis-soul-core-of-rallying"
     ],
     [
-      0,
-      0,
-      "jiquanis soul core of radiance",
+      499,
+      696,
+      "jiquani's soul core of radiance",
       "jiquanis-soul-core-of-radiance"
     ],
     [
-      0,
-      0,
-      "jiquanis soul core of severing",
+      589,
+      696,
+      "jiquani's soul core of severing",
       "jiquanis-soul-core-of-severing"
     ],
     [
-      0,
-      0,
-      "jiquanis soul core of rippling",
+      679,
+      696,
+      "jiquani's soul core of rippling",
       "jiquanis-soul-core-of-rippling"
     ],
     [
       184,
       786,
-      "jiquanis soul core of quaking",
+      "jiquani's soul core of quaking",
       "jiquanis-soul-core-of-quaking"
     ],
     [
-      0,
-      0,
-      "jiquanis soul core of munitions",
+      274,
+      786,
+      "jiquani's soul core of munitions",
       "jiquanis-soul-core-of-munitions"
     ],
     [
-      0,
-      0,
-      "jiquanis soul core of snares",
+      364,
+      786,
+      "jiquani's soul core of snares",
       "jiquanis-soul-core-of-snares"
     ],
     [
-      0,
-      0,
-      "jiquanis soul core of abundance",
+      454,
+      786,
+      "jiquani's soul core of abundance",
       "jiquanis-soul-core-of-abundance"
     ],
     [
-      0,
-      0,
-      "jiquanis soul core of squalls",
+      544,
+      786,
+      "jiquani's soul core of squalls",
       "jiquanis-soul-core-of-squalls"
     ],
     [
-      0,
-      0,
-      "jiquanis soul core of thundering",
+      634,
+      786,
+      "jiquani's soul core of thundering",
       "jiquanis-soul-core-of-thundering"
     ],
     [
       274,
       902,
-      "atziris soul core of devotion",
+      "atziri's soul core of devotion",
       "atziris-soul-core-of-devotion"
     ],
     [
-      0,
-      0,
-      "atziris soul core of vitality",
+      364,
+      902,
+      "atziri's soul core of vitality",
       "atziris-soul-core-of-vitality"
     ],
     [
-      0,
-      0,
-      "atziris soul core of alacrity",
+      454,
+      902,
+      "atziri's soul core of alacrity",
       "atziris-soul-core-of-alacrity"
     ],
     [
-      0,
-      0,
-      "atziris soul core of inoculation",
+      544,
+      902,
+      "atziri's soul core of inoculation",
       "atziris-soul-core-of-inoculation"
+    ]
+  ],
+  "ancientaugments": [
+    [
+      274,
+      286,
+      "amanamu's gaze",
+      "amanamus-gaze"
+    ],
+    [
+      364,
+      286,
+      "tecrod's gaze",
+      "tecrods-gaze"
+    ],
+    [
+      454,
+      286,
+      "kurgal's gaze",
+      "kurgals-gaze"
+    ],
+    [
+      544,
+      286,
+      "ulaman's gaze",
+      "ulamans-gaze"
+    ],
+    [
+      274,
+      439,
+      "guatelitzi's thesis",
+      "guatelitzis-thesis"
+    ],
+    [
+      364,
+      439,
+      "citaqualotl's thesis",
+      "citaqualotls-thesis"
+    ],
+    [
+      454,
+      439,
+      "jiquani's thesis",
+      "jiquanis-thesis"
+    ],
+    [
+      544,
+      439,
+      "quipolatl's thesis",
+      "quipolatls-thesis"
+    ],
+    [
+      409,
+      592,
+      "raven-touched shard",
+      "raven-touched-shard"
+    ],
+    [
+      274,
+      745,
+      "emergent vigour",
+      "emergent-vigour"
+    ],
+    [
+      364,
+      745,
+      "emergent possibility",
+      "emergent-possibility"
+    ],
+    [
+      454,
+      745,
+      "emergent protection",
+      "emergent-protection"
+    ],
+    [
+      544,
+      745,
+      "emergent instinct",
+      "emergent-instinct"
+    ],
+    [
+      274,
+      898,
+      "carved cunning",
+      "carved-cunning"
+    ],
+    [
+      364,
+      898,
+      "carved majesty",
+      "carved-majesty"
+    ],
+    [
+      454,
+      898,
+      "carved mischief",
+      "carved-mischief"
+    ],
+    [
+      544,
+      898,
+      "carved tenacity",
+      "carved-tenacity"
     ]
   ]
 }

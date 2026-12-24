@@ -1,4 +1,5 @@
 ﻿#NoEnv
+#NoTrayIcon
 #SingleInstance Force
 #Requires AutoHotkey >=1.1.36 <2 64-bit
 #InstallKeybdHook
@@ -27,7 +28,7 @@ SetTitleMatchMode, 2
 SetBatchLines, -1
 OnExit("Exit")
 Menu, Tray, Tip, Exile UI
-Menu, Tray, Icon, img\GUI\tray.ico
+; Exile UI settings are available through F2.
 
 vars := {"general": {"runcheck": A_TickCount}, "logging": FileExist("data\log.txt"), "MainThread": 1, "news": {}, "update": [0]}, LLK_Log("waiting for valid game-clients...")
 timeout := [LLK_IniRead("ini\config.ini", "settings", "kill script", 1), LLK_IniRead("ini\config.ini", "settings", "kill-timeout", 1)]
@@ -105,7 +106,10 @@ SetTimer, Loop_main, 50
 vars.system.timeout := 0
 LLK_Log("waiting for focus on client-window...")
 If !settings.general.dev
+{
+	WinActivate, ahk_group poe_window
 	WinWaitActive, ahk_group poe_window
+}
 Else
 {
 	WinWaitActive, ahk_group poe_ahk_window
@@ -121,6 +125,7 @@ If (check := LLK_IniRead("ini" vars.poe_version "\config.ini", "versions", "relo
 	IniDelete, % "ini" vars.poe_version "\config.ini", Versions, reload settings
 }
 LLK_Log("+++ tool is running +++")
+SetTimer, LinuxPaint, 250
 
 Menu, Tray, Add
 Menu, Tray, Add, Settings, Settings_menu
@@ -129,6 +134,7 @@ For key, val in vars.addons.list
 	func := val.info.classname, vars.addons.list[key].func := new %func%(val.info.name)
 Return
 
+#Include %A_ScriptDir%\..\integration\linux-hotkeys.ahk
 #Include modules\_functions.ahk
 #Include modules\act-decoder.ahk
 #Include modules\anoints.ahk
@@ -622,6 +628,14 @@ Init_general()
 	Else vars.leagues := {"sc":{"ssf":{"standard":"Solo Self-Found"},"trade":{"standard":"Standard"}},"hc":{"ssf":{"standard":"Hardcore SSF"},"trade":{"standard":"Hardcore"}}}
 
 	settings.general.league0 := StrSplit("sc|trade" (vars.poe_version ? "" : "|normal") "|standard", "|")
+	If vars.poe_version && Blank(ini.settings.league) && FileExist(vars.system.config)
+	{
+		IniRead, selectedLeague, % vars.system.config, UI, league_selected, %A_Space%
+		For mode, leagues in vars.leagues
+			For key, name in leagues.trade
+				If (name = selectedLeague)
+					ini.settings.league := mode "|trade|" key
+	}
 	settings.general.league := league := !Blank(check := ini.settings.league) ? StrSplit(check, "|", " ", 4) : settings.general.league0.Clone()
 	If !vars.poe_version && !vars.leagues[league.1][league.2][league.3][league.4] || vars.poe_version && !vars.leagues[league.1][league.2][league.3]
 		settings.general.league := settings.general.league0.Clone()
@@ -989,6 +1003,8 @@ Loop_main()
 	If !vars.general.drag && (vars.general.wMouse != vars.hwnd.settings.main) && vars.hwnd.stash.main && !vars.stash.wait && !vars.stash.enter && (vars.stash.GUI || WinExist("ahk_id " vars.hwnd.stash.main)) && WinActive("ahk_group poe_ahk_window") && LLK_IsBetween(vars.general.xMouse, vars.client.x + offsets.1, vars.client.x + vars.stash.width + offsets.1) && LLK_IsBetween(vars.general.yMouse, vars.client.y + offsets.2, vars.client.y + vars.client.h + offsets.2)
 	{
 		tab := vars.stash.active
+		If vars.stash.resetHover
+			stashhover := {}, vars.stash.resetHover := 0
 		If !stashhover.exact || (vars.general.xMouse "," vars.general.yMouse != stashhover.exact)
 		&& !(LLK_IsBetween(vars.general.xMouse, stashhover.x1, stashhover.x2) && LLK_IsBetween(vars.general.yMouse, stashhover.y1, stashhover.y2))
 		{
@@ -1002,10 +1018,17 @@ Loop_main()
 					exception1 := LLK_PatternMatch(item, "", ["potent", "powerful", "prime"]) ? 1 : 0, exception2 := LLK_PatternMatch(item, "", ["powerful", "prime"]) ? 1 : 0
 				x1 := vars.client.x + val.coords.1 + offsets.1, x2 := vars.client.x + val.coords.1 + offsets.1 + (exception2 ? vars.client.h * (1/12) : box * (!vars.poe_version && InStr(item, "tab_") ? 4.5 : 1))
 				y1 := vars.client.y + val.coords.2 + offsets.2, y2 := vars.client.y + val.coords.2 + offsets.2 + (exception1 ? vars.client.h * (1/12) : box)
+				If vars.poe_version && ((tab = "breach" && val.ID = "breachlord-sac") || (tab = "ritual" && val.ID = "head-of-the-king"))
+				{
+					x1 -= box//2, x2 += box//2
+					If (tab = "breach")
+						y1 -= box
+				}
 				If LLK_IsBetween(vars.general.xMouse, x1, x2) && LLK_IsBetween(vars.general.yMouse, y1, y2)
 				{
 					stashhover := {"x1": x1, "x2": x2, "y1": y1, "y2": y2}
-					vars.stash.hover := item, Stash("refresh")
+					vars.stash.hover := (InStr(item, "tab_") || vars.hwnd.stash.HasKey(item)) ? item : ""
+					Stash("refresh")
 					Break
 				}
 			}
@@ -1231,7 +1254,7 @@ Startup()
 	{
 		Run, % """" A_AhkPath """ """ A_ScriptDir "\modules\_secondary thread.ahk""", % A_ScriptDir, UseErrorLevel, PID
 		If PID
-			WinWait, ahk_pid %PID%,, 1.5
+			WinWait, ahk_pid %PID%,, 8
 		vars.general.MultiThreading := ErrorLevel ? 0 : 1, vars.general.bThread := "LLK-UI: B-Thread"
 		string := json.dump({"PID": DllCall("GetCurrentProcessId"), "monitor": vars.monitor.Clone(), "client": vars.client.Clone()})
 		If vars.general.MultiThreading && !StringSend(string)

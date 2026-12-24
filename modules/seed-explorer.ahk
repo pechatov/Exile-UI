@@ -168,7 +168,7 @@ Legion_GUI()
 			vars.legion.nodes[StrReplace(A_LoopField, "ash frost and storm", "ash, frost and storm")] := A_Index, vars.legion.nodes_invert.Push(StrReplace(A_LoopField, "ash frost and storm", "ash, frost and storm"))
 		}
 	toggle := !toggle, GUI_name := "legion" toggle
-	Gui, %GUI_name%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDlegion"
+	Gui, %GUI_name%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow   HWNDlegion"
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Margin, 0, 0
 	Gui, %GUI_name%: Font, % "s"settings.legion.fSize " cWhite", % vars.system.font
@@ -305,7 +305,7 @@ Legion_Hover()
 
 	If vars.general.cMouse && (check || check2) && (vars.legion.tooltip != check) && (vars.legion.tooltip != check2)
 	{
-		Gui, legion_tooltip: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +Border +E0x20 +E0x02000000 +E0x00080000 HWNDtooltip"
+		Gui, legion_tooltip: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +Border +E0x20   HWNDtooltip"
 		Gui, legion_tooltip: Color, 202020
 		Gui, legion_tooltip: Margin, 0, 0
 		Gui, legion_tooltip: Font, % "s"settings.legion.fSize " cWhite", % vars.system.font
@@ -400,7 +400,7 @@ Legion_Tree()
 		DB_Load("legion")
 
 	toggle := !toggle, GUI_name := "tree" toggle
-	Gui, %GUI_name%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDtree +Owner" Gui_Name(vars.hwnd.legion.main)
+	Gui, %GUI_name%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow   HWNDtree +Owner" Gui_Name(vars.hwnd.legion.main)
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Margin, 0, 0
 	Gui, %GUI_name%: Font, % "s"vars.legion.fSize_tree " cWhite bold", % vars.system.font

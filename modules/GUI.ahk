@@ -196,7 +196,7 @@ Gui_DropDownList(object, coord_array, align := "", altsubmit := 0, prev_align :=
 	global vars, settings, json
 
 	type := object.type
-	Gui, DDL: New, -Caption -DPIScale +LastFound +ToolWindow +AlwaysOnTop +E0x02000000 +E0x00080000 HWNDhwnd_ddl, Exile UI: Drop-Down List
+	Gui, DDL: New, -Caption -DPIScale +LastFound +ToolWindow +AlwaysOnTop   HWNDhwnd_ddl, Exile UI: Drop-Down List
 	Gui, DDL: Color, Black
 	WinSet, TransColor, Purple
 	Gui, DDL: Font, % "s" object.fSize " cWhite", % vars.system.font
@@ -322,7 +322,7 @@ Gui_HelpToolTip(HWND_key)
 		Return
 
 	toggle := !toggle, GUI_name := "help_tooltip" toggle, fHeight := settings.general.fHeight
-	Gui, %GUI_name%: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +E0x20 +E0x02000000 +E0x00080000 HWNDtooltip
+	Gui, %GUI_name%: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +E0x20   HWNDtooltip
 	Gui, %GUI_name%: Color, Black
 	WinSet, TransColor, Purple
 	Gui, %GUI_name%: Margin, % fHeight//2, % fHeight//3
@@ -699,7 +699,7 @@ Gui_MsgBox(usecase, title := "exile ui", text := "[]", coords := "[]", choices :
 		vars.MsgBox := {}
 
 	GUI := "MsgBox_" LLK_StringReplace(usecase, [[" ", "_"], ["-", "_"]]), fHeight := settings.general.fHeight
-	Gui, %GUI%: New, -DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow HWNDhwnd_msgbox +E0x02000000 +E0x00080000
+	Gui, %GUI%: New, -DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow HWNDhwnd_msgbox
 	Gui, %GUI%: Color, Black
 	WinSet, TransColor, Purple
 	Gui, %GUI%: Margin, % fHeight//2, % fHeight//3
@@ -764,7 +764,7 @@ Gui_RadialMenu(selection := "", longpress := 0)
 	active := (vars.radial.active = "menu" ? "menu" : "macros"), height := 4 * settings[(active = "menu" ? "general" : "macros")].wMenu, toggle := !toggle, GUI := "radial_menu" toggle
 	vars.radial.click_select := (longpress ? vars.radial.click_select : ""), vars.radial.wait := 1, animations := settings.general.animations
 
-	Gui, %GUI%: New, -DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow HWNDradial_menu +E0x02000000 +E0x00080000
+	Gui, %GUI%: New, -DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow HWNDradial_menu
 	Gui, %GUI%: Color, Purple
 	WinSet, TransColor, % "Purple" (animations.enable && !longpress ? " " animations.trans : "")
 	Gui, %GUI%: Margin, % (margin := Round(height/6)), % margin
@@ -1214,7 +1214,7 @@ LLK_Progress(HWND_bar, key, HWND_control := "", key_wait := 1, reset_state := 0,
 	If Blank(color)
 		color := "Red"
 	start := A_TickCount, val := 0
-	Gui, progress_bar: New, % "-DPIScale +E0x20 +LastFound +AlwaysOnTop +ToolWindow -Caption +E0x02000000 +E0x00080000 HWNDhwnd"
+	Gui, progress_bar: New, % "-DPIScale +E0x20 +LastFound +AlwaysOnTop +ToolWindow -Caption   HWNDhwnd"
 	Gui, progress_bar: Margin, 0, 0
 	WinSet, TransColor, Purple, ahk_id %hwnd%
 	Gui, progress_bar: Add, Progress, % "x0 y0 w" settings.general.fWidth " h" 2*settings.general.fHeight " Vertical Range0-500 HWNDhwnd_bar Background" settings.general.cButtons " c" color
@@ -1288,7 +1288,7 @@ LLK_ToolTip(message, duration := 1, x := "", y := "", name := "", color := "Whit
 	xPos := InStr(x, "+") || InStr(x, "+-") ? vars.general.xMouse + StrReplace(x, "+") : (x != "") ? x : vars.general.xMouse
 	yPos := InStr(y, "+") || InStr(y, "+-") ? vars.general.yMouse + StrReplace(y, "+") : (y != "") ? y : vars.general.yMouse
 
-	Gui, tooltip%name%: New, % "-DPIScale +E0x20 +LastFound +AlwaysOnTop +ToolWindow -Caption +E0x02000000 +E0x00080000 HWNDhwnd"
+	Gui, tooltip%name%: New, % "-DPIScale +E0x20 +LastFound +AlwaysOnTop +ToolWindow -Caption   HWNDhwnd"
 	Gui, tooltip%name%: Color, Black
 	Gui, tooltip%name%: Margin, % settings.general.fHeight//2, % settings.general.fHeight//3
 	WinSet, TransColor, % "Purple" (trans != 255 ? " " trans : "")
@@ -1442,7 +1442,7 @@ RGB_Picker(RGB := "", colors := "", color := "Black")
 	}
 
 	hwnd_GUI := {}, vars.RGB_picker := {"cancel": 0}
-	Gui, RGB_palette: New, -Caption -DPIScale +LastFound +ToolWindow +AlwaysOnTop +Border +E0x02000000 +E0x00080000 HWNDhwnd_palette, Exile UI: RGB-Picker
+	Gui, RGB_palette: New, -Caption -DPIScale +LastFound +ToolWindow +AlwaysOnTop +Border   HWNDhwnd_palette, Exile UI: RGB-Picker
 	Gui, RGB_palette: Color, % color
 	Gui, RGB_palette: Font, % "s" settings.general.fSize " cWhite", % vars.system.font
 	Gui, RGB_palette: Margin, % settings.general.fWidth, % settings.general.fWidth
@@ -1596,7 +1596,7 @@ ToolTip_Mouse(mode := "", timeout := 0)
 	If vars.hwnd.tooltip_mouse.main && !WinExist("ahk_id " vars.hwnd.tooltip_mouse.main) || (name != vars.tooltip_mouse.name)
 	{
 		start := A_TickCount
-		Gui, tooltip_mouse: New, % "-DPIScale +E0x20 +LastFound +AlwaysOnTop +ToolWindow -Caption +Border HWNDhwnd +E0x02000000 +E0x00080000"
+		Gui, tooltip_mouse: New, % "-DPIScale +E0x20 +LastFound +AlwaysOnTop +ToolWindow -Caption +Border HWNDhwnd  "
 		Gui, tooltip_mouse: Color, Black
 		Gui, tooltip_mouse: Margin, % settings.general.fwidth / 2, 0
 		WinSet, Transparent, 255

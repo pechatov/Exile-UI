@@ -198,7 +198,7 @@ Maptracker_DateSelect()
 	WinGetPos, xLogs, yLogs, wLogs, hLogs, % "ahk_id " vars.hwnd.maptracker_logs.main
 	WinGetPos, xButton, yButton,,, % "ahk_id " vars.hwnd.maptracker_logs.date_selected
 	toggle := !toggle, GUI_name := "maptracker_dates" toggle, pick := !pick ? vars.maptracker.active_date : pick
-	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDmaptracker_dates"
+	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow   HWNDmaptracker_dates"
 	Gui, %GUI_name%: Color, 800080
 	WinSet, TransColor, 800080
 	Gui, %GUI_name%: Margin, 0, 0
@@ -412,7 +412,7 @@ Maptracker_Edit(cHWND := "")
 		Maptracker_Logs()
 		Return
 	}
-	Gui, maptracker_edit: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDmaptracker_edit"
+	Gui, maptracker_edit: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow   HWNDmaptracker_edit"
 	Gui, maptracker_edit: Color, Black
 	Gui, maptracker_edit: Margin, 0, 0
 	Gui, maptracker_edit: Font, % "s"settings.maptracker.fSize2 " cBlack", % vars.system.font
@@ -545,7 +545,7 @@ Maptracker_GUI(mode := 0)
 	If wait
 		Return
 	wait := 1, toggle := !toggle, GUI_name := "maptracker" toggle
-	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDmaptracker" (vars.maptracker.pause ? " +E0x20" : "")
+	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border   HWNDmaptracker" (vars.maptracker.pause ? " +E0x20" : "")
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Margin, % settings.maptracker.fWidth/2, 0
 	Gui, %GUI_name%: Font, % "s"settings.maptracker.fSize . (vars.maptracker.pause ? " cGray" : " cWhite"), % vars.system.font
@@ -555,7 +555,7 @@ Maptracker_GUI(mode := 0)
 	vars.hwnd.maptracker.drag := hwnd, tier := !SubStr(vars.maptracker.map.tier, 1, 1) ? SubStr(vars.maptracker.map.tier, 2) : vars.maptracker.map.tier
 	Gui, %GUI_name%: Add, Text, % "Section x0 y0 0x200 h" Ceil(settings.maptracker.fHeight * 1.25) " BackgroundTrans HWNDhwnd" (vars.maptracker.pause ? " cGray" : ""), % Blank(vars.maptracker.map.name) ? " " Lang_Trans("maptracker_idle") " " : " " Lang_Trans("maptracker_tier", 3) tier " " (InStr(vars.maptracker.map.name, ":") ? SubStr(vars.maptracker.map.name, InStr(vars.maptracker.map.name, ":") + 2) : vars.maptracker.map.name) . (vars.maptracker.map.time ? " " FormatSeconds(vars.maptracker.map.time, 0) : "") " "
 	vars.hwnd.maptracker.save := hwnd
-	Gui, %GUI_name%: Add, Progress, % "xp yp wp hp Disabled Vertical Range0-500 BackgroundBlack cGreen HWNDhwnd", 0
+	Gui, %GUI_name%: Add, Progress, % "xp yp wp hp Disabled Range0-500 BackgroundBlack cGreen HWNDhwnd", 0
 	vars.hwnd.maptracker.delbar := hwnd, count := 0
 
 	If settings.maptracker.notes
@@ -600,6 +600,7 @@ Maptracker_GUI(mode := 0)
 
 	Gui, %GUI_name%: Show, NA x10000 y10000
 	WinGetPos,,, w, h, ahk_id %maptracker%
+	GuiControl, %GUI_name%:Move, % vars.hwnd.maptracker.delbar, % "y" (Ceil(settings.maptracker.fHeight * 1.25) - 3) " h3"
 	xPos := Blank(settings.maptracker.xCoord) ? vars.client.x - vars.monitor.x + vars.client.w - Floor(vars.client.h * 0.6155) : (settings.maptracker.xCoord = "center") ? vars.client.xc - w/2 + 1 : settings.maptracker.xCoord
 	xPos := (xPos >= vars.monitor.w / 2) ? xPos - w : xPos
 	yPos := Blank(settings.maptracker.yCoord) ? vars.client.y - vars.monitor.y + vars.client.h : settings.maptracker.yCoord, yPos := (yPos >= vars.monitor.h / 2) ? yPos - h : yPos
@@ -712,7 +713,7 @@ Maptracker_Logs(mode := "")
 	Else vars.maptracker.active_date := Lang_Trans("global_none"), entries := vars.maptracker.entries_copy := entries_copy.Clone()
 
 	toggle := !toggle, GUI_name := "maptracker_logs" toggle
-	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDmaptracker_logs"
+	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border   HWNDmaptracker_logs"
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Margin, -1, -1
 	Gui, %GUI_name%: Font, % "s"settings.maptracker.fSize2 " cWhite", % vars.system.font
@@ -1381,7 +1382,7 @@ Maptracker_LogsTooltip(ini_section, ini_key, cHWND)
 				Return
 		}
 
-		Gui, maptracker_tooltip: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDmaptracker_tooltip"
+		Gui, maptracker_tooltip: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow   HWNDmaptracker_tooltip"
 		Gui, maptracker_tooltip: Color, % settings.maptracker.colors.infopanel
 		Gui, maptracker_tooltip: Margin, 0, 0
 		Gui, maptracker_tooltip: Font, % "s"settings.maptracker.fSize2 " cWhite", % vars.system.font
@@ -1670,7 +1671,7 @@ Maptracker_NoteEdit(cHWND := "", array0 := "", add := "") ;array0 = [xPos, yPos,
 	If IsObject(array0)
 		xTarget := array0.1, yTarget := array0.2
 	toggle := !toggle, GUI_name := "maptrackernotes_edit" toggle
-	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDmaptracker_edit"
+	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow   HWNDmaptracker_edit"
 	Gui, %GUI_name%: Color, Fuchsia
 	WinSet, TransColor, Fuchsia
 	Gui, %GUI_name%: Margin, 0, 0

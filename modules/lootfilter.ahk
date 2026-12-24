@@ -757,7 +757,7 @@ Lootfilter_Editor(cHWND := "")
 	}
 
 	toggle := !toggle, GUI := vars.lootfilter.GUI := "lootfilter_editor" toggle, margin := settings.lootfilter.fWidth//2, background_color := settings.lootfilter.color_background
-	Gui, %GUI%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDhwnd_editor", LLK-UI: lootfilter editor
+	Gui, %GUI%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border   HWNDhwnd_editor", LLK-UI: lootfilter editor
 	Gui, %GUI%: Font, % "s" settings.lootfilter.fSize " cWhite", % vars.system.font
 	Gui, %GUI%: Margin, % -1, % -1
 	Gui, %GUI%: Color, % (accent_color := settings.lootfilter.color_accent)

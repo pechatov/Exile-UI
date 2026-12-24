@@ -188,7 +188,7 @@ Sanctum(cHWND := "", hotkey := 0)
 	xSnip := vars.sanctum.xSnip, ySnip := vars.sanctum.ySnip
 	grid := vars.sanctum.grid
 
-	Gui, %GUI_name%: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDhwnd_sanctum", LLK-UI: Sanctum Overlay
+	Gui, %GUI_name%: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow   HWNDhwnd_sanctum", LLK-UI: Sanctum Overlay
 	Gui, %GUI_name%: Font, % "s" settings.sanctum.fSize + 4 " cBlack w1000", % vars.system.font
 	Gui, %GUI_name%: Color, Purple
 	WinSet, TransColor, Purple 125
@@ -210,7 +210,7 @@ Sanctum(cHWND := "", hotkey := 0)
 	Gui, %GUI_name%: Show, % "NA x" vars.client.x + xSnip " y" vars.client.y + ySnip
 	LLK_Overlay(hwnd_sanctum, "show", 1, GUI_name), LLK_Overlay(hwnd_old, "destroy")
 
-	Gui, %GUI_name2%: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDhwnd_sanctum2"
+	Gui, %GUI_name2%: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow   HWNDhwnd_sanctum2"
 	Gui, %GUI_name2%: Font, % "s" settings.sanctum.fSize " cWhite", % vars.system.font
 	Gui, %GUI_name2%: Color, Purple
 	WinSet, TransColor, Purple
@@ -510,7 +510,7 @@ Sanctum_Relics(cHWND := "")
 	coords := vars.sanctum.relics.coords, spacing := settings.sanctum.gridspacing, grid := vars.sanctum.relics.grid, items := vars.sanctum.relics.items, fWidth := settings.sanctum.fWidth
 	search := vars.sanctum.relics.search, inventory := vars.sanctum.relics.inventory := vars.pixels.inventory
 
-	Gui, %GUI_name%: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDhwnd_relics", LLK-UI: relic manager
+	Gui, %GUI_name%: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow   HWNDhwnd_relics", LLK-UI: relic manager
 	Gui, %GUI_name%: Font, % "cWhite s" settings.sanctum.fSize, % vars.system.font
 	Gui, %GUI_name%: Color, Purple
 	WinSet, TransColor, Purple

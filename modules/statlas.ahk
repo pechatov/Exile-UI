@@ -89,7 +89,7 @@ Statlas_GUI(mode := "")
 	toggle := !toggle, GUI_name := "statlas" toggle
 	map := vars.statlas.map, boss := vars.statlas.boss
 	league := LLK_MaxIndex(vars.maptracker.leagues)
-	Gui, %GUI_name%: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDhwnd_statlas"
+	Gui, %GUI_name%: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow   HWNDhwnd_statlas"
 	Gui, %GUI_name%: Font, % "s" settings.statlas.fSize " cWhite", % vars.system.font
 	Gui, %GUI_name%: Color, Purple
 	WinSet, TransColor, Purple

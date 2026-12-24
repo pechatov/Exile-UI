@@ -128,7 +128,7 @@ Betrayal_Info(member, div := "", x := "", y := "")
 
 	div_check := {"t": "transportation", "f": "fortification", "r": "research", "i": "intervention"}, loc_check := {"t": "trans", "f": "fort", "r": "research", "i": "inter"}
 	toggle := !toggle, GUI_name := "betrayal_info" toggle
-	Gui, %GUI_name%: New, -DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDbetrayal_info
+	Gui, %GUI_name%: New, -DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow   HWNDbetrayal_info
 	Gui, %GUI_name%: Margin, 0, 0
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Font, % "s"settings.betrayal.fSize " cWhite", % vars.system.font
@@ -197,7 +197,7 @@ Betrayal_Prioview()
 
 	unspec := 0, added := 0, toggle := !toggle, GUI_name := "betrayal_prioview" toggle
 	div_check := {"trans": "transportation", "fort": "fortification", "research": "research", "inter": "intervention"}
-	Gui, %GUI_name%: New, -DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDbetrayal_prioview ;the 'E0x' styles improve UI rendering and reduce flicker but require inverted control stacking
+	Gui, %GUI_name%: New, -DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow   HWNDbetrayal_prioview ;the 'E0x' styles improve UI rendering and reduce flicker but require inverted control stacking
 	Gui, %GUI_name%: Margin, % settings.betrayal.fWidth, 0
 	Gui, %GUI_name%: Color, 202020
 	Gui, %GUI_name%: Font, % "s"settings.betrayal.fSize " cWhite", % vars.system.font

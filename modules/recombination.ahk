@@ -314,7 +314,7 @@ Recombination_GUI(cHWND := "")
 	toggle := !toggle, GUI_name := "recombination" toggle, vars.recombination.wait := 1
 	LLK_PanelDimensions(["7777777777777777777777777777777777777"], settings.recombination.fSize, width, height), vars.recombination.wMods := width, vars.recombination.hMods := height
 	desired_mods := vars.recombination.desired_mods := vars.recombination.desired.prefixes.Count() + vars.recombination.desired.suffixes.Count()
-	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDrecombination"
+	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border   HWNDrecombination"
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Margin, % settings.recombination.fWidth, % settings.recombination.fWidth/2
 	Gui, %GUI_name%: Font, % "s" settings.recombination.fSize " cWhite", % vars.system.font

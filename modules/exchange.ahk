@@ -218,7 +218,7 @@ AsyncTrade(cHWND := "", hotkey := "")
 	}
 
 	toggle := !toggle, GUI_name := "async" toggle, margin := settings.async.fWidth//2, listings0 := {}, listings := [], mode := vars.async.mode, league := settings.general.league.1 " " settings.general.league[vars.poe_version ? 3 : 4]
-	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDhwnd_async", LLK-UI: async trade
+	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border   HWNDhwnd_async", LLK-UI: async trade
 	Gui, %GUI_name%: Font, % "s" settings.async.fSize " cWhite", % vars.system.font
 	Gui, %GUI_name%: Margin, % margin, % margin
 	Gui, %GUI_name%: Color, % "Black"
@@ -435,7 +435,7 @@ AsyncTradeLogs(cHWND := "")
 	}
 
 	toggle := !toggle, GUI_name := "async_logs" toggle, margin := settings.async.fWidth//2
-	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDhwnd_logs", LLK-UI: async logs
+	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border   HWNDhwnd_logs", LLK-UI: async logs
 	Gui, %GUI_name%: Font, % "s" settings.async.fSize " cWhite", % vars.system.font
 	Gui, %GUI_name%: Margin, -1, -1
 	Gui, %GUI_name%: Color, % "Black"
@@ -688,7 +688,7 @@ AsyncTradeLogsTooltip(type, key)
 	GUI := "async_tooltip", league := settings.general.league.1 " " settings.general.league[(vars.poe_version ? 3 : 4)], width := vars.async.wLogs, margin := settings.async.fWidth/2
 	dIcon := vars.async.dIcon, timezone := A_Now
 	timezone -= A_NowUTC, Hours
-	Gui, %GUI%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDhwnd_tooltip"
+	Gui, %GUI%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border   HWNDhwnd_tooltip"
 	Gui, %GUI%: Font, % "s" settings.async.fSize - 2 " cWhite", % vars.system.font
 	Gui, %GUI%: Margin, -1, -1
 	Gui, %GUI%: Color, % "Black"
@@ -857,7 +857,7 @@ AsyncTradeReprice(mode := "", tooltip := "")
 		}
 
 		toggle := !toggle, GUI_name := "async_pricing" toggle, margin := settings.async.fWidth//2
-		Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDhwnd_pricing" (tooltip ? " +E0x20" : ""), LLK-UI: async pricing
+		Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border   HWNDhwnd_pricing" (tooltip ? " +E0x20" : ""), LLK-UI: async pricing
 		Gui, %GUI_name%: Font, % "bold underline s" settings.async.fSize " cWhite", % vars.system.font
 		Gui, %GUI_name%: Margin, % margin, % margin
 		Gui, %GUI_name%: Color, % "Black"
@@ -1236,7 +1236,7 @@ Exchange(cHWND := "", hotkey := "")
 	xOrder := vars.client.h * 0.0375, wOrder := vars.client.h * 0.1625, hOrder := xOrder, wUI := vars.client.h * 0.725, hIcons := Ceil(vars.client.h * 0.03611111)
 	While Mod(hIcons, 2)
 		hIcons += 1
-	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDhwnd_exchange", LLK-UI: vaal street
+	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow   HWNDhwnd_exchange", LLK-UI: vaal street
 	Gui, %GUI_name%: Font, % "s" settings.exchange.fSize + 2 " cWhite", % vars.system.font
 	Gui, %GUI_name%: Margin, 0, 0
 	Gui, %GUI_name%: Color, % "Purple"

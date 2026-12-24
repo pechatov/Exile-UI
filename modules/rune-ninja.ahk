@@ -70,11 +70,10 @@ Runeshape_GUI()
 	static toggle := 0
 
 	toggle := !toggle, GUI := vars.lootfilter.GUI := "runeshaping" toggle
-	Gui, %GUI%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDhwnd_runeshaping"
+	Gui, %GUI%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow   HWNDhwnd_runeshaping"
 	Gui, %GUI%: Font, % "s" settings.runeshaping.fSize " cWhite", % vars.system.font
 	Gui, %GUI%: Margin, 0, 0
-	Gui, %GUI%: Color, % "Purple"
-	WinSet, TransColor, Purple
+	Gui, %GUI%: Color, 161616
 
 	dBox := Round(vars.client.h * (2/45)) - 4, dBox2 := Round(vars.client.h * (3/40)) - 4, text := vars.runeshaping.text, prices := [], max_price := 0
 	vars.hwnd.runeshaping := {"main": hwnd_runeshaping}
@@ -111,9 +110,9 @@ Runeshape_GUI()
 	For index, price in prices
 	{
 		hText := (text[index].tier ? dBox2 : dBox), fHeight := settings.runeshaping.fHeight, offset := (fHeight >= hText ? 0 : hText//2 - fHeight//2)
-		Gui, %GUI%: Add, Text, % "x0 y" (index = 1 ? offset : "+" offset + 4) " w" settings.runeshaping.fWidth * Max(5, StrLen(StrReplace(Round(max_price, (max_price >= 1000 ? 0 : 1)), ".")) + 1) " 0x200 Right Border BackgroundTrans" (fHeight >= hText ? " h" hText : ""), % " " (IsNumber(price) ? Round(price, (price >= 1000 ? 0 : 1)) : price) " "
+		Gui, %GUI%: Add, Text, % "x0 y" (index = 1 ? offset : "+" offset + 4) " w" settings.runeshaping.fWidth * Max(5, StrLen(StrReplace(Round(max_price, (max_price >= 1000 ? 0 : 1)), ".")) + 1) " 0x200 Right Border HWNDpriceLabel" (fHeight >= hText ? " h" hText : ""), % " " (IsNumber(price) ? Round(price, (price >= 1000 ? 0 : 1)) : price) " "
 		color := (!IsNumber(price) ? settings.runeshaping.color_unknown : (!IsNumber(text[index].stack) ? settings.runeshaping.color_stack : (price = max_price ? settings.runeshaping.color_high : "White")))
-		Gui, %GUI%: Add, Progress, % "Disabled xp yp wp hp Border cBlack Background" color, 100
+		GuiControl, %GUI%:+c%color%, %priceLabel%
 		Gui, %GUI%: Add, Text, % "Hidden xp yp-" offset " w2 h" hText
 	}
 	Gui, %GUI%: Show, % "NA x" vars.client.x + (Round(vars.client.h//2 * 1.01)) " y" vars.client.y + Round(vars.client.h * (settings.general.input_method = 2 ? 11/45 : 5/36))

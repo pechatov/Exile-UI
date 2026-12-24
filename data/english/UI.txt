@@ -1388,6 +1388,7 @@
 		m_stash_runes2			=	"kalguuran runes"
 		m_stash_soulcores		=	"soul cores"
 		m_stash_idols			=	"idols"
+		m_stash_ancientaugments		=	"ancient augments"
 
 		m_stash_leagues		=	"league:"
 		m_stash_tabs			=	"stash tab configuration:"

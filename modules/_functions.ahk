@@ -612,7 +612,7 @@ OCR_Start(x, y, w, h, debug_key := "", usecase := "", opt_params := "[]", opt_ef
 		{
 			If !start
 				start := A_TickCount
-			If (A_TickCount >= start + 3000)
+			If (A_TickCount >= start + 15000)
 				ocr_failed := 1
 			Sleep 25
 		}
@@ -768,7 +768,7 @@ UpdateCheck(timer := 0) ;checks for updates: timer param refers to whether this 
 			WinGetPos, xWin, yWin, wWin, hWin, ahk_class POEWindowClass
 			winPos := {"x": xWin, "y": yWin, "w": wWin, "h": hWin}
 		}
-		Gui, update_download: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +Border +E0x20 +E0x02000000 +E0x00080000 HWNDdownload
+		Gui, update_download: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +Border +E0x20   HWNDdownload
 		Gui, update_download: Color, Black
 		Gui, update_download: Add, Progress, range0-10 HWNDhwnd BackgroundBlack cGreen, 0
 		If IsObject(winPos)

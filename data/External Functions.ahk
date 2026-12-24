@@ -509,6 +509,12 @@ Gdip_BitmapFromHWND(hwnd, clientOnly:=0) {
       Width := NumGet(rc, 8, "int")
       Height := NumGet(rc, 12, "int")
       thisFlag := 1
+      WinGetClass, gameClass, ahk_id %hwnd%
+      If (gameClass = "POEWindowClass")
+      {
+         DllCall("ClientToScreen", "Ptr", hwnd, "Ptr", &rc)
+         Return Gdip_BitmapFromScreen(NumGet(rc, 0, "Int") "|" NumGet(rc, 4, "Int") "|" Width "|" Height)
+      }
    } Else GetWindowRect(hwnd, Width, Height)
 
    hbm := CreateDIBSection(Width, Height)

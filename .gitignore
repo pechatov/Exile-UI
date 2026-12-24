@@ -21,3 +21,12 @@ img/*.jpg
 # files created by specific features on demand
 data/global/?stash-ninja??prices*
 data/global/leagues*.json
+
+# Linux presets and local state
+!linux/config/ini*/
+__pycache__/
+*.pyc
+*.sqlite3*
+prices.url
+*.env
+.venv/

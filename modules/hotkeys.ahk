@@ -47,7 +47,7 @@
 	}
 
 	If !Blank(settings.hotkeys.menuwidget)
-		Hotkey, % "~" Hotkeys_Convert(settings.hotkeys.menuwidget), Gui_MenuWidget, On
+		Hotkey, % "~" Hotkeys_Convert(settings.hotkeys.menuwidget), LinuxSettings, On
 
 	For index, val in ["", 2]
 		If (StrLen(vars.omnikey["hotkey" val]) > 1)
@@ -86,6 +86,13 @@ Hotkeys_ESC()
 {
 	local
 	global vars, settings
+	LinuxFavoursClose()
+	If vars.hwnd.settings.main && WinActive("ahk_id " vars.hwnd.settings.main)
+	{
+		KeyWait, ESC
+		Settings_menuClose()
+		Return
+	}
 
 	If vars.hwnd.radial.main && WinExist("ahk_id " vars.hwnd.radial.main)
 	{
@@ -417,7 +424,7 @@ WheelUp::Lootfilter_Editor("searchhistory_minus")
 WheelDown::Lootfilter_Editor("searchhistory_plus")
 MButton::Lootfilter_Editor("home")
 
-#If vars.actdecoder.tab
+#If vars.actdecoder.tab && WinActive("ahk_group poe_ahk_window") && GetKeyState(settings.actdecoder.hotkey ? settings.actdecoder.hotkey : vars.hotkeys.tab, "P")
 *SC002::
 *SC003::
 *SC004::
@@ -471,6 +478,13 @@ WheelDown::Statlas_GUI("zoom_minus")
 #If vars.hwnd.leveltracker_editor.main && (vars.general.wMouse = vars.hwnd.leveltracker_editor.main)
 WheelUp::
 WheelDown::Leveltracker_GuideEditor(A_ThisHotkey)
+
+#If LinuxStashHeader()
+~LButton Up::
+~WheelUp::
+~WheelDown::
+SetTimer, LinuxStashSwitch, -220
+Return
 
 #If vars.hwnd.stash.main && WinExist("ahk_id " vars.hwnd.stash.main) && InStr(vars.stash.hover, "tab_")
 *~LButton::Stash(StrReplace(vars.stash.hover, "tab_"))
@@ -797,6 +811,8 @@ SC011::
 SC02D::
 SC02C::
 SC015::Cheatsheet_Image("", A_ThisHotkey)
+
+#Include ..\integration\linux-favours.ahk
 
 #IfWinActive ahk_group poe_window
 

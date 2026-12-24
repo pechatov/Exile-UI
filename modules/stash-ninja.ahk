@@ -1,4 +1,6 @@
-﻿Init_stash(refresh := 0)
+﻿#Include ..\integration\linux-stash.ahk
+
+Init_stash(refresh := 0)
 {
 	local
 	global vars, settings, db, Json
@@ -10,7 +12,7 @@
 		IniWrite, % "", % "ini" vars.poe_version "\stash-ninja.ini", settings
 
 	If !dLimits
-		dLimits := (vars.poe_version ? [[1, "", 3], [10, "", 1], [5, "", 1], [10, "", 2], [5, "", 2]] : [[0.5, "", 3], [0.25, 0.5, 3], [10, 30, 1], [1, 10, 1], ["", 1, 1]])
+		dLimits := (vars.poe_version ? [[0.01, "", 2], [10, "", 1], [5, "", 1], [10, "", 2], [5, "", 2]] : [[0.5, "", 3], [0.25, 0.5, 3], [10, 30, 1], [1, 10, 1], ["", 1, 1]])
 
 	If IsObject(settings.stash)
 		backup := settings.stash.Clone()
@@ -28,14 +30,19 @@
 		settings.stash.use_global := !Blank(check := ini.settings["use global profiles"]) ? check : 0
 		settings.stash.offsets := [[0, 0], [Round(vars.client.h * (173/720)) - Round(vars.client.h / 30), Round(vars.client.h * (13/72)) - Round(vars.client.h * (17/120))]]
 
-		settings.stash.global_profile := dLimits.Clone()
+		settings.stash.global_profile := []
+		For index, limits in dLimits
+			settings.stash.global_profile.Push(limits.Clone())
 		If ini["global profiles"].Count()
 			For outer in [1, 2, 3, 4, 5]
 				For index, val in ["bot", "top", "cur"]
 					If !Blank(new := ini["global profiles"]["limit " outer " " val])
 						settings.stash.global_profile[outer][index] := (new = "null" ? "" : new)
 
-		If settings.stash.use_global
+		saved := ini.settings["active global profile"]
+		If settings.stash.global_profile.HasKey(saved) && !Blank(settings.stash.global_profile[saved].3)
+			settings.stash.global_profile_active := saved
+		Else
 			For index, val in settings.stash.global_profile
 				If !Blank(val.3)
 				{
@@ -73,7 +80,7 @@
 				, json_data := Json.Load(LLK_FileRead("data\global\[stash-ninja] tabs" vars.poe_version ".json"))
 			Else vars.stash := {"currency": {}, "runes": {}, "tabs": {"abyss": [20, Round(height/90)], "breach": [20, Round(height/80)], "currency1": [20, Round(height/160)], "delirium": [20, Round(height * (7/480))]
 				, "essences": [24, Round(height/120)], "fragments": [20, Round(height/80)], "idols": [20, Round(height/80)], "ritual": [20, Round(height/160)], "runes1": [20, Round(height/180)], "runes2": [20, Round(height/80)]
-				, "expedition": [20, Round(height/80)], "soulcores": [20, Round(height/80)]}, "width": width, "buttons": Round(height / 20)}
+				, "expedition": [20, Round(height/80)], "ancientaugments": [20, Round(height/80)], "soulcores": [20, Round(height/80)]}, "width": width, "buttons": Round(height / 20)}
 				, json_data := Json.Load(LLK_FileRead("data\global\[stash-ninja] tabs" vars.poe_version ".json"))
 
 		For tab, array in json_data
@@ -105,11 +112,13 @@
 	{
 		ini := IniBatchRead("data\global\[stash-ninja] prices" vars.poe_version ".ini",, "65001")
 		For tab in json_data
-			If !InStr("currency2, breach", tab)
+			If (tab != "currency2") && (vars.poe_version || tab != "breach")
 				tab := (InStr(tab, "currency") ? "currency" : (InStr(tab, "runes") ? "runes" : tab)), vars.stash[tab].timestamp := ini[tab].timestamp, vars.stash[tab].league := ini[tab].league
+		If vars.poe_version && !ini.ritual.HasKey("head-of-the-king")
+			vars.stash.ritual.timestamp := ""
 		If !vars.poe_version
 			vars.stash.divcards := {"timestamp": ini.divcards.timestamp, "league": ini.divcards.league}
-		Else vars.stash.expedition := {"timestamp": ini.expedition.timestamp, "league": ini.expedition.league}, vars.stash.verisium := {"timestamp": ini.verisium.timestamp, "league": ini.verisium.league}
+		Else vars.stash.expedition := {"timestamp": (ini.expedition.HasKey("medveds-saga") ? ini.expedition.timestamp : ""), "league": ini.expedition.league}, vars.stash.verisium := {"timestamp": ini.verisium.timestamp, "league": ini.verisium.league}
 			, vars.stash.uncutgems := {"timestamp": ini.uncutgems.timestamp, "league": ini.uncutgems.league}
 	}
 	tabs := vars.stash.tabs
@@ -133,7 +142,7 @@
 			ID := array1.4, exception1 := LLK_PatternMatch(name, "", ["potent", "powerful", "prime"]) ? 1 : 0, exception2 := LLK_PatternMatch(name, "", ["prime"]) ? 1 : 0
 			xCoord := array1.1 ? Floor(Format("{:.10f}", array1.1 / 1440) * vars.client.h) : xCoord + (exception2 ? vars.client.h * (1/12) : dBox) + gap
 			yCoord := array1.2 ? Floor(((array1.2 + (in_folder ? 47 : 0)) / 1440) * vars.client.h) : yCoord
-			tab0 := (!vars.poe_version && (check := LLK_HasVal(exceptions, name,,,, 1))) ? check : (tab = "breach") ? "fragments" : InStr(tab, "currency") || (tab = "ultimatum") ? "currency" : (InStr(tab, "runes") ? "runes" : tab)
+			tab0 := (!vars.poe_version && (check := LLK_HasVal(exceptions, name,,,, 1))) ? check : (!vars.poe_version && tab = "breach") ? "fragments" : InStr(tab, "currency") || (tab = "ultimatum") ? "currency" : (InStr(tab, "runes") ? "runes" : tab)
 			prices := IsObject(vars.stash[tab][name].prices) ? vars.stash[tab][name].prices.Clone() : StrSplit(!Blank(check := ini[tab0][ID]) ? check : "0, 0, 0", ",", A_Space, 3)
 			trend := IsObject(vars.stash[tab][name].trend) ? vars.stash[tab][name].trend.Clone() : StrSplit(!Blank(check := ini[tab0][ID "_trend"]) ? check : "0, 0, 0, 0, 0, 0, 0", ",", A_Space)
 			source := IsObject(vars.stash[tab][name].source) ? vars.stash[tab][name].source.Clone() : ["ninja"]
@@ -156,8 +165,10 @@ Stash(mode, test := 0)
 		If vars.poe_version && (A_Index != 1)
 			Continue
 		tab := (RegExMatch(mode, "i)currency|ultimatum") ? "currency" : (mode = "refresh") ? (RegExMatch(vars.stash.active, "i)currency|ultimatum") ? "currency" : vars.stash.active) : mode)
-		tab := (tab = "breach" || A_Index = 2 ? "fragments" : (InStr(tab, "runes") ? "runes" : tab)), now := A_NowUTC, timestamp := vars.stash[tab].timestamp, league := vars.stash[tab].league
+		tab := ((!vars.poe_version && tab = "breach") || A_Index = 2 ? "fragments" : (InStr(tab, "runes") ? "runes" : tab)), now := A_NowUTC, timestamp := vars.stash[tab].timestamp, league := vars.stash[tab].league
 		league_ID := (vars.poe_version ? vars.leagues[settings.general.league.1].trade[settings.general.league.3] : vars.leagues[settings.general.league.1].trade.normal[settings.general.league.4])
+		If vars.poe_version && LinuxRunePrices(mode = "refresh" ? vars.stash.active : mode, league_ID)
+			Break
 		EnvSub, now, timestamp, Minutes
 		If (league != league_ID) || Blank(timestamp) || Blank(now) || (now >= 61)
 		{
@@ -180,7 +191,7 @@ Stash(mode, test := 0)
 	If !Blank(check)
 		LLK_Overlay(vars.hwnd.tooltip_stashprices, "destroy")
 
-	Gui, %GUI_name%: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +E0x20 +E0x02000000 +E0x00080000 HWNDhwnd_stash"
+	Gui, %GUI_name%: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +E0x20   HWNDhwnd_stash"
 	Gui, %GUI_name%: Font, % "s" settings.stash.fSize2 " cWhite", % vars.system.font
 	Gui, %GUI_name%: Color, Purple
 	WinSet, TransColor, Purple
@@ -190,11 +201,14 @@ Stash(mode, test := 0)
 
 	If test
 		settings.stash[tab].profile := profile := "test"
-	Else If Blank(array[settings.stash[tab].profile].3)
+	Else If Blank(array[profile].3)
 		Loop 5
 			If !Blank(array[A_Index].3)
 			{
-				settings.stash[tab].profile := profile := A_Index
+				profile := A_Index
+				If settings.stash.use_global
+					settings.stash.global_profile_active := profile
+				Else settings.stash[tab].profile := profile
 				Break
 			}
 	hwnd_old := vars.hwnd.stash.main, vars.hwnd.stash := {"main": hwnd_stash, "GUI_name": GUI_name}, dBox := vars.stash[tab].box, dButtons := vars.stash.buttons, dButtons2 := vars.stash.buttons2
@@ -205,7 +219,7 @@ Stash(mode, test := 0)
 
 	For item, val in vars.stash[tab]
 		If IsObject(val)
-		&& (!Blank(lType) && LLK_IsBetween((lType = 4) ? val.trend[val.trend.MaxIndex()] : Round(val.prices[lType], 2), lBot, lTop) || test || InStr(item, "tab_")
+		&& (!Blank(lType) && LLK_IsBetween((lType = 4) ? val.trend[val.trend.MaxIndex()] : Round(val.prices[lType], 2), lBot, lTop) || test || (val.missing && profile = 1) || InStr(item, "tab_")
 			|| settings.stash[tab].bookmarking && settings.stash[tab].bookmarks[bookmark_profile][item])
 		{
 			colors := settings.stash.colors.Clone(), hidden := (vars.stash.hover && item != vars.stash.hover && !InStr(vars.stash.hover, "tab_")) ? 1 : 0
@@ -225,8 +239,10 @@ Stash(mode, test := 0)
 				cBookmarked := (settings.stash[tab].bookmarking && settings.stash[tab].bookmarks[bookmark_profile][item])
 				exception1 := (!vars.poe_version && LLK_PatternMatch(item, "", ["potent", "powerful", "prime"]) ? 1 : 0), exception2 := (!vars.poe_version && LLK_PatternMatch(item, "", ["powerful", "prime"]) ? 1 : 0)
 				Gui, %GUI_name%: Add, Text, % "BackgroundTrans Border Right c" colors[cBookmarked ? 5 : trade ? 3 : 1] " x" val.coords.1 + offsets.1 " y" val.coords.2 + (exception1 ? vars.client.h * (1/12) : dBox) + offsets.2 - settings.stash.fHeight2
-				. " w" (exception2 ? vars.client.h * (1/12) : dBox) . (hidden ? " Hidden" : ""), % (test ? A_Index : (lType = 4) ? val.trend[val.trend.MaxIndex()] : price) " "
+				. " w" (exception2 ? vars.client.h * (1/12) : dBox) . (hidden ? " Hidden" : ""), % (test ? A_Index : val.missing ? "?" : (lType = 4) ? val.trend[val.trend.MaxIndex()] : price) " "
 				Gui, %GUI_name%: Add, Progress, % "Disabled xp yp wp hp HWNDhwnd Border BackgroundBlack c" colors[cBookmarked ? 6 : trade ? 4 : 2] . (hidden ? " Hidden" : ""), 100
+				If val.missing
+					Continue
 				vars.hwnd.stash[item] := hwnd
 				If (vars.stash.hover = item)
 				{
@@ -311,8 +327,11 @@ Stash(mode, test := 0)
 			If !vars.pics.stashninja[currencies[limit.3]]
 				For index, currency in currencies
 					vars.pics.stashninja[currency] := LLK_ImageCache("img\GUI\currency\" currency . (currency != "percent" ? vars.poe_version : "") ".png")
-			Gui, %GUI_name%: Add, Pic, % "xp y" y " BackgroundTrans w" w - 2 " h-1 Border", % "HBitmap:*" vars.pics.stashninja[currencies[limit.3]]
-			Gui, %GUI_name%: Add, Progress, % "BackgroundBlack Disabled cBlack xp yp wp hp Border", 100
+			topPad := Blank(limit.2) ? 1 : settings.stash.fHeight2
+			bottomPad := Blank(limit.1) ? 1 : settings.stash.fHeight2
+			iconSize := Max(1, h - topPad - bottomPad)
+			Gui, %GUI_name%: Add, Pic, % "x" x + (w - iconSize)//2 " y" y + topPad " BackgroundTrans w" iconSize " h-1", % "HBitmap:*" vars.pics.stashninja[currencies[limit.3]]
+			Gui, %GUI_name%: Add, Progress, % "BackgroundBlack Disabled cBlack x" x " y" y " w" w " h" h, 100
 			added += 1
 		}
 
@@ -322,6 +341,7 @@ Stash(mode, test := 0)
 	Gui, %GUI_name%: Add, Text, % "x" xPos " y+0 Border BackgroundTrans cLime", % " " Lang_Trans("global_league") . Lang_Trans("global_colon") " " string " "
 	Gui, %GUI_name%: Add, Progress, % "Disabled xp yp wp hp BackgroundBlack", % 0
 
+	LinuxStashPrepare(hwnd_stash)
 	Gui, %GUI_name%: Show, % "NA x" vars.client.x " y" vars.client.y
 	LLK_Overlay(hwnd_stash, "show",, GUI_name), LLK_Overlay(hwnd_old, "destroy")
 	vars.stash.GUI := 1, vars.stash.wait := 0
@@ -366,8 +386,12 @@ Stash_Hotkeys(mode := "")
 		If settings.stash[tab].bookmarking && (GetKeyState("Shift", "P") || GetKeyState("Control", "P")) && (settings.stash[tab].bookmark != hotkey)
 			settings.stash[tab].bookmark := hotkey, Stash("refresh")
 		Else If settings.stash.use_global && !Blank(settings.stash.global_profile[hotkey].3)
-			settings.stash.global_profile_active := hotkey, Stash("refresh")
-		Else If !Blank(settings.stash[tab].limits[hotkey].3) && !(GetKeyState("Shift", "P") || GetKeyState("Control", "P")) && (hotkey != settings.stash[tab].profile)
+		{
+			If (settings.stash.global_profile_active != hotkey)
+				IniWrite, % (settings.stash.global_profile_active := hotkey), % "ini" vars.poe_version "\stash-ninja.ini", settings, active global profile
+			Stash("refresh")
+		}
+		Else If !settings.stash.use_global && !Blank(settings.stash[tab].limits[hotkey].3) && !(GetKeyState("Shift", "P") || GetKeyState("Control", "P")) && (hotkey != settings.stash[tab].profile)
 			settings.stash[tab].profile := hotkey, Stash("refresh")
 	}
 	Else If settings.stash[tab].bookmarking && InStr("space, lalt", hotkey) && vars.stash.hover && !InStr(vars.stash.hover, "tab_")
@@ -409,8 +433,8 @@ Stash_PriceFetch(tab)
 
 	If !types
 		If vars.poe_version
-			types := {"abyss": ["Fragments", "Abyss", "Ritual"], "breach": ["Catalysts", "Fragments"], "currency": ["Currency"], "delirium": ["Delirium", "Fragments", "Ritual"], "essences": ["Essences"], "expedition": ["Expedition", "Verisium", "Ritual"], "fragments": ["Fragments", "Breach", "Ritual"], "idols": ["Idols"]
-			, "ritual": ["Ritual"], "runes": ["Runes"], "soulcores": ["SoulCores"], "verisium": ["Verisium"], "uncutgems": ["UncutGems"]}
+			types := {"abyss": ["Fragments", "Abyss", "Ritual"], "breach": ["Breach", "Fragments"], "currency": ["Currency"], "delirium": ["Delirium", "Fragments"], "essences": ["Essences"], "expedition": ["Expedition", "Verisium", "Ritual"], "fragments": ["Fragments", "Breach", "Ritual"], "idols": ["Idols"], "ancientaugments": ["Abyss", "SoulCores", "Runes", "Idols"]
+			, "ritual": ["Ritual", "Fragments"], "runes": ["Runes"], "soulcores": ["SoulCores"], "verisium": ["Verisium"], "uncutgems": ["UncutGems"]}
 		Else types :=  {"fragments": ["Fragment"], "currency": ["Currency", "Astrolabe", "EnshroudingCrystal", "Fragment", "AllflameEmber"], "divcards": ["DivinationCard"]
 			, "delve": ["Fossil", "Resonator"], "essences": ["Essence"], "blight": ["Oil"], "delirium": ["DeliriumOrb"]}
 
@@ -459,7 +483,9 @@ Stash_PriceFetch(tab)
 		core := prices.core
 		For index, val in prices.lines
 		{
-			check := LLK_HasVal(vars.stash, val.id,,,, 1), name := LLK_HasVal(vars.stash[check], val.id,,,, 1), trend := ""
+			scoped := vars.poe_version && RegExMatch(tab, "^(breach|ritual|delirium|fragments|expedition|abyss|ancientaugments|soulcores|idols)$")
+			check := scoped ? tab : LLK_HasVal(vars.stash, val.id,,,, 1)
+			name := LLK_HasVal(vars.stash[check], val.id,,,, 1), trend := ""
 			If !vars.poe_version
 				price := (core.primary = "chaos" ? val.primaryValue : val.primaryValue * core.rates.divine) ", 0, " (core.primary = "chaos" ? val.primaryValue * core.rates.divine : val.primaryValue)
 			Else price := (core.primary = "chaos" ? val.primaryValue : val.primaryValue * core.rates.chaos) ", "
@@ -478,7 +504,7 @@ Stash_PriceFetch(tab)
 				}
 
 			If check && name
-				vars.stash[check][name].prices := StrSplit(price, ",", A_Space, 3), vars.stash[check][name].source := ["ninja", []]
+				vars.stash[check][name].missing := 0, vars.stash[check][name].prices := StrSplit(price, ",", A_Space, 3), vars.stash[check][name].source := ["ninja", []]
 				, vars.stash[check][name].trend := Blank(trend) ? [0, 0, 0, 0, 0, 0, 0] : StrSplit(trend, ",", A_Space, 7)
 		}
 
@@ -684,7 +710,7 @@ Stash_PriceIndex(cHWND, currency := "")
 	array := vars.stash[tab][item].source.3[(pCheck := LLK_HasVal(currencies, last_currency))]
 	max := array.listings.2, max_stock := array.stocks.max.1, max_stock2 := array.stocks.max.2
 	toggle := !toggle, GUI_name := "stash_priceindex" toggle, vals := [Lang_Trans("global_price")], counts := [array.listings.1]
-	Gui, %GUI_name%: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDhwnd_index"
+	Gui, %GUI_name%: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +Border   HWNDhwnd_index"
 	Gui, %GUI_name%: Font, % "s" settings.stash.fSize - 2 " cWhite", % vars.system.font
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Margin, -1, -1
@@ -1018,7 +1044,7 @@ Stash_PricePicker(cHWND := "")
 		Loop, Parse, val
 			loopfield_copy := IsNumber(A_LoopField) || (A_LoopField = "-") ? A_LoopField : "", %key% := (A_Index = 1) ? loopfield_copy : %key% . loopfield_copy
 	vars.stash.available := available, vars.stash.max_stack := max_stack, available0 := vars.stash.available0 := (available/max_stack > 60) ? max_stack * 60 : available
-	Gui, %GUI_name%: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDhwnd_stash"
+	Gui, %GUI_name%: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +Border   HWNDhwnd_stash"
 	Gui, %GUI_name%: Font, % "s" settings.stash.fSize - 2 " cWhite", % vars.system.font
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Margin, -1, -1
@@ -1096,7 +1122,7 @@ Stash_Selection(cHWND := "") ; GeForce Now
 		Return
 	}
 	dimensions := [], dimensions0 := []
-	Gui, stash_selection: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDhwndGUI"
+	Gui, stash_selection: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +Border   HWNDhwndGUI"
 	Gui, stash_selection: Font, % "s" settings.stash.fSize - 2 " cWhite", % vars.system.font
 	Gui, stash_selection: Color, Black
 	Gui, stash_selection: Margin, 0, 0

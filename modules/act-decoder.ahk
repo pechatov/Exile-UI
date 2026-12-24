@@ -55,7 +55,7 @@
 	If refresh
 		Return
 	Hotkey, If, vars.actdecoder.zones[vars.log.areaID] && WinActive("ahk_group poe_ahk_window")
-	If !GetKeyVK(hotkey)
+	If Blank(hotkey) || !GetKeyVK(hotkey)
 		settings.actdecoder.hotkey := ""
 	Else Hotkey, % Hotkeys_Convert(hotkey), Actdecoder_Hotkey, On
 }
@@ -192,6 +192,8 @@ Actdecoder_ZoneLayouts(mode := 0, click := 0, cHWND := "")
 	If cHWND
 	{
 		check := LLK_HasVal(vars.hwnd.actdecoder, cHWND), pic := SubStr(check, InStr(check, " ") + 1), control := SubStr(check, InStr(check, "_") + 1)
+		If (check = "more")
+			Return Actdecoder_ZoneLayouts("*SC004")
 		If InStr(check, "helppanel")
 		{
 			KeyWait, % Hotkeys_RemoveModifiers(A_ThisHotkey)
@@ -303,9 +305,9 @@ Actdecoder_ZoneLayouts(mode := 0, click := 0, cHWND := "")
 	If (vars.actdecoder.current_zone != vars.log.areaID)
 		vars.actdecoder.current_zone := vars.log.areaID
 	toggle := !toggle, GUI_name := "actdecoder_zones" toggle
-	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDactdecoder_zones" (mode = 2 ? " +E0x20" : "")
+	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow   HWNDactdecoder_zones" (mode = 2 ? " +E0x20" : "")
 	Gui, %GUI_name%: Font, % "s" settings.general.fSize + 4 " Bold cWhite", % vars.system.font
-	Gui, %GUI_name%: Color, % "Green"
+	Gui, %GUI_name%: Color, % (vars.poe_version ? "Black" : "Green")
 	If (mode = 2)
 		WinSet, TransColor, % "Green " (settings.actdecoder.trans_zones * 25)
 	Else WinSet, TransColor, % "Green 255"
@@ -373,6 +375,19 @@ Actdecoder_ZoneLayouts(mode := 0, click := 0, cHWND := "")
 				style := (!selection || (selection && count < 4) || xFile ? " Section xs" : " ys")
 			Else style := (!selection || (selection && count < 4) || xFile ? " Section ys" : " xs") ;" Section ys"
 
+			If vars.poe_version && selection && (count > 2) && !xFile
+			{
+				vars.actdecoder.loaded.Push("")
+				If (count = 3)
+				{
+					keyName := settings.actdecoder.hotkey ? settings.actdecoder.hotkey : "Tab"
+					Gui, %GUI_name%: Font, s12 Bold cFFCC78, Segoe UI
+					Gui, %GUI_name%: Add, Text, % "Border HWNDhwnd Center 0x200 h30 w" Max(196, new_width) . style, % (mode = 2 ? keyName " + " : "") "3   More layouts"
+					vars.hwnd.actdecoder.more := hwnd
+					Gui, %GUI_name%: Font, % "s" settings.general.fSize + 4 " Bold cWhite", % vars.system.font
+				}
+				Continue
+			}
 			pBitmap := Gdip_CreateBitmapFromFile(A_LoopFilePath), Gdip_GetImageDimension(pBitmap, width, height)
 			For index, operation in vars.actdecoder.zone_layouts[vars.log.areaID][file]
 				If IsNumber(operation)
@@ -407,7 +422,7 @@ Actdecoder_ZoneLayouts(mode := 0, click := 0, cHWND := "")
 
 			hidden := (mode = 2 || pic_count = 1 && (!vars.actdecoder.files[StrReplace(A_LoopFileName, "." A_LoopFileExt) "_1"] || subzone || InStr(file, "y")) || selection && (xFile || count > 3) ? "Hidden " : "")
 			Gui, %GUI_name%: Add, Text, % hidden "BackgroundTrans Center w" settings.general.fHeight . style, % (selection && count > 2 && !xFile ? 3 : count)
-			Gui, %GUI_name%: Add, Picture, % "Border HWNDhwnd xp+" (selection && count > 2 && !xFile ? 1 : 0) " yp+" (selection && count > 2 && !xFile ? 1 : 0), % "HBitmap:" hbmBitmap
+			Gui, %GUI_name%: Add, Picture, % "Border HWNDhwnd " (vars.poe_version && !hidden ? "x+2" : "xp+" (selection && count > 2 && !xFile ? 1 : 0)) " yp+" (selection && count > 2 && !xFile ? 1 : 0), % "HBitmap:" hbmBitmap
 			If (selection && count > 2 && !xFile)
 				Gui, %GUI_name%: Add, Progress, % "Disabled BackgroundFuchsia xp-1 yp-1 wp+2 hp+2", 0
 			vars.hwnd.actdecoder[vars.log.areaID " " file] := hwnd, DeleteObject(hbmBitmap)
