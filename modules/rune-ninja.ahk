@@ -69,6 +69,9 @@ Runeshape_GUI()
 	global vars, settings
 	static toggle := 0
 
+	league := (vars.poe_version ? vars.leagues[settings.general.league.1].trade[settings.general.league.3] : vars.leagues[settings.general.league.1].trade.normal[settings.general.league.4])
+	local_prices := LinuxRuneshapePrices(league)
+
 	toggle := !toggle, GUI := vars.lootfilter.GUI := "runeshaping" toggle
 	Gui, %GUI%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow   HWNDhwnd_runeshaping"
 	Gui, %GUI%: Font, % "s" settings.runeshaping.fSize " cWhite", % vars.system.font
@@ -80,31 +83,14 @@ Runeshape_GUI()
 
 	For index, object in text
 	{
-		If RegexMatch(object.line, "thaumaturgic.flux.\(|\sore$")
-			check := "expedition", Economy_Update(check)
-		Else If RegExMatch(object.line, "i)uncut.*gem.\(")
-			check := "uncutgems", Economy_Update(check)
-
-		If (check_economy := LLK_HasVal(vars.economy.names, object.line)) || (check := LLK_HasKey(vars.stash, object.line,,,, 1))
+		unit := IsObject(local_prices) ? local_prices[Trim(object.line)] : ""
+		If IsNumber(unit)
 		{
-			If check_economy
-			{
-				ID := check_economy, check := LLK_HasKey(vars.economy, ID,,, 1, 1)
-				For index, val in check
-					If (val != "names")
-						check := val
-			}
-			Else ID := vars.stash[check][object.line].ID
-			check := (InStr(check, "runes") ? "runes" : (InStr(check, "currency") ? "currency" : check))
-			Economy_Update(check)
-			price := vars.economy[check][ID], stack := (IsNumber(object.stack) ? object.stack : 1), price *= stack
-			If IsNumber(price)
-				price := Round(price, 1), max_price := Max(max_price, price)
-			Else price := "???"
-			prices.Push(price)
+			stack := (IsNumber(object.stack) ? object.stack : 1)
+			price := Round(unit * stack, 1), max_price := Max(max_price, price)
 		}
-		Else prices.Push("???")
-		check := ""
+		Else price := "???"
+		prices.Push(price)
 	}
 
 	For index, price in prices

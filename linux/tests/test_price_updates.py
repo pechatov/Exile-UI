@@ -91,3 +91,14 @@ class PriceTests(unittest.TestCase):
         self.assertEqual([o.price for o in items], [0.75, 30])
         self.assertEqual([o.source for o in items], ["local", "trade"])
         trade.prices.assert_called_once()
+
+    def test_runeshape_uses_local_prices(self):
+        with patch.object(prices, "sync", return_value=False):
+            prices.sync_and_export()
+        exported = json.loads(self.path.with_name("runeshape-prices.json").read_text())
+        self.assertEqual(exported["league"], "L")
+        self.assertEqual(exported["prices"]["exalted orb"], "1.000000000")
+        self.assertEqual(exported["prices"]["omen"], "0.750000000")
+        module = (Path(__file__).resolve().parents[2] / "modules/rune-ninja.ahk").read_text(encoding="utf-8-sig")
+        self.assertIn("LinuxRuneshapePrices(", module)
+        self.assertNotIn("Economy_Update(", module)

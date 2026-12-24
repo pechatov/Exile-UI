@@ -19,6 +19,10 @@ DATA = Path(os.getenv("XDG_DATA_HOME", Path.home() / ".local/share")) / "exile-u
 LAUNCHER = Path.home() / ".local/bin/poe2-exile-ui"
 MARKET_REPO = "https://github.com/pechatov/poe2-market.git"
 AHK = "autohotkey/AutoHotkeyU64.exe"
+AHK_VERSION = "1.1.37.02"
+AHK_ARCHIVE = f"AutoHotkey_{AHK_VERSION}.zip"
+AHK_RELEASE = f"https://github.com/AutoHotkey/AutoHotkey/releases/download/v{AHK_VERSION}/{AHK_ARCHIVE}"
+AHK_MIRROR = f"https://www.autohotkey.com/download/1.1/{AHK_ARCHIVE}"
 OCR = "tessdata/eng.traineddata"
 AHK_HASH = "effdea83c6b7a1dc2ce9e9d40e91dfd59bed9fcbd580903423648b7ca97d9696"
 OCR_HASH = "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
@@ -56,7 +60,11 @@ def runtime(stage):
             shutil.copyfile(DATA / name, dest)
         elif name == AHK:
             archive = stage.parent / "ahk.zip"
-            download("https://www.autohotkey.com/download/1.1/AutoHotkey_1.1.37.02.zip", archive)
+            try:
+                download(AHK_RELEASE, archive)
+            except subprocess.CalledProcessError:
+                print("AutoHotkey download from GitHub failed. Trying autohotkey.com.", file=sys.stderr)
+                download(AHK_MIRROR, archive)
             if not matches(archive, ZIP_HASH):
                 sys.exit("Unexpected AutoHotkey archive checksum")
             with zipfile.ZipFile(archive) as z:

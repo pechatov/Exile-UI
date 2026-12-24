@@ -544,6 +544,7 @@ Omni_ContextMenu()
 	If (w > 50)
 		Gui, omni_context: Show, % "NA x" xTarget " y" yTarget
 	Else Gui, omni_context: Destroy
+	LinuxPruneHotkeys()
 }
 
 Omni_ContextMenuPick(cHWND)

@@ -3,7 +3,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import install
 
@@ -70,6 +70,28 @@ class RestoreTests(unittest.TestCase):
             install.checkout(self.stage, "example", "main")
         run.assert_not_called()
 
+    def test_ahk_download_failure_retries_mirror_and_checks_archive(self):
+        archive = self.root / "ahk.zip"
+
+        def download(url, dest):
+            if url == install.AHK_RELEASE:
+                raise subprocess.CalledProcessError(22, "curl")
+            dest.write_bytes(b"invalid mirror download")
+
+        with patch("install.download", side_effect=download) as fetch, patch("sys.stderr"):
+            with self.assertRaisesRegex(SystemExit, "AutoHotkey archive checksum"):
+                install.runtime(self.stage)
+        self.assertEqual(fetch.call_args_list, [
+            call(install.AHK_RELEASE, archive),
+            call(install.AHK_MIRROR, archive),
+        ])
+
+    def test_ahk_bad_release_checksum_stops_before_extraction(self):
+        with patch("install.download", side_effect=lambda url, dest: dest.write_bytes(b"invalid")) as fetch:
+            with self.assertRaisesRegex(SystemExit, "AutoHotkey archive checksum"):
+                install.runtime(self.stage)
+        fetch.assert_called_once_with(install.AHK_RELEASE, self.root / "ahk.zip")
+
     def test_price_endpoint_survives_two_updates(self):
         self.data.mkdir()
         url = "http://127.0.0.2:30126/v1/prices"
@@ -100,3 +122,60 @@ class RestoreTests(unittest.TestCase):
         self.assertTrue((self.data / "app/original").exists())
         self.assertFalse((self.data / "integration").exists())
         self.assertEqual(self.launcher.read_text(), "old")
+
+    def test_input_hook_safeguards(self):
+        repo = Path(__file__).resolve().parents[2]
+        main_ahk = (repo / "Exile UI.ahk").read_text(encoding="utf-8-sig")
+        hotkeys_ahk = (repo / "modules/hotkeys.ahk").read_text(encoding="utf-8-sig")
+        favours_ahk = (repo / "linux/integration/linux-favours.ahk").read_text(encoding="utf-8-sig")
+        inventory_ahk = (repo / "linux/integration/linux-inventory.ahk").read_text(encoding="utf-8-sig")
+        self.assertIn("#IfTimeout 100", main_ahk)
+        self.assertIn("#IfTimeout 100", inventory_ahk)
+        self.assertIn('SendInput, % "{Blind}{" vars.hotkeys.tab " DOWN}"', hotkeys_ahk)
+        self.assertIn("#IfWinActive ahk_group poe_window", favours_ahk)
+        self.assertNotIn("#If LinuxFavoursGame()", favours_ahk)
+        self.assertIn("LinuxFavoursTitleScreen(", favours_ahk)
+        self.assertIn("InventoryHotkeys(0, 0, 0)", inventory_ahk)
+        self.assertNotIn("#If session &&", inventory_ahk)
+        linux_hotkeys = (repo / "linux/integration/linux-hotkeys.ahk").read_text(encoding="utf-8-sig")
+        self.assertIn("LinuxPruneHotkeys()", linux_hotkeys)
+        # Every literal `Hotkey, If, <expr>` in LinuxPruneHotkeys must escape commas
+        # (AHK v1 Hotkey has 3 params) and match a complete `#If <expr>` (including
+        # any AHK continuation lines) verbatim in modules/hotkeys.ahk.
+        raw_lines = hotkeys_ahk.splitlines()
+        logical_lines = []
+        for raw_line in raw_lines:
+            cleaned = raw_line.split(";", 1)[0].strip()
+            if logical_lines and cleaned.startswith(("&&", "||", ",", ".")):
+                logical_lines[-1] = logical_lines[-1] + " " + cleaned
+            else:
+                logical_lines.append(cleaned)
+        if_lines = {line for line in logical_lines if line.startswith("#If ")}
+        pruned_raw = [
+            line.strip()[len("Hotkey, If, "):].strip()
+            for line in linux_hotkeys.splitlines()
+            if line.strip().startswith("Hotkey, If, ")
+        ]
+        self.assertGreaterEqual(len(pruned_raw), 40)
+        pruned_set = set()
+        for raw in pruned_raw:
+            self.assertNotIn(",", raw.replace("`,", ""), f"Unescaped comma in Hotkey, If: {raw}")
+            expr = raw.replace("`,", ",")
+            self.assertIn("#If " + expr, if_lines)
+            pruned_set.add("#If " + expr)
+        # Every #If hotkey on WASD/QER/Shift/Space/1-5/mouse buttons in modules/hotkeys.ahk must be pruned.
+        combat_keys = {
+            "SC011", "SC01E", "SC01F", "SC020", "SC010", "SC012", "SC013",
+            "SC039", "SC02A", "SC002", "SC003", "SC004", "SC005", "SC006",
+            "LButton", "RButton", "MButton",
+        }
+        ctx = ""
+        for s in logical_lines:
+            if s.startswith("#If"):
+                ctx = s
+                continue
+            if "::" in s and ctx.startswith("#If "):
+                key = s.split("::", 1)[0].strip()
+                base = key.lstrip("~*$!^+<>#").split()[0]
+                if base in combat_keys:
+                    self.assertIn(ctx, pruned_set, f"Unpruned combat #If hotkey: {key} under {ctx}")

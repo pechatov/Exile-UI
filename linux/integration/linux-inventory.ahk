@@ -2,6 +2,7 @@
 #NoTrayIcon
 #SingleInstance Force
 #Requires AutoHotkey >=1.1.36 <2 64-bit
+#IfTimeout 100
 #Include %A_ScriptDir%\..\app\data\External Functions.ahk
 SetBatchLines, -1
 CoordMode, Mouse, Screen
@@ -16,17 +17,22 @@ If !token
     ExitApp
 armed := 0, session := "", last := 0, serial := 0, grids := {}, sending := 0
 SetKeyDelay, 12, 45
+InventoryHotkeys(0, 0, 0)
 SetTimer, InventoryWatch, 100
 Return
 
-#If WinActive("ahk_id " game)
+#IfWinActive ahk_class POEWindowClass
 ~SC017::
 F6::
+    If !WinActive("ahk_id " game)
+        Return
     InventoryClear()
     session := dir DllCall("GetCurrentProcessId") "-" A_TickCount
+    InventoryHotkeys(1, 0, 0)
     InventoryOpen(session, A_ThisHotkey = "F6" ? 30 : 300)
     KeyWait, % A_ThisHotkey = "F6" ? "F6" : "SC017"
 Return
+#IfWinActive
 
 #If InventoryInside()
 *XButton1::
@@ -43,38 +49,66 @@ Return
     InventoryCopy(session, 0)
     KeyWait, SC02E
 Return
+#If
 
-#If session && WinActive("ahk_id " game)
-~*LButton::
+; Enable session/combat-key hooks only while an inventory/shop session is active.
+InventoryHotkeys(sessionOn, armedOn, shopOn)
+{
+    local
+    static sState := -1, aState := -1, tState := -1
+    If (sessionOn != sState)
+    {
+        sState := sessionOn
+        mode := sessionOn ? "On" : "Off"
+        Hotkey, IfWinActive, ahk_class POEWindowClass
+        Hotkey, ~*LButton, InventoryLeftClick, %mode%
+        For _, key in ["~*Esc", "~*Space", "~*RButton", "~*SC011", "~*SC01E", "~*SC01F", "~*SC020"]
+            Hotkey, %key%, InventoryClear, %mode%
+        Hotkey, IfWinActive
+    }
+    If (armedOn != aState)
+    {
+        aState := armedOn
+        mode := armedOn ? "On" : "Off"
+        Hotkey, If, InventoryInside()
+        Hotkey, *XButton1, %mode%
+        Hotkey, *XButton2, %mode%
+        Hotkey, If, !sending && InventoryInside()
+        Hotkey, ~$^SC02E, %mode%
+        Hotkey, If
+    }
+    If (shopOn != tState)
+    {
+        tState := shopOn
+        mode := shopOn ? "On" : "Off"
+        Hotkey, IfWinActive, ahk_class POEWindowClass
+        Hotkey, ~*WheelUp, InventoryShopWheel, %mode%
+        Hotkey, ~*WheelDown, InventoryShopWheel, %mode%
+        Hotkey, ~*Left, InventoryTab, %mode%
+        Hotkey, ~*Right, InventoryTab, %mode%
+        Hotkey, IfWinActive
+    }
+}
+
+InventoryLeftClick()
+{
+    global session, game
+    If !session || !WinActive("ahk_id " game)
+        Return
     If InventoryTabHit()
         InventoryTab()
     Else
         InventoryClear()
-Return
+}
 
-#If armed && grids.HasKey("shop") && WinActive("ahk_id " game)
-~*WheelUp::
-~*WheelDown::
+InventoryShopWheel()
+{
+    global armed, grids, game
+    If !armed || !grids.HasKey("shop") || !WinActive("ahk_id " game)
+        Return
     If (InventoryTabHit() || (GetKeyState("Ctrl", "P") && InventoryInside() = "shop"))
         InventoryTab()
-Return
-
-~*Left::
-~*Right::
-    InventoryTab()
-Return
-
-#If session && WinActive("ahk_id " game)
-~*Esc::
-~*Space::
-~*RButton::
-~*SC011::
-~*SC01E::
-~*SC01F::
-~*SC020::
-    InventoryClear()
-Return
-#If
+}
 
 InventoryWatch:
     If !WinExist("ahk_id " game) || !FileExist(spool)
@@ -108,7 +142,9 @@ InventoryTabHit()
 
 InventoryTab()
 {
-    global grids, last
+    global armed, grids, last, game
+    If !armed || !grids.HasKey("shop") || !WinActive("ahk_id " game)
+        Return
     Critical
     g := grids.shop
     g.tab += 1
@@ -160,6 +196,7 @@ InventoryClear()
 {
     global session, armed, grids
     SetTimer, InventoryRefreshShop, Off
+    InventoryHotkeys(0, 0, 0)
     If armed
         InventoryTrace("reset " A_ThisHotkey)
     armed := 0
@@ -203,8 +240,10 @@ InventoryOpen(id, delay)
     file := id "_open"
     err := Gdip_SaveBitmapToFile(bmp, file ".bmp")
     Gdip_DisposeImage(bmp)
-    If err || id != session
+    If (id != session)
         Return
+    If err
+        Return InventoryClear()
     FileMove, % file ".bmp", % file ".job"
     Loop, 60
     {
@@ -235,6 +274,7 @@ InventoryOpen(id, delay)
                 InventoryTrace("armed " key)
             }
             armed := grids.Count(), last := A_TickCount
+            InventoryHotkeys(1, 1, grids.HasKey("shop") ? 1 : 0)
             Critical, Off
             Return
         }

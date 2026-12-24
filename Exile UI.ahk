@@ -6,6 +6,7 @@
 #InstallMouseHook
 #Hotstring NoMouse
 #UseHook
+#IfTimeout 100
 #MaxThreads 255
 #MaxMem 1024
 #Include %A_ScriptDir%
@@ -19,7 +20,7 @@ DllCall("SetThreadDpiAwarenessContext", "ptr", -3, "ptr")
 OnMessage(0x0204, "RightClick")
 OnMessage(0x004A, "StringReceive")
 StringCaseSense, Locale
-SetKeyDelay, 100
+SetKeyDelay, 10
 CoordMode, Mouse, Screen
 CoordMode, Pixel, Screen
 CoordMode, ToolTip, Screen
@@ -845,6 +846,7 @@ Loop()
 		vars.quickpob.style := ""
 		WinSet, ExStyle, -0x80, % "ahk_id " vars.quickpob.hwnd_pob
 	}
+	LinuxPruneHotkeys()
 }
 
 Loop_main()
@@ -864,18 +866,15 @@ Loop_main()
 	&& !(LLK_IsBetween(vars.general.xMouse, vars.radial.window.x1, vars.radial.window.x2) && LLK_IsBetween(vars.general.yMouse, vars.radial.window.y1, vars.radial.window.y2))
 		LLK_Overlay(vars.hwnd.radial.main, "destroy"), vars.hwnd.radial.main := ""
 
-	If vars.general.MultiThreading
+	If vars.general.MultiThreading && !Mod(tick, 10) && (vars.settings.active = "clone-frames") && vars.hwnd.settings.fps && (vars.cloneframes.list.Count() > 1)
 	{
 		WinGetText, comms_text, % vars.general.bThread
 		If !(Blank(comms_text) || ErrorLevel)
 		{
 			comms_object := json.Load(comms_text), vars.pixels := comms_object.pixels.Clone()
-			If !Mod(tick, 10) && (vars.settings.active = "clone-frames") && vars.hwnd.settings.fps && (vars.cloneframes.list.Count() > 1)
-			{
-				GuiControl, Text, % vars.hwnd.settings.fps, % (fps := Round(comms_object["clone-speed"]))
-				GuiControl, % "+c" (fps <= settings.cloneframes.fps * 0.75 ? "Red" : fps < settings.cloneframes.fps ? "Yellow" : "lime"), % vars.hwnd.settings.fps
-				GuiControl, % "movedraw", % vars.hwnd.settings.fps
-			}
+			GuiControl, Text, % vars.hwnd.settings.fps, % (fps := Round(comms_object["clone-speed"]))
+			GuiControl, % "+c" (fps <= settings.cloneframes.fps * 0.75 ? "Red" : fps < settings.cloneframes.fps ? "Yellow" : "lime"), % vars.hwnd.settings.fps
+			GuiControl, % "movedraw", % vars.hwnd.settings.fps
 		}
 	}
 	Else If (1 = 2) ; !Mod(tick, 4)

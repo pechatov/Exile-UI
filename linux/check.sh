@@ -15,3 +15,50 @@ PY
 export XDG_STATE_HOME="$tmp/state" XDG_CACHE_HOME="$tmp/cache" XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/data"
 PYTHONPATH="integration:$tmp/market/src" python3 -B -m unittest discover -s tests
 ./install.py --check --market-repo "$repo"
+
+# Real AutoHotkey load check: /iLib alone misses Hotkey, If expression mismatches.
+ahk="${EXILE_UI_AHK:-$HOME/.local/share/exile-ui/autohotkey/AutoHotkeyU64.exe}"
+if command -v wine >/dev/null 2>&1 && [[ -f "$ahk" ]]; then
+  python3 -B - "$tmp" "$ahk" <<'PY'
+import os, shutil, subprocess, sys
+from pathlib import Path
+
+tmp = Path(sys.argv[1])
+ahk = sys.argv[2]
+repo = Path.cwd().parent
+stage = tmp / "ahk-stage"
+app = stage / "app"
+integ = stage / "integration"
+app.mkdir(parents=True)
+shutil.copy2(repo / "Exile UI.ahk", app / "Exile UI.ahk")
+shutil.copytree(repo / "modules", app / "modules")
+shutil.copytree(repo / "data", app / "data")
+shutil.copytree(repo / "linux/integration", integ)
+
+env = dict(os.environ, WINEPREFIX=str(tmp / "wine"), WINEDEBUG="-all", WINEDLLOVERRIDES="mscoree,mshtml=", DISPLAY="")
+for rel, wait in [
+    ("app/Exile UI.ahk", 18),
+    ("app/modules/_secondary thread.ahk", 8),
+    ("integration/linux-inventory.ahk", 8),
+    ("integration/watch-overlay.ahk", 8),
+]:
+    try:
+        r = subprocess.run(
+            ["wine", ahk, "/ErrorStdOut", str(stage / rel)],
+            cwd=str(app),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=wait,
+        )
+        if r.returncode == 2 or "Error" in r.stderr or "==>" in r.stderr:
+            sys.stderr.write(f"AHK load failed for {rel} (rc={r.returncode}):\n{r.stderr}\n")
+            sys.exit(1)
+    except subprocess.TimeoutExpired as exc:
+        err = (exc.stderr or b"").decode(errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+        if "==>" in err:
+            sys.stderr.write(f"AHK load error in {rel}:\n{err}\n")
+            sys.exit(1)
+print("AHK load check OK")
+PY
+fi

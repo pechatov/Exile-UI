@@ -59,6 +59,7 @@
 
 	Hotkey, IfWinActive, ahk_group poe_ahk_window
 	Hotkey, % Hotkeys_Convert(settings.hotkeys.tab), Hotkeys_Tab, On
+	LinuxPruneHotkeys()
 
 	If vars.client.stream
 		Return
@@ -226,18 +227,18 @@ Hotkeys_ESC()
 
 		If !consumed || passESC
 		{
-			SendInput, {ESC down}
+			SendInput, {Blind}{ESC down}
 			KeyWait, ESC
-			SendInput, {ESC up}
+			SendInput, {Blind}{ESC up}
 		}
 	}
 	Else
 	{
 		If vars.hwnd.async_pricing.main && WinExist("ahk_id " vars.hwnd.async_pricing.main)
 			AsyncTradeReprice("close")
-		SendInput, {ESC down}
+		SendInput, {Blind}{ESC down}
 		KeyWait, ESC
-		SendInput, {ESC up}
+		SendInput, {Blind}{ESC up}
 	}
 	KeyWait, ESC
 }
@@ -264,6 +265,7 @@ Hotkeys_Tab()
 
 	start := A_TickCount
 	While settings.qol.notepad && vars.hwnd.notepad_widgets.Count() && GetKeyState(vars.hotkeys.tab, "P")
+	{
 		If (A_TickCount >= start + 200)
 		{
 			active .= " notepad", vars.notepad.toggle := 1
@@ -274,15 +276,21 @@ Hotkeys_Tab()
 			}
 			Break
 		}
+		Sleep, 10
+	}
 
 	While settings.qol.alarm && GetKeyState(vars.hotkeys.tab, "P")
+	{
 		If (A_TickCount >= start + 200)
 		{
 			active .= " alarm", vars.alarm.toggle := 1, Alarm()
 			Break
 		}
+		Sleep, 10
+	}
 
 	While settings.features.actdecoder && (Blank(settings.actdecoder.hotkey) || InStr(vars.log.areaid, "_town")) && !(settings.qol.lab && InStr(vars.log.areaID, "labyrinth") && !InStr(vars.log.areaID, "_trials_")) && GetKeyState(vars.hotkeys.tab, "P")
+	{
 		If (A_TickCount >= start + 200)
 		{
 			vars.actdecoder.tab := 1
@@ -291,32 +299,44 @@ Hotkeys_Tab()
 			Else vars.actdecoder.tab := 0
 			Break
 		}
+		Sleep, 10
+	}
 
 	While settings.features.leveltracker && !(settings.qol.lab && InStr(vars.log.areaID, "labyrinth") && !InStr(vars.log.areaID, "_trials_")) && GetKeyState(vars.hotkeys.tab, "P")
+	{
 		If (A_TickCount >= start + 200)
 		{
 			If WinExist("ahk_id " vars.hwnd.leveltracker.main)
 				active .= " leveltracker", vars.leveltracker.overlays := 1, Leveltracker_Hints()
 			Break
 		}
+		Sleep, 10
+	}
 
 	While settings.features.leveltracker && settings.leveltracker.fade && LLK_Overlay(vars.hwnd.leveltracker.main, "check") && GetKeyState(vars.hotkeys.tab, "P")
+	{
 		If (A_TickCount >= start + 200)
 		{
 			active .= " leveltrackerfade", vars.leveltracker.tabfade := 1, Leveltracker_Toggle("show")
 			Break
 		}
+		Sleep, 10
+	}
 
 	map := vars.mapinfo.active_map
 	While settings.features.mapinfo && settings.mapinfo.tabtoggle && map.name && GetKeyState(vars.hotkeys.tab, "P")
 	&& (LLK_HasVal(vars.mapinfo.categories, vars.log.areaname, 1) || LLK_StringCompare(vars.log.areaID, ["map"]) || LLK_StringCompare(vars.log.areaID, ["hideout"]) || InStr(vars.log.areaID, "heisthub") || InStr(map.english, "invitation") && LLK_PatternMatch(vars.log.areaID, "", ["MavenHub", "PrimordialBoss"]))
+	{
 		If (A_TickCount >= start + 200)
 		{
 			active .= " mapinfo", vars.mapinfo.toggle := 1, Mapinfo_GUI(2)
 			Break
 		}
+		Sleep, 10
+	}
 
 	While settings.features.maptracker && !vars.maptracker.pause && Maptracker_Check(2) && GetKeyState(vars.hotkeys.tab, "P")
+	{
 		If (A_TickCount >= start + 200)
 		{
 			vars.maptracker.toggle := 1, active .= " maptracker", Maptracker_GUI()
@@ -324,19 +344,24 @@ Hotkeys_Tab()
 				SetTimer, Maptracker_MechanicsCheck, -1
 			Break
 		}
+		Sleep, 10
+	}
 
 	While settings.qol.lab && InStr(vars.log.areaID, "labyrinth") && !InStr(vars.log.areaID, "_trials") && GetKeyState(vars.hotkeys.tab, "P")
+	{
 		If (A_TickCount >= start + 200)
 		{
 			active .= " lab", vars.lab.toggle := 1, Lab()
 			Break
 		}
+		Sleep, 10
+	}
 
 	If !settings.hotkeys.tabblock && !active
 	{
-		SendInput, % "{" vars.hotkeys.tab " DOWN}"
+		SendInput, % "{Blind}{" vars.hotkeys.tab " DOWN}"
 		KeyWait, % vars.hotkeys.tab
-		SendInput, % "{" vars.hotkeys.tab " UP}"
+		SendInput, % "{Blind}{" vars.hotkeys.tab " UP}"
 	}
 	Else KeyWait, % vars.hotkeys.tab
 
@@ -414,8 +439,7 @@ Hotkeys_Tab()
 LButton::
 RButton::LLK_ToolTip(Lang_Trans("global_updateinprogress"), 2,,,, "FF8000")
 
-#If vars.lootfilter.update_applied && (vars.general.wMouse && vars.general.wMouse = vars.hwnd.lootfilter.main)
-&& vars.general.cMouse && !InStr(vars.hwnd.lootfilter.update_check "," vars.hwnd.lootfilter.filter_apply "," vars.hwnd.lootfilter.filter_apply_bar, vars.general.cMouse)
+#If vars.lootfilter.update_applied && (vars.general.wMouse && vars.general.wMouse = vars.hwnd.lootfilter.main) && vars.general.cMouse && !InStr(vars.hwnd.lootfilter.update_check "," vars.hwnd.lootfilter.filter_apply "," vars.hwnd.lootfilter.filter_apply_bar, vars.general.cMouse)
 LButton::
 RButton::LLK_ToolTip(Lang_Trans("global_updateinprogress", 2), 2,,,, "FF8000")
 
@@ -480,7 +504,6 @@ WheelUp::
 WheelDown::Leveltracker_GuideEditor(A_ThisHotkey)
 
 #If LinuxStashHeader()
-~LButton Up::
 ~WheelUp::
 ~WheelDown::
 SetTimer, LinuxStashSwitch, -220
@@ -489,18 +512,14 @@ Return
 #If vars.hwnd.stash.main && WinExist("ahk_id " vars.hwnd.stash.main) && InStr(vars.stash.hover, "tab_")
 *~LButton::Stash(StrReplace(vars.stash.hover, "tab_"))
 
-#If vars.hwnd.stash.main && WinExist("ahk_id " vars.hwnd.stash.main) && IsObject(vars.stash.regex)
-&& LLK_IsBetween(vars.general.xMouse, vars.client.x + vars.stash.regex.x, vars.client.x + vars.stash.regex.x + vars.stash.regex.w)
-&& LLK_IsBetween(vars.general.yMouse, vars.client.y + vars.stash.regex.y, vars.client.y + vars.stash.regex.y + vars.stash.regex.h)
+#If vars.hwnd.stash.main && WinExist("ahk_id " vars.hwnd.stash.main) && IsObject(vars.stash.regex) && LLK_IsBetween(vars.general.xMouse, vars.client.x + vars.stash.regex.x, vars.client.x + vars.stash.regex.x + vars.stash.regex.w) && LLK_IsBetween(vars.general.yMouse, vars.client.y + vars.stash.regex.y, vars.client.y + vars.stash.regex.y + vars.stash.regex.h)
 LButton::Stash_Hotkeys("regex")
 
 #If !vars.general.drag && vars.hwnd.leveltracker_gemlinks.main && WinExist("ahk_id " vars.hwnd.leveltracker_gemlinks.main)
 WheelUp::Leveltracker_PobGemLinks("hotkey1")
 WheelDown::Leveltracker_PobGemLinks("hotkey2")
 
-#If vars.leveltracker.skilltree_schematics.GUI && WinExist("ahk_id " vars.hwnd.skilltree_schematics.main)
-&& !(vars.general.cMouse && InStr(vars.hwnd.skilltree_schematics.color_1bar "," vars.hwnd.skilltree_schematics.color_2bar, vars.general.cMouse))
-&& !(settings.general.dev && WinActive("ahk_exe Code.exe"))
+#If vars.leveltracker.skilltree_schematics.GUI && WinExist("ahk_id " vars.hwnd.skilltree_schematics.main) && !(vars.general.cMouse && InStr(vars.hwnd.skilltree_schematics.color_1bar "," vars.hwnd.skilltree_schematics.color_2bar, vars.general.cMouse)) && !(settings.general.dev && WinActive("ahk_exe Code.exe"))
 RButton::Leveltracker_PobSkilltree("drag")
 SC002::Leveltracker_PobSkilltree("ascendancy 1")
 SC003::Leveltracker_PobSkilltree("ascendancy 2")
