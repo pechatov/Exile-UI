@@ -3,8 +3,8 @@
 	local
 	global vars, settings
 
-	If !FileExist("ini" vars.poe_version "\lootfilter.ini")
-		IniWrite, % settings.general.fSize, % "ini" vars.poe_version "\lootfilter.ini", settings, font-size
+	If !FileExist(vars.iniDir "\lootfilter.ini")
+		IniWrite, % settings.general.fSize, % vars.iniDir "\lootfilter.ini", settings, font-size
 
 	If !IsObject(vars.lootfilter)
 		vars.lootfilter := {"search": [""], "modifications": {}, "modifications_pending": []
@@ -13,7 +13,7 @@
 		, settings.lootfilter := {}, vars.lootfilter.search.0 := 1, vars.lootfilter_tester := {}, vars.lootfilter.modifications_pending.0 := ""
 
 	vars.lootfilter.beamcolors := {"000000": "off", "FF0000": "Red", "00FF00": "Green", "0000FF": "Blue", "8B4513": "Brown", "FFFFFF": "White", "FFFF00": "Yellow", "00FFFF": "Cyan", "808080": "Grey", "FFA500": "Orange", "FF1493": "Pink", "800080": "Purple"}
-	ini := IniBatchRead("ini" vars.poe_version "\lootfilter.ini")
+	ini := IniBatchRead(vars.iniDir "\lootfilter.ini")
 	settings.lootfilter.fSize := !Blank(check := ini.settings["font-size"]) ? check : settings.general.fSize
 	LLK_FontDimensions(settings.lootfilter.fSize, font_height, font_width), settings.lootfilter.fHeight := font_height, settings.lootfilter.fWidth := font_width
 	LLK_FontDimensions(settings.lootfilter.fSize - 2, font_height, font_width), settings.lootfilter.fHeight2 := font_height, settings.lootfilter.fWidth2 := font_width
@@ -542,8 +542,8 @@ Lootfilter_Editor(cHWND := "")
 		{
 			If settings.lootfilter.active_filter
 				vars.lootfilter.update_applied := 1
-			IniWrite, % """" (settings.lootfilter.active_filter := input) """", % "ini" vars.poe_version "\lootfilter.ini", settings, active filter
-			IniWrite, % """" (settings.lootfilter.active_filter_file := vars.lootfilter.filters_list[input].1) """", % "ini" vars.poe_version "\lootfilter.ini", settings, active filter filename
+			IniWrite, % """" (settings.lootfilter.active_filter := input) """", % vars.iniDir "\lootfilter.ini", settings, active filter
+			IniWrite, % """" (settings.lootfilter.active_filter_file := vars.lootfilter.filters_list[input].1) """", % vars.iniDir "\lootfilter.ini", settings, active filter filename
 			Lootfilter_Load("init_" input)
 		}
 		Else If (vars.system.click = 2)
@@ -556,7 +556,7 @@ Lootfilter_Editor(cHWND := "")
 		Case InStr(check, "profile_"):
 		If (control = profile)
 			Return
-		IniWrite, % (profile := settings.lootfilter.profile := control), % "ini" vars.poe_version "\lootfilter.ini", settings, profile
+		IniWrite, % (profile := settings.lootfilter.profile := control), % vars.iniDir "\lootfilter.ini", settings, profile
 		If settings.lootfilter.active_filter
 			Lootfilter_Load("init_" settings.lootfilter.active_filter), vars.lootfilter.update_applied := 1
 		;######################################################
@@ -570,10 +570,10 @@ Lootfilter_Editor(cHWND := "")
 				If (index > 0)
 					vars.lootfilter.modifications["profile" profile].Push(val)
 				val.Delete("warning")
-				IniWrite, % """" json.dump(val) """", % "ini" vars.poe_version "\lootfilter.ini", % "modifications - profile " profile, % (index < 0 ? index : vars.lootfilter.modifications["profile" profile].MaxIndex())
+				IniWrite, % """" json.dump(val) """", % vars.iniDir "\lootfilter.ini", % "modifications - profile " profile, % (index < 0 ? index : vars.lootfilter.modifications["profile" profile].MaxIndex())
 			}
 			Else If (val.modifications.toggle = "off")
-				IniDelete, % "ini" vars.poe_version "\lootfilter.ini", % "modifications - profile " profile, % index
+				IniDelete, % vars.iniDir "\lootfilter.ini", % "modifications - profile " profile, % index
 
 		vars.lootfilter.modifications_pending := [], vars.lootfilter.modifications_pending.0 := ""
 		Lootfilter_Load("init_" settings.lootfilter.active_filter)
@@ -592,7 +592,7 @@ Lootfilter_Editor(cHWND := "")
 		If vars.lootfilter.update_applied
 		{
 			vars.lootfilter.last_notification := 0
-			IniWrite, % (settings.lootfilter.last_sync := A_Now), % "ini" vars.poe_version "\lootfilter.ini", settings, last sync
+			IniWrite, % (settings.lootfilter.last_sync := A_Now), % vars.iniDir "\lootfilter.ini", settings, last sync
 		}
 		vars.lootfilter.update_applied := 0
 		;######################################################
@@ -660,7 +660,7 @@ Lootfilter_Editor(cHWND := "")
 			}
 			Else Loop, % vars.lootfilter.modifications["profile" profile].Length()
 				If (A_Index > control)
-					IniDelete, % "ini" vars.poe_version "\lootfilter.ini", % "modifications - profile " profile, % A_Index
+					IniDelete, % vars.iniDir "\lootfilter.ini", % "modifications - profile " profile, % A_Index
 
 			If !InStr(control, "pending")
 				vars.lootfilter.modifications_pending.RemoveAt(1, 9999)
@@ -1582,7 +1582,7 @@ Lootfilter_Load(mode := "", dev_check := 0)
 					}
 				}
 
-			profile := settings.lootfilter.profile, ini := IniBatchRead("ini" vars.poe_version "\lootfilter.ini", "modifications - profile " profile)
+			profile := settings.lootfilter.profile, ini := IniBatchRead(vars.iniDir "\lootfilter.ini", "modifications - profile " profile)
 			vars.lootfilter.modifications["profile" profile] := [], vars.lootfilter.modifications["profile" profile].0 := ""
 			For key, val in ini["modifications - profile " profile]
 				vars.lootfilter.modifications["profile" profile][key] := json.load(val)
@@ -1599,7 +1599,7 @@ Lootfilter_Load(mode := "", dev_check := 0)
 		}
 	}
 	If !Blank(settings.lootfilter.active_filter) && !vars.lootfilter.filters_list[settings.lootfilter.active_filter]
-		IniWrite, % """" (settings.lootfilter.active_filter := "") """", % "ini" vars.poe_version "\lootfilter.ini", settings, active filter
+		IniWrite, % """" (settings.lootfilter.active_filter := "") """", % vars.iniDir "\lootfilter.ini", settings, active filter
 
 	If dev_check && settings.general.dev
 	{

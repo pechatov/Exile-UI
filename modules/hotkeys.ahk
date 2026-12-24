@@ -3,13 +3,13 @@
 	local
 	global vars, settings, db
 
-	If !FileExist("ini" vars.poe_version "\hotkeys.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\hotkeys.ini", settings
+	If !FileExist(vars.iniDir "\hotkeys.ini")
+		IniWrite, % "", % vars.iniDir "\hotkeys.ini", settings
 
 	If !IsObject(vars.hotkeys)
 		vars.hotkeys := {"scan_codes": {"00A": 9, "00B": 0}}
 
-	settings.hotkeys := {}, ini := IniBatchRead("ini" vars.poe_version "\hotkeys.ini")
+	settings.hotkeys := {}, ini := IniBatchRead(vars.iniDir "\hotkeys.ini")
 	settings.hotkeys.rebound_c := !Blank(check := ini.settings["c-key rebound"]) ? check : 0
 	settings.hotkeys.movekey := !Blank(check := ini.hotkeys["move-key"]) ? check : "lbutton"
 	settings.hotkeys.omnikey := vars.omnikey.hotkey := !Blank(check := ini.hotkeys["omni-hotkey"]) ? check : "capslock"
@@ -407,7 +407,7 @@ Hotkeys_Tab()
 
 		vars.actdecoder.tab := 0
 		If (settings.actdecoder.sLayouts != settings.actdecoder.sLayouts0)
-			IniWrite, % (settings.actdecoder.sLayouts0 := settings.actdecoder.sLayouts), % "ini" vars.poe_version "\act-decoder.ini", Settings, zone-layouts size
+			IniWrite, % (settings.actdecoder.sLayouts0 := settings.actdecoder.sLayouts), % vars.iniDir "\act-decoder.ini", Settings, zone-layouts size
 	}
 	If InStr(active, "leveltracker")
 		vars.leveltracker.overlays := 0

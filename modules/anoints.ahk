@@ -5,13 +5,13 @@
 
 	If !IsObject(settings.anoints)
 		settings.anoints := {}, vars.anoints := {"stock": [], "stock_check": 0}
-	If !FileExist("ini" vars.poe_version "\anoints.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\anoints.ini", settings
+	If !FileExist(vars.iniDir "\anoints.ini")
+		IniWrite, % "", % vars.iniDir "\anoints.ini", settings
 	If vars.poe_version
 		vars.anoints.currencies := ["ire", "guilt", "greed", "paranoia", "envy", "disgust", "despair", "fear", "suffering", "isolation", "melancholy", "ferocity", "contempt"]
 	Else vars.anoints.currencies := ["clear", "sepia", "amber", "verdant", "teal", "azure", "indigo", "violet", "crimson", "black", "opalescent", "silver", "golden", "prismatic"]
 
-	ini := IniBatchRead("ini" vars.poe_version "\anoints.ini")
+	ini := IniBatchRead(vars.iniDir "\anoints.ini")
 	settings.anoints.reforge := !Blank(check := ini.settings.reforging) ? check : 0
 	settings.anoints.collapse_keywords := !Blank(check := ini.settings["collapse keywords"]) ? check : 0
 	settings.anoints.cost := !Blank(check := ini.settings["cost sorting"]) ? check : "ascending"
@@ -54,7 +54,7 @@ Anoints(cHWND := "")
 	{
 		LLK_Overlay(vars.hwnd.anoints.main, "hide"), vars.hwnd.anoints.main := 0
 		If (json.dump(vars.anoints.stock) != vars.anoints.stock0)
-			IniWrite, % (vars.anoints.stock0 := json.dump(vars.anoints.stock)), % "ini" vars.poe_version "\anoints.ini", settings, stock
+			IniWrite, % (vars.anoints.stock0 := json.dump(vars.anoints.stock)), % vars.iniDir "\anoints.ini", settings, stock
 		Return
 	}
 	Else If (cHWND = "stock")
@@ -91,12 +91,12 @@ Anoints(cHWND := "")
 			If (check = "nodes_cost")
 			{
 				results0 := {}, results := []
-				IniWrite, % (settings.anoints.cost := (settings.anoints.cost = "ascending" ? "descending" : "ascending")), % "ini" vars.poe_version "\anoints.ini", settings, cost sorting
+				IniWrite, % (settings.anoints.cost := (settings.anoints.cost = "ascending" ? "descending" : "ascending")), % vars.iniDir "\anoints.ini", settings, cost sorting
 			}
 			Else If (check = "reforge")
 			{
 				results0 := {}, results := []
-				IniWrite, % (settings.anoints.reforge := !settings.anoints.reforge), % "ini" vars.poe_version "\anoints.ini", settings, reforging
+				IniWrite, % (settings.anoints.reforge := !settings.anoints.reforge), % vars.iniDir "\anoints.ini", settings, reforging
 			}
 			Else results0 := {}, results := [], keyword_list := {}, keywords := vars.anoints.keywords := [], hide := {}, block := [], and_or := []
 
@@ -115,7 +115,7 @@ Anoints(cHWND := "")
 		}
 		Else If (check = "reforge")
 		{
-			IniWrite, % (settings.anoints.reforge := !settings.anoints.reforge), % "ini" vars.poe_version "\anoints.ini", settings, reforging
+			IniWrite, % (settings.anoints.reforge := !settings.anoints.reforge), % vars.iniDir "\anoints.ini", settings, reforging
 			GuiControl, % "+c" (settings.anoints.reforge ? "Lime" : "Gray"), % cHWND
 			GuiControl, % "MoveDraw", % cHWND
 			Return
@@ -140,7 +140,7 @@ Anoints(cHWND := "")
 		{
 			settings.anoints["collapse_" control] := (!settings.anoints["collapse_" control] ? 1 : 0)
 			If (control = "keywords")
-				IniWrite, % settings.anoints.collapse_keywords, % "ini" vars.poe_version "\anoints.ini", settings, collapse keywords
+				IniWrite, % settings.anoints.collapse_keywords, % vars.iniDir "\anoints.ini", settings, collapse keywords
 		}
 		Else If InStr(check, "keyword_")
 		{

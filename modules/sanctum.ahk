@@ -3,8 +3,8 @@
 	local
 	global vars, settings, JSON
 
-	If !FileExist("ini" vars.poe_version "\sanctum.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\sanctum.ini", settings
+	If !FileExist(vars.iniDir "\sanctum.ini")
+		IniWrite, % "", % vars.iniDir "\sanctum.ini", settings
 
 	If !IsObject(vars.sanctum)
 	{
@@ -24,7 +24,7 @@
 	If !IsObject(settings.sanctum)
 		settings.sanctum := {}
 
-	ini := IniBatchRead("ini" vars.poe_version "\sanctum.ini")
+	ini := IniBatchRead(vars.iniDir "\sanctum.ini")
 	settings.sanctum.fSize := !Blank(check := ini.settings["font-size"]) ? check : settings.general.fSize
 	LLK_FontDimensions(settings.sanctum.fSize, fHeight, fWidth), settings.sanctum.fWidth := fWidth, settings.sanctum.fHeight := fHeight
 	settings.sanctum.relics := !Blank(check := ini.settings["enable relic management"]) ? check : 1
@@ -159,7 +159,7 @@ Sanctum(cHWND := "", hotkey := 0)
 			Else If LLK_Progress(vars.hwnd.sanctum["cal_" control "2"], "RButton")
 			{
 				vars.sanctum.pixels[control] := {}
-				IniDelete, % "ini" vars.poe_version "\sanctum.ini", data, % "pixels " control
+				IniDelete, % vars.iniDir "\sanctum.ini", data, % "pixels " control
 				GuiControl, +BackgroundMaroon, % vars.hwnd.sanctum["cal_" control "2"]
 			}
 			Sanctum("lock")
@@ -307,7 +307,7 @@ Sanctum_Calibrate(mode)
 
 	If vars.sanctum.pixels[mode].Count()
 	{
-		IniWrite, % """" json.dump(vars.sanctum.pixels[mode]) """", % "ini" vars.poe_version "\sanctum.ini", data, % "pixels " mode
+		IniWrite, % """" json.dump(vars.sanctum.pixels[mode]) """", % vars.iniDir "\sanctum.ini", data, % "pixels " mode
 		GuiControl, +BackgroundBlack, % vars.hwnd.sanctum["cal_" mode "2"]
 	}
 }
@@ -450,7 +450,7 @@ Sanctum_Relics(cHWND := "")
 	{
 		LLK_Overlay(vars.hwnd.sanctum_relics.main, "destroy"), vars.hwnd.sanctum_relics.main := ""
 		If ((check := json.dump(vars.sanctum.relics.grid)) != vars.sanctum.relics.grid0)
-			IniWrite, % (vars.sanctum.relics.grid0 := check), % "ini" vars.poe_version "\sanctum.ini", data, relic grid
+			IniWrite, % (vars.sanctum.relics.grid0 := check), % vars.iniDir "\sanctum.ini", data, relic grid
 		Return
 	}
 	Else If cHWND
@@ -492,7 +492,7 @@ Sanctum_Relics(cHWND := "")
 				Loop 20
 					vars.sanctum.relics.grid.Push([])
 				vars.sanctum.relics.grid0 := json.dump(vars.sanctum.relics.grid)
-				IniDelete, % "ini" vars.poe_version "\sanctum.ini", data, relic grid
+				IniDelete, % vars.iniDir "\sanctum.ini", data, relic grid
 			}
 			Else Return
 		}
@@ -864,14 +864,14 @@ Sanctum_Scan(mode := "")
 		If !vars.poe_version
 			vars.sanctum.floor := InStr(vars.log.areaID, "sanctumfoyer") ? SubStr(vars.log.areaID, InStr(vars.log.areaID, "_") + 1, 1) : floors[StrReplace(vars.log.areaID, "sanctum")]
 		Else vars.sanctum.floor := SubStr(vars.log.areaID, 9, 1)
-		IniWrite, % vars.sanctum.floor, % "ini" vars.poe_version "\sanctum.ini", data, floor
-		IniWrite, % """" json.dump(grid) """", % "ini" vars.poe_version "\sanctum.ini", data, grid snapshot
+		IniWrite, % vars.sanctum.floor, % vars.iniDir "\sanctum.ini", data, floor
+		IniWrite, % """" json.dump(grid) """", % vars.iniDir "\sanctum.ini", data, grid snapshot
 	}
 	Else
 	{
 		vars.sanctum.floor := ""
-		IniDelete, % "ini" vars.poe_version "\sanctum.ini", data, floor
-		IniDelete, % "ini" vars.poe_version "\sanctum.ini", data, grid snapshot
+		IniDelete, % vars.iniDir "\sanctum.ini", data, floor
+		IniDelete, % vars.iniDir "\sanctum.ini", data, grid snapshot
 	}
 
 	GuiControl, % "+Background" (error ? "Maroon" : "Black"), % vars.hwnd.sanctum.scan2

@@ -3,12 +3,12 @@
 	local
 	global vars, settings
 
-	If !FileExist("ini" vars.poe_version "\chat macros.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\chat macros.ini", settings
+	If !FileExist(vars.iniDir "\chat macros.ini")
+		IniWrite, % "", % vars.iniDir "\chat macros.ini", settings
 
 	If !IsObject(settings.macros)
 		settings.macros := {}
-	ini := IniBatchRead("ini" vars.poe_version "\chat macros.ini")
+	ini := IniBatchRead(vars.iniDir "\chat macros.ini")
 
 	settings.macros.sMenu := !Blank(check := ini.settings["menu-widget size"]) ? check : Max(settings.general.fSize, 10)
 	LLK_FontDimensions(settings.macros.sMenu, height, width), settings.macros.wMenu := width

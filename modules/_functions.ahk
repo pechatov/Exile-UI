@@ -696,7 +696,7 @@ UpdateCheck(timer := 0) ;checks for updates: timer param refers to whether this 
 	If (update.1 < 0)
 	{
 		If InStr("2", timer)
-			IniWrite, updater, % "ini" vars.poe_version "\config.ini", versions, reload settings
+			IniWrite, updater, % vars.iniDir "\config.ini", versions, reload settings
 		vars.general.updatewait := 0
 		Return
 	}
@@ -716,7 +716,7 @@ UpdateCheck(timer := 0) ;checks for updates: timer param refers to whether this 
 	If (update.1 = -4)
 	{
 		If InStr("2", timer)
-			IniWrite, updater, % "ini" vars.poe_version "\config.ini", versions, reload settings
+			IniWrite, updater, % vars.iniDir "\config.ini", versions, reload settings
 		vars.general.updatewait := 0
 		Return
 	}
@@ -820,7 +820,7 @@ UpdateCheck(timer := 0) ;checks for updates: timer param refers to whether this 
 		{
 			FileDelete, data\version_check.json
 			IniDelete, % "ini\config.ini", versions, apply update
-			IniWrite, updater, % "ini" vars.poe_version "\config.ini", versions, reload settings
+			IniWrite, updater, % vars.iniDir "\config.ini", versions, reload settings
 			LLK_Log("finished update to " vars.updater.target_version.1)
 			If (vars.updater.target_version.2 <= 15703) && !InStr(A_ScriptName, "lailloken")
 			{
@@ -841,7 +841,7 @@ UpdateCheck(timer := 0) ;checks for updates: timer param refers to whether this 
 		{
 			SetTimer, UpdateDownload, Delete
 			Gui, update_download: Destroy
-			IniWrite, updater, % "ini" vars.poe_version "\config.ini", versions, reload settings
+			IniWrite, updater, % vars.iniDir "\config.ini", versions, reload settings
 			LLK_Log("failed update to " vars.updater.target_version.1), vars.general.updatewait := 0
 			Return
 		}

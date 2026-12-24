@@ -36,6 +36,13 @@ shutil.copytree(repo / "data", app / "data")
 shutil.copytree(repo / "linux/integration", integ)
 
 env = dict(os.environ, WINEPREFIX=str(tmp / "wine"), WINEDEBUG="-all", WINEDLLOVERRIDES="mscoree,mshtml=", DISPLAY="")
+shutil.copy2(repo / "linux/tests/profiles.ahk", app)
+(app / "profile-test.tmp").touch()
+result = subprocess.run(["wine", ahk, "/ErrorStdOut", "profiles.ahk"], cwd=app, env=env,
+                        capture_output=True, text=True, timeout=45)
+if result.returncode or "profile tests OK" not in result.stdout:
+    sys.exit(f"Profile tests failed ({result.returncode}): {result.stdout}\n{result.stderr}")
+print(result.stdout)
 for rel, wait in [
     ("app/Exile UI.ahk", 18),
     ("app/modules/_secondary thread.ahk", 8),

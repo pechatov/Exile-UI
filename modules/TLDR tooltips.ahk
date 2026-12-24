@@ -6,14 +6,14 @@
 	If vars.poe_version
 		Return
 
-	If !FileExist("ini" vars.poe_version "\TLDR.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\TLDR.ini", settings
-	If !FileExist("ini" vars.poe_version "\TLDR - altars.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\TLDR - altars.ini", settings
-	If !FileExist("ini" vars.poe_version "\TLDR - vaal areas.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\TLDR - vaal areas.ini", settings
+	If !FileExist(vars.iniDir "\TLDR.ini")
+		IniWrite, % "", % vars.iniDir "\TLDR.ini", settings
+	If !FileExist(vars.iniDir "\TLDR - altars.ini")
+		IniWrite, % "", % vars.iniDir "\TLDR - altars.ini", settings
+	If !FileExist(vars.iniDir "\TLDR - vaal areas.ini")
+		IniWrite, % "", % vars.iniDir "\TLDR - vaal areas.ini", settings
 
-	ini := IniBatchRead("ini" vars.poe_version "\TLDR.ini"), settings.TLDR := {"profile": 1, "highlighting": {}} ;in case profiles are desired in the future
+	ini := IniBatchRead(vars.iniDir "\TLDR.ini"), settings.TLDR := {"profile": 1, "highlighting": {}} ;in case profiles are desired in the future
 	settings.TLDR.hotkey := !Blank(check := ini.settings["hotkey"]) ? check : ""
 	settings.TLDR.z_hotkey := !Blank(check := ini.settings["toggle highlighting hotkey"]) ? check : ""
 
@@ -25,7 +25,7 @@
 			Loop, Parse, % "+!^#"
 				settings.TLDR[key "_single"] := StrReplace(settings.TLDR[key "_single"], A_LoopField)
 		If !GetKeyVK(settings.TLDR[key "_single"])
-			IniWrite, % """" (settings.TLDR[key] := "") """", % "ini" vars.poe_version "\TLDR.ini", settings, % val
+			IniWrite, % """" (settings.TLDR[key] := "") """", % vars.iniDir "\TLDR.ini", settings, % val
 	}
 
 	settings.TLDR.hotkey_block := !Blank(check := ini.settings["block native key-function"]) ? check : 0
@@ -297,7 +297,7 @@ TLDR_Altars()
 		If !IsObject(settings.TLDR.highlighting.altars)
 		{
 			settings.TLDR.highlighting.altars := {"boss": {}, "minions": {}, "player": {}}, profile := settings.TLDR.profile
-			ini := IniBatchRead("ini\TLDR - altars.ini")
+			ini := IniBatchRead(vars.iniDir "\TLDR - altars.ini")
 			For index, val in ["boss", "minions", "player"]
 				If ini["profile " profile " " val].Count()
 					settings.TLDR.highlighting.altars[val] := ini["profile " profile " " val].Clone()
@@ -431,7 +431,7 @@ TLDR_Highlight(hotkey)
 
 	If (type := vars.hwnd.TLDR.type)
 	{
-		IniWrite, % hotkey, % "ini\TLDR - " type ".ini", % "profile " settings.TLDR.profile (type = "altars" ? " " category : ""), % mod
+		IniWrite, % hotkey, % vars.iniDir "\TLDR - " type ".ini", % "profile " settings.TLDR.profile (type = "altars" ? " " category : ""), % mod
 		If (type = "altars")
 			settings.TLDR.highlighting.altars[category][mod] := hotkey
 		Else settings.TLDR.highlighting["vaal areas"][mod] := hotkey
@@ -563,7 +563,7 @@ TLDR_VaalAreas()
 	If !IsObject(settings.TLDR.highlighting["vaal areas"])
 	{
 		settings.TLDR.highlighting["vaal areas"] := {}
-		ini := IniBatchRead("ini\TLDR - vaal areas.ini")
+		ini := IniBatchRead(vars.iniDir "\TLDR - vaal areas.ini")
 		If ini["profile " settings.TLDR.profile].Count()
 			settings.TLDR.highlighting["vaal areas"] := ini["profile " settings.TLDR.profile].Clone()
 	}

@@ -14,7 +14,7 @@
 	FileGetSize, filesize, % vars.log.file_location, M
 
 	If !mode
-		settings.general.character := LLK_IniRead("ini" vars.poe_version "\config.ini", "settings", "active character")
+		settings.general.character := LLK_IniRead(vars.iniDir "\config.ini", "settings", "active character")
 		, log_file := vars.log.file := FileOpen(vars.log.file_location, "a", "UTF-8"), vars.log.file_size := filesize
 	Else log_file := FileOpen(vars.log.file_location, "a", "UTF-8")
 
@@ -317,7 +317,7 @@ Log_Loop(mode := 0)
 		{
 			timer := vars.leveltracker.timer
 			If IsNumber(timer.current_split) && (timer.current_split != timer.current_split0)
-				IniWrite, % (timer.current_split0 := timer.current_split), % "ini" vars.poe_version "\leveling tracker.ini", % "current run" settings.leveltracker.profile, time
+				IniWrite, % (timer.current_split0 := timer.current_split), % vars.iniDir "\leveling tracker.ini", % "current run" settings.leveltracker.profile, time
 			vars.leveltracker.timer.pause := -1
 
 			If vars.leveltracker.skilltree_schematics.GUI
@@ -411,7 +411,7 @@ Log_Parse(content, ByRef areaID, ByRef areaname, ByRef areaseed, ByRef arealevel
 				Lootfilter_Editor(), LLK_ToolTip(Lang_Trans("global_success"),,,,, "Lime")
 			}
 
-		If (auto_track = "a") && (settings.leveltracker.autotrack * settings.features.leveltracker) && InStr(loopfield, "[info")
+		If (!vars.hasProfiles || !settings.general.character) && (auto_track = "a") && (settings.leveltracker.autotrack * settings.features.leveltracker) && InStr(loopfield, "[info")
 		{
 			char_name := "", parse := SubStr(loopfield, InStr(loopfield, "]",, 0))
 			If InStr(parse, ":")
@@ -422,9 +422,9 @@ Log_Parse(content, ByRef areaID, ByRef areaname, ByRef areaseed, ByRef arealevel
 					If oChars.character && (oChars.character = char_name)
 					{
 						auto_track := 2
-						IniWrite, % (settings.general.character := char_name), % "ini" vars.poe_version "\config.ini", Settings, active character
-						IniWrite, % """" (settings.general.build := oChars.build) """", % "ini" vars.poe_version "\config.ini", Settings, active build
-						IniWrite, % (iChars = 1 ? "" : iChars), % "ini" vars.poe_version "\leveling tracker.ini", Settings, profile
+						IniWrite, % (settings.general.character := char_name), % vars.iniDir "\config.ini", Settings, active character
+						IniWrite, % """" (settings.general.build := oChars.build) """", % vars.iniDir "\config.ini", Settings, active build
+						IniWrite, % (iChars = 1 ? "" : iChars), % vars.iniDir "\leveling tracker.ini", Settings, profile
 						Break
 					}
 		}
@@ -433,12 +433,12 @@ Log_Parse(content, ByRef areaID, ByRef areaname, ByRef areaseed, ByRef arealevel
 
 		If !Blank(settings.general.character) && InStr(loopfield, settings.general.character) && IsObject((character_info := Log_CharacterInfo(loopfield)))
 			level := character_info.1, character_class := character_info.2
-		Else If (settings.leveltracker.autotrack * settings.features.leveltracker) && (vars.log.areaID = "1_1_1" || vars.log.areaID = "g1_1") && vars.hwnd.leveltracker.main && InStr(loopfield, Lang_Trans("log_level"))
+		Else If (!vars.hasProfiles || !settings.general.character) && (settings.leveltracker.autotrack * settings.features.leveltracker) && (vars.log.areaID = "1_1_1" || vars.log.areaID = "g1_1") && vars.hwnd.leveltracker.main && InStr(loopfield, Lang_Trans("log_level"))
 		{
 			parse := SubStr(loopfield, InStr(loopfield, ":",, 0) + 1), character_info := Log_CharacterInfo(loopfield, 1), profile := settings.leveltracker.profile
-			IniWrite, % (settings.general.character := character_info.3), % "ini" vars.poe_version "\config.ini", Settings, active character
-			IniWrite, % """" (settings.general.build := settings.leveltracker["guide" profile].info.name) """", % "ini" vars.poe_version "\config.ini", Settings, active build
-			IniWrite, % """" (settings.leveltracker["guide" profile].info.character := character_info.3) """", % "ini" vars.poe_version "\leveling guide" profile ".ini", Info, character
+			IniWrite, % (settings.general.character := character_info.3), % vars.iniDir "\config.ini", Settings, active character
+			IniWrite, % """" (settings.general.build := settings.leveltracker["guide" profile].info.name) """", % vars.iniDir "\config.ini", Settings, active build
+			IniWrite, % """" (settings.leveltracker["guide" profile].info.character := character_info.3) """", % vars.iniDir "\leveling guide" profile ".ini", Info, character
 			level := character_info.1, character_class := character_info.2, auto_track := 1
 		}
 
@@ -455,7 +455,7 @@ Log_Parse(content, ByRef areaID, ByRef areaname, ByRef areaseed, ByRef arealevel
 			{
 				If IsNumber(vars.maptracker.map_prev.kills.1)
 				{
-					IniWrite, % (backlog_kills := parse - vars.maptracker.map_prev.kills.1), % "ini" vars.poe_version "\map tracker log.ini", % vars.maptracker.map_prev.date_time, kills
+					IniWrite, % (backlog_kills := parse - vars.maptracker.map_prev.kills.1), % vars.iniDir "\map tracker log.ini", % vars.maptracker.map_prev.date_time, kills
 					If IsObject(vars.maptracker.entries)
 						vars.maptracker.entries[SubStr(vars.maptracker.map_prev.date_time, 1, InStr(vars.maptracker.map_prev.date_time, " ") - 1)].1.kills := backlog_kills, LLK_Overlay(vars.hwnd.maptracker_logs.main, "destroy")
 				}

@@ -3,7 +3,7 @@
 	local
 	global vars, settings
 
-	vars.notifications := {}, ini := IniBatchRead("ini" vars.poe_version "\notifications.ini")
+	vars.notifications := {}, ini := IniBatchRead(vars.iniDir "\notifications.ini")
 	settings.notifications := {"events": {}, "features": {}, "fSize": !Blank(check := ini.settings["font-size"]) ? check : settings.general.fSize * 2}
 	settings.notifications.event_list := (vars.poe_version? [] : ["graftblood", "infamous", "hideout"])
 	settings.notifications.event_list2 := ["lootfilter", "updater"]

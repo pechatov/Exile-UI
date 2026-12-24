@@ -3,10 +3,10 @@
 	local
 	global vars, settings
 
-	If !FileExist("ini" vars.poe_version "\clone frames.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\clone frames.ini", settings
+	If !FileExist(vars.iniDir "\clone frames.ini")
+		IniWrite, % "", % vars.iniDir "\clone frames.ini", settings
 
-	settings.cloneframes := {}, ini := IniBatchRead("ini" vars.poe_version "\clone frames.ini")
+	settings.cloneframes := {}, ini := IniBatchRead(vars.iniDir "\clone frames.ini")
 	settings.cloneframes.gamescreen := 0 ;!Blank(check := ini.settings["gamescreen toggle"]) ? check : (!Blank(check1 := ini.settings["enable pixel-check"]) ? (check1 ? 2 : check1) : 0)
 	settings.cloneframes.inventory := 0 ;!Blank(check := ini.settings["inventory toggle"]) ? check : (!Blank(check1 := ini.settings["hide in inventory"]) ? check1 : 1)
 	settings.cloneframes.speed := speed := !Blank(check := ini.settings["performance"]) ? check : 2
@@ -122,8 +122,8 @@ Cloneframes_SettingsAdd()
 		Return
 	}
 
-	IniDelete, % "ini" vars.poe_version "\clone frames.ini", % name
-	IniWrite, 1, % "ini" vars.poe_version "\clone frames.ini", % name, enable
+	IniDelete, % vars.iniDir "\clone frames.ini", % name
+	IniWrite, 1, % vars.iniDir "\clone frames.ini", % name, enable
 	Cloneframes_Thread(), Settings_menu("clone-frames"), Settings_ScreenChecksValid()
 }
 
@@ -187,15 +187,15 @@ Cloneframes_SettingsSave()
 	For key, val in vars.cloneframes.list
 		If (key = name) || !Blank(group) && (val.group = group)
 		{
-			IniWrite, % vars.cloneframes.list[key].xSource, % "ini" vars.poe_version "\clone frames.ini", % key, source x-coordinate
-			IniWrite, % vars.cloneframes.list[key].ySource, % "ini" vars.poe_version "\clone frames.ini", % key, source y-coordinate
-			IniWrite, % vars.cloneframes.list[key].xTarget, % "ini" vars.poe_version "\clone frames.ini", % key, target x-coordinate
-			IniWrite, % vars.cloneframes.list[key].yTarget, % "ini" vars.poe_version "\clone frames.ini", % key, target y-coordinate
-			IniWrite, % vars.cloneframes.list[key].width, % "ini" vars.poe_version "\clone frames.ini", % key, frame-width
-			IniWrite, % vars.cloneframes.list[key].height, % "ini" vars.poe_version "\clone frames.ini", % key, frame-height
-			IniWrite, % vars.cloneframes.list[key].xScale, % "ini" vars.poe_version "\clone frames.ini", % key, scaling x-axis
-			IniWrite, % vars.cloneframes.list[key].yScale, % "ini" vars.poe_version "\clone frames.ini", % key, scaling y-axis
-			IniWrite, % vars.cloneframes.list[key].opacity, % "ini" vars.poe_version "\clone frames.ini", % key, opacity
+			IniWrite, % vars.cloneframes.list[key].xSource, % vars.iniDir "\clone frames.ini", % key, source x-coordinate
+			IniWrite, % vars.cloneframes.list[key].ySource, % vars.iniDir "\clone frames.ini", % key, source y-coordinate
+			IniWrite, % vars.cloneframes.list[key].xTarget, % vars.iniDir "\clone frames.ini", % key, target x-coordinate
+			IniWrite, % vars.cloneframes.list[key].yTarget, % vars.iniDir "\clone frames.ini", % key, target y-coordinate
+			IniWrite, % vars.cloneframes.list[key].width, % vars.iniDir "\clone frames.ini", % key, frame-width
+			IniWrite, % vars.cloneframes.list[key].height, % vars.iniDir "\clone frames.ini", % key, frame-height
+			IniWrite, % vars.cloneframes.list[key].xScale, % vars.iniDir "\clone frames.ini", % key, scaling x-axis
+			IniWrite, % vars.cloneframes.list[key].yScale, % vars.iniDir "\clone frames.ini", % key, scaling y-axis
+			IniWrite, % vars.cloneframes.list[key].opacity, % vars.iniDir "\clone frames.ini", % key, opacity
 		}
 
 	Cloneframes_SettingsRefresh()

@@ -3,13 +3,13 @@
 	local
 	global vars, settings
 
-	If !FileExist("ini" vars.poe_version "\rune-ninja.ini")
+	If !FileExist(vars.iniDir "\rune-ninja.ini")
 	{
-		IniWrite, % settings.general.fSize + 2, % "ini" vars.poe_version "\rune-ninja.ini", settings, font-size
-		IniWrite, % "1=""ix ,lx §1x ""`n2=""iox ,lox ,i0x ,l0x ,1ox §10x ""`n3=""greatwolfs§greatwolf's""`n4=""ofthe§of the""", % "ini" vars.poe_version "\rune-ninja.ini", autocorrect
+		IniWrite, % settings.general.fSize + 2, % vars.iniDir "\rune-ninja.ini", settings, font-size
+		IniWrite, % "1=""ix ,lx §1x ""`n2=""iox ,lox ,i0x ,l0x ,1ox §10x ""`n3=""greatwolfs§greatwolf's""`n4=""ofthe§of the""", % vars.iniDir "\rune-ninja.ini", autocorrect
 	}
 
-	settings.runeshaping := {"autocorrect": []}, ini := IniBatchRead("ini" vars.poe_version "\rune-ninja.ini")
+	settings.runeshaping := {"autocorrect": []}, ini := IniBatchRead(vars.iniDir "\rune-ninja.ini")
 	settings.runeshaping.fSize := ini.settings["font-size"]
 	LLK_FontDimensions(settings.runeshaping.fSize, fHeight, fWidth), settings.runeshaping.fWidth := fWidth, settings.runeshaping.fHeight := fHeight
 	settings.runeshaping.debug := (!Blank(check := ini.settings["enable trouble-shooting"]) ? check : 0)

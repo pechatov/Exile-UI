@@ -3,8 +3,8 @@
 	local
 	global vars, settings, json
 
-	If !FileExist("ini" vars.poe_version "\act-decoder.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\act-decoder.ini", settings
+	If !FileExist(vars.iniDir "\act-decoder.ini")
+		IniWrite, % "", % vars.iniDir "\act-decoder.ini", settings
 
 	If refresh || !IsObject(vars.actdecoder)
 	{
@@ -43,7 +43,7 @@
 	If outdated
 		Gui_MsgBox("layouts", "act-decoder", "layouts outdated: rebuild file-list.json",,, "Center")
 
-	settings.actdecoder := {}, ini := IniBatchRead("ini" vars.poe_version "\act-decoder.ini")
+	settings.actdecoder := {}, ini := IniBatchRead(vars.iniDir "\act-decoder.ini")
 	settings.actdecoder.xLayouts := !Blank(check := ini.settings["zone-layouts x"]) ? check : ""
 	settings.actdecoder.yLayouts := !Blank(check := ini.settings["zone-layouts y"]) ? check : ""
 	settings.actdecoder.sLayouts0 := settings.actdecoder.sLayouts := !Blank(check := ini.settings["zone-layouts size"]) ? check : (vars.poe_version ? 0.7 : 1)
@@ -98,7 +98,7 @@ Actdecoder_Hotkey()
 
 	vars.actdecoder.tab := 0
 	If (settings.actdecoder.sLayouts != settings.actdecoder.sLayouts0)
-		IniWrite, % (settings.actdecoder.sLayouts0 := settings.actdecoder.sLayouts), % "ini" vars.poe_version "\act-decoder.ini", Settings, zone-layouts size
+		IniWrite, % (settings.actdecoder.sLayouts0 := settings.actdecoder.sLayouts), % vars.iniDir "\act-decoder.ini", Settings, zone-layouts size
 }
 
 Actdecoder_ImageSelect(pic)
@@ -204,7 +204,7 @@ Actdecoder_ZoneLayouts(mode := 0, click := 0, cHWND := "")
 		{
 			If (click = 2)
 				Return
-			IniWrite, % (settings.actdecoder.aLayouts := (settings.actdecoder.aLayouts = "vertical") ? "horizontal" : "vertical"), % "ini" vars.poe_version "\act-decoder.ini", settings, zone-layouts arrangement
+			IniWrite, % (settings.actdecoder.aLayouts := (settings.actdecoder.aLayouts = "vertical") ? "horizontal" : "vertical"), % vars.iniDir "\act-decoder.ini", settings, zone-layouts arrangement
 			x := (settings.actdecoder.aLayouts = "vertical") ? vars.monitor.x : "", y := (settings.actdecoder.aLayouts = "vertical") ? "" : vars.monitor.y
 			KeyWait, LButton
 			KeyWait, RButton
@@ -287,8 +287,8 @@ Actdecoder_ZoneLayouts(mode := 0, click := 0, cHWND := "")
 
 	If !Blank(x) || !Blank(y)
 	{
-		IniWrite, % (settings.actdecoder.xLayouts := x - vars.monitor.x), % "ini" vars.poe_version "\act-decoder.ini", settings, zone-layouts x
-		IniWrite, % (settings.actdecoder.yLayouts := y - vars.monitor.y), % "ini" vars.poe_version "\act-decoder.ini", settings, zone-layouts y
+		IniWrite, % (settings.actdecoder.xLayouts := x - vars.monitor.x), % vars.iniDir "\act-decoder.ini", settings, zone-layouts x
+		IniWrite, % (settings.actdecoder.yLayouts := y - vars.monitor.y), % vars.iniDir "\act-decoder.ini", settings, zone-layouts y
 	}
 	If (click = 1) && (check = "drag")
 		Return

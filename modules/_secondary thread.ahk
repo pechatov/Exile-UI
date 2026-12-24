@@ -34,14 +34,16 @@ Gui, comms_window: Add, Text, % "cBlack HWNDhwnd w200 h200"
 vars.hwnd.comms := hwnd
 Gui, comms_window: Show, NA x10000 y10000
 
-vars.poe_version := CheckClient()
+vars.poe_version := CheckClient(), Profiles_Init()
 SetTimer, Loop, 200
-Cloneframes_Thread2(1, LLK_IniRead("ini" vars.poe_version "\clone frames.ini", "settings", "performance", 2))
-settings.features.iteminfo := LLK_IniRead("ini" vars.poe_version "\config.ini", "features", "enable item-info")
-settings.iteminfo.compare := LLK_IniRead("ini" vars.poe_version "\item-checker.ini", "settings", "enable gear-tracking")
+Cloneframes_Thread2(1, LLK_IniRead(vars.iniDir "\clone frames.ini", "settings", "performance", 2))
+settings.features.iteminfo := LLK_IniRead(vars.iniDir "\config.ini", "features", "enable item-info")
+settings.iteminfo.compare := LLK_IniRead(vars.iniDir "\item-checker.ini", "settings", "enable gear-tracking")
 Return
 
 #Include modules\_functions.ahk
+#Include modules\profile-path.ahk
+#Include modules\profiles.ahk
 #Include modules\act-decoder.ahk
 #Include modules\anoints.ahk
 #Include modules\betrayal-info.ahk

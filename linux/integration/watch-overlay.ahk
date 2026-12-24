@@ -2,6 +2,7 @@
 #NoTrayIcon
 #SingleInstance Ignore
 #Requires AutoHotkey >=1.1.36 <2 64-bit
+#Include %A_ScriptDir%\..\app\modules\profile-path.ahk
 DetectHiddenWindows, On
 SetTitleMatchMode, 1
 EnvGet, root, EXILE_UI_DATA
@@ -79,7 +80,7 @@ CheckDuplicateFrames()
     WinGet, wins, List, _secondary thread.ahk ahk_class AutoHotkeyGUI ahk_pid %owner%
     If !wins
         Return
-    frames := DuplicateFrameSources(root "\app\ini 2\clone frames.ini")
+    frames := DuplicateFrameSources(Profiles_ActiveDir(root "\app\ini 2") "\clone frames.ini")
     Loop, %wins%
     {
         h := wins%A_Index%

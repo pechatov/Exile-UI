@@ -8,8 +8,8 @@ Init_stash(refresh := 0)
 		, exceptions := {"currency": ["reality fragment", "devouring fragment", "decaying fragment", "blazing fragment", "synthesising fragment", "cosmic fragment", "awakening fragment"
 		, "blessing of chayula", "blessing of xoph", "blessing of uul-netol", "blessing of tul", "blessing of esh", "ritual vessel", "oil extractor"], "fragments": ["simulacrum", "simulacrum splinter"]}
 
-	If !FileExist("ini" vars.poe_version "\stash-ninja.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\stash-ninja.ini", settings
+	If !FileExist(vars.iniDir "\stash-ninja.ini")
+		IniWrite, % "", % vars.iniDir "\stash-ninja.ini", settings
 
 	If !dLimits
 		dLimits := (vars.poe_version ? [[0.01, "", 2], [10, "", 1], [5, "", 1], [10, "", 2], [5, "", 2]] : [[0.5, "", 3], [0.25, 0.5, 3], [10, 30, 1], [1, 10, 1], ["", 1, 1]])
@@ -18,7 +18,7 @@ Init_stash(refresh := 0)
 		backup := settings.stash.Clone()
 	Else
 	{
-		settings.stash := {"indexes": 15}, ini := IniBatchRead("ini" vars.poe_version "\stash-ninja.ini")
+		settings.stash := {"indexes": 15}, ini := IniBatchRead(vars.iniDir "\stash-ninja.ini")
 		settings.stash.fSize := !Blank(check := ini.settings["font-size"]) ? check : settings.general.fSize
 		settings.stash.history := !Blank(check := ini.settings["enable price history"]) ? check : 1
 		settings.stash.show_exalt := (!vars.poe_version ? 0 : !Blank(check := ini.settings["show exalt conversion"]) ? check : (vars.poe_version ? 1 : 0))
@@ -388,7 +388,7 @@ Stash_Hotkeys(mode := "")
 		Else If settings.stash.use_global && !Blank(settings.stash.global_profile[hotkey].3)
 		{
 			If (settings.stash.global_profile_active != hotkey)
-				IniWrite, % (settings.stash.global_profile_active := hotkey), % "ini" vars.poe_version "\stash-ninja.ini", settings, active global profile
+				IniWrite, % (settings.stash.global_profile_active := hotkey), % vars.iniDir "\stash-ninja.ini", settings, active global profile
 			Stash("refresh")
 		}
 		Else If !settings.stash.use_global && !Blank(settings.stash[tab].limits[hotkey].3) && !(GetKeyState("Shift", "P") || GetKeyState("Control", "P")) && (hotkey != settings.stash[tab].profile)
@@ -417,7 +417,7 @@ Stash_Hotkeys(mode := "")
 				settings.stash[tab].bookmarks[bookmark_profile][vars.stash.hover] := 1
 			Else settings.stash[tab].bookmarks[bookmark_profile][vars.stash.hover] += 1
 		}
-		IniWrite, % """" json.dump(settings.stash[tab].bookmarks[bookmark_profile]) """", % "ini" vars.poe_version "\stash-ninja.ini", % tab, % "bookmarks " bookmark_profile
+		IniWrite, % """" json.dump(settings.stash[tab].bookmarks[bookmark_profile]) """", % vars.iniDir "\stash-ninja.ini", % tab, % "bookmarks " bookmark_profile
 		Stash("refresh")
 	}
 	KeyWait, % hotkey0
@@ -540,7 +540,7 @@ Stash_PriceFetchTrade(array)
 	{
 		retry := A_Now
 		EnvAdd, retry, % array.4 + 3, seconds
-		IniWrite, % (settings.stash.retry := retry), % "ini" vars.poe_version "\stash-ninja.ini", settings, retry
+		IniWrite, % (settings.stash.retry := retry), % vars.iniDir "\stash-ninja.ini", settings, retry
 	}
 	If (array.3 != 200)
 		Return -1
@@ -699,7 +699,7 @@ Stash_PriceIndex(cHWND, currency := "")
 			Return
 		}
 		Else If (check = "stock")
-			IniWrite, % (settings.stash.index_stock := !settings.stash.index_stock), % "ini" vars.poe_version "\stash-ninja.ini", settings, show stock in index
+			IniWrite, % (settings.stash.index_stock := !settings.stash.index_stock), % vars.iniDir "\stash-ninja.ini", settings, show stock in index
 	}
 	Else
 	{
@@ -1090,7 +1090,7 @@ Stash_RateTick(mode := 0)
 		Else
 		{
 			settings.stash.retry := 0
-			IniDelete, % "ini" vars.poe_version "\stash-ninja.ini", settings, retry
+			IniDelete, % vars.iniDir "\stash-ninja.ini", settings, retry
 		}
 	}
 

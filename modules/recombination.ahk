@@ -3,12 +3,12 @@
 	local
 	global vars, settings
 
-	If !FileExist("ini" vars.poe_version "\recombination.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\recombination.ini", settings
+	If !FileExist(vars.iniDir "\recombination.ini")
+		IniWrite, % "", % vars.iniDir "\recombination.ini", settings
 	If !IsObject(settings.recombination)
 		settings.recombination := {}
 
-	ini := IniBatchRead("ini" vars.poe_version "\recombination.ini")
+	ini := IniBatchRead(vars.iniDir "\recombination.ini")
 	dcolors := settings.recombination.dcolors := ["00FF00", "FF0000", "FF8000"]
 	settings.recombination.colors := [!Blank(check1 := ini.settings.color1) ? check1 : dColors.1, !Blank(check2 := ini.settings.color2) ? check2 : dColors.2, !Blank(check3 := ini.settings.color3) ? check3 : dColors.3]
 	settings.recombination.fSize := !Blank(check := ini.settings["font-size"]) ? check : settings.general.fSize
@@ -271,7 +271,7 @@ Recombination_GUI(cHWND := "")
 			If (control = "reset")
 				settings.recombination.fSize := settings.general.fSize
 			Else settings.recombination.fSize += (control = "plus") ? 1 : (settings.recombination.fSize > 6 && control = "minus") ? -1 : 0
-			IniWrite, % settings.recombination.fSize, ini\recombination.ini, settings, font-size
+			IniWrite, % settings.recombination.fSize, % vars.iniDir "\recombination.ini", settings, font-size
 			LLK_FontDimensions(settings.recombination.fSize, font_height, font_width), settings.recombination.fWidth := font_width, settings.recombination.fHeight := font_height
 		}
 		Else If InStr(check, "color_")
@@ -279,7 +279,7 @@ Recombination_GUI(cHWND := "")
 			color := (vars.system.click = 1) ? RGB_Picker(settings.recombination.colors[control]) : settings.recombination.dColors[control]
 			If Blank(color)
 				Return
-			IniWrite, % (settings.recombination.colors[control] := color), ini\recombination.ini, settings, % "color" control
+			IniWrite, % (settings.recombination.colors[control] := color), % vars.iniDir "\recombination.ini", settings, % "color" control
 		}
 		Else LLK_ToolTip("no action")
 

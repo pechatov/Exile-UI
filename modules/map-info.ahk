@@ -3,22 +3,22 @@
 	local
 	global vars, settings, db, Json
 
-	If !FileExist("ini" vars.poe_version "\map info.ini")
+	If !FileExist(vars.iniDir "\map info.ini")
 	{
-		IniWrite, % "", % "ini" vars.poe_version "\map info.ini", Settings
-		IniWrite, % "", % "ini" vars.poe_version "\map info.ini", UI
+		IniWrite, % "", % vars.iniDir "\map info.ini", Settings
+		IniWrite, % "", % vars.iniDir "\map info.ini", UI
 	}
 
-	ini := IniBatchRead("ini" vars.poe_version "\map info.ini")
+	ini := IniBatchRead(vars.iniDir "\map info.ini")
 	If !ini.HasKey("pinned")
 		If !vars.poe_version
 		{
-			IniWrite, % "001=1`n002=1`n003=1`n004=1`n007=1", % "ini" vars.poe_version "\map info.ini", pinned
+			IniWrite, % "001=1`n002=1`n003=1`n004=1`n007=1", % vars.iniDir "\map info.ini", pinned
 			ini.pinned := {"001": 1, "002": 1, "003": 1, "004": 1, "007": 1}
 		}
 		Else
 		{
-			IniWrite, % "053=1`n054=1`n056=1", % "ini" vars.poe_version "\map info.ini", pinned
+			IniWrite, % "053=1`n054=1`n056=1", % vars.iniDir "\map info.ini", pinned
 			ini.pinned := {"053": 1, "054": 1, "056": 1}
 		}
 	settings.mapinfo := {"IDs": {}, "pinned": {}}
@@ -646,8 +646,8 @@ Mapinfo_Rank(hotkey)
 		Return
 
 	If IsNumber(hotkey)
-		IniWrite, % (settings.mapinfo.IDs[control].rank := hotkey), % "ini" vars.poe_version "\map info.ini", % control, rank
-	Else IniWrite, % (settings.mapinfo.IDs[control].show := !settings.mapinfo.IDs[control].show), % "ini" vars.poe_version "\map info.ini", % control, show
+		IniWrite, % (settings.mapinfo.IDs[control].rank := hotkey), % vars.iniDir "\map info.ini", % control, rank
+	Else IniWrite, % (settings.mapinfo.IDs[control].show := !settings.mapinfo.IDs[control].show), % vars.iniDir "\map info.ini", % control, show
 	If !search
 		Mapinfo_Parse(0, vars.poe_version), Mapinfo_GUI(0)
 	Else Settings_menu("map-info",, 0)

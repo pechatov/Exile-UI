@@ -3,12 +3,12 @@
 	local
 	global vars, settings, db, Json
 
-	If !FileExist("ini" vars.poe_version "\item-checker.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\item-checker.ini", settings
-	If !FileExist("ini" vars.poe_version "\item-checker gear.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\item-checker gear.ini", amulet
+	If !FileExist(vars.iniDir "\item-checker.ini")
+		IniWrite, % "", % vars.iniDir "\item-checker.ini", settings
+	If !FileExist(vars.iniDir "\item-checker gear.ini")
+		IniWrite, % "", % vars.iniDir "\item-checker gear.ini", amulet
 
-	settings.iteminfo := {}, ini := IniBatchRead("ini" vars.poe_version "\item-checker.ini")
+	settings.iteminfo := {}, ini := IniBatchRead(vars.iniDir "\item-checker.ini")
 	settings.iteminfo.profile := !Blank(check := ini.settings["current profile"]) ? check : 1
 	settings.iteminfo.modrolls := !Blank(check := ini.settings["hide roll-ranges"]) ? check : 0
 	settings.iteminfo.trigger := !Blank(check := ini.settings["enable wisdom-scroll trigger"]) ? check : 0
@@ -55,7 +55,7 @@
 	{
 		vars.iteminfo := {"UI": {}, "compare": {}}
 		vars.iteminfo.compare.slots := {"mainhand": {}, "offhand": {}, "helmet": {}, "body": {}, "amulet": {}, "ring1": {}, "ring2": {}, "belt": {}, "gloves": {}, "boots": {}}
-		vars.hwnd.iteminfo := {}, ini2 := IniBatchRead("ini" vars.poe_version "\item-checker gear.ini")
+		vars.hwnd.iteminfo := {}, ini2 := IniBatchRead(vars.iniDir "\item-checker gear.ini")
 
 		For key in vars.iteminfo.compare.slots ;load gear from ini
 			vars.iteminfo.compare.slots[key].equipped := !Blank(check := ini2[key]) ? check.Clone() : "empty"
@@ -67,7 +67,7 @@
 	{
 		If !InStr(key, "highlight") && !InStr(key, "blacklist")
 		{
-			IniDelete, % "ini" vars.poe_version "\item-checker.ini", % "highlighting " settings.iteminfo.profile, % key ;delete buggy key in ini-file
+			IniDelete, % vars.iniDir "\item-checker.ini", % "highlighting " settings.iteminfo.profile, % key ;delete buggy key in ini-file
 			Continue
 		}
 		category := InStr(key, "highlight") ? "highlight" : "blacklist"
@@ -2214,18 +2214,18 @@ Iteminfo_ModHighlight(string, mode := 0, implicit := 0) ;check if mod is highlig
 		If !highlight[implicit_check].HasKey(string) ;mod is not highlighted: add it to highlighted mods and save
 		{
 			highlight[implicit_check][string] := 1
-			IniWrite, % Iteminfo_ModHighlightString(highlight[implicit_check]), % "ini" vars.poe_version "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % !implicit ? "highlight" : "highlight implicits"
+			IniWrite, % Iteminfo_ModHighlightString(highlight[implicit_check]), % vars.iniDir "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % !implicit ? "highlight" : "highlight implicits"
 			If blacklist[implicit_check].HasKey(string) ;if mod was previously blacklisted, remove it from there and save the blacklist
 			{
 				blacklist[implicit_check].Delete(string)
-				IniWrite, % Iteminfo_ModHighlightString(blacklist[implicit_check]), % "ini" vars.poe_version "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % !implicit ? "blacklist" : "blacklist implicits"
+				IniWrite, % Iteminfo_ModHighlightString(blacklist[implicit_check]), % vars.iniDir "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % !implicit ? "blacklist" : "blacklist implicits"
 			}
 			Return 1
 		}
 		Else ;mod is highlighted: remove it from highlighted mods and save
 		{
 			highlight[implicit_check].Delete(string)
-			IniWrite, % Iteminfo_ModHighlightString(highlight[implicit_check]), % "ini" vars.poe_version "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % !implicit ? "highlight" : "highlight implicits"
+			IniWrite, % Iteminfo_ModHighlightString(highlight[implicit_check]), % vars.iniDir "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % !implicit ? "highlight" : "highlight implicits"
 			Return 0
 		}
 	}
@@ -2236,18 +2236,18 @@ Iteminfo_ModHighlight(string, mode := 0, implicit := 0) ;check if mod is highlig
 		If !highlight[item.class_copy].HasKey(string) ;mod is not highlighted: add it to class-specific highlighted mods and save
 		{
 			highlight[item.class_copy][string] := 1
-			IniWrite, % Iteminfo_ModHighlightString(highlight[item.class_copy]), % "ini" vars.poe_version "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % "highlight "item.class_copy
+			IniWrite, % Iteminfo_ModHighlightString(highlight[item.class_copy]), % vars.iniDir "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % "highlight "item.class_copy
 			If blacklist[item.class_copy].HasKey(string) ;if mod was previously blacklisted, remove it from there and save the blacklist
 			{
 				blacklist[item.class_copy].Delete(string)
-				IniWrite, % Iteminfo_ModHighlightString(blacklist[item.class_copy]), % "ini" vars.poe_version "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % "blacklist "item.class_copy
+				IniWrite, % Iteminfo_ModHighlightString(blacklist[item.class_copy]), % vars.iniDir "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % "blacklist "item.class_copy
 			}
 			Return 2
 		}
 		Else ;mod is highlighted: remove it from class-specific highlighted mods and save
 		{
 			highlight[item.class_copy].Delete(string)
-			IniWrite, % Iteminfo_ModHighlightString(highlight[item.class_copy]), % "ini" vars.poe_version "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % "highlight "item.class_copy
+			IniWrite, % Iteminfo_ModHighlightString(highlight[item.class_copy]), % vars.iniDir "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % "highlight "item.class_copy
 			Return 0
 		}
 	}
@@ -2263,18 +2263,18 @@ Iteminfo_ModHighlight(string, mode := 0, implicit := 0) ;check if mod is highlig
 		If !blacklist[implicit_check].HasKey(string) ;mod is not blacklisted: add it to blacklisted mods and save
 		{
 			blacklist[implicit_check][string] := 1
-			IniWrite, % Iteminfo_ModHighlightString(blacklist[implicit_check]), % "ini" vars.poe_version "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % !implicit ? "blacklist" : "blacklist implicits"
+			IniWrite, % Iteminfo_ModHighlightString(blacklist[implicit_check]), % vars.iniDir "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % !implicit ? "blacklist" : "blacklist implicits"
 			If highlight[implicit_check].HasKey(string) ;if mod was previously highlighted, remove it from there and save the highlights
 			{
 				highlight[implicit_check].Delete(string)
-				IniWrite, % Iteminfo_ModHighlightString(highlight[implicit_check]), % "ini" vars.poe_version "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % !implicit ? "highlight" : "highlight implicits"
+				IniWrite, % Iteminfo_ModHighlightString(highlight[implicit_check]), % vars.iniDir "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % !implicit ? "highlight" : "highlight implicits"
 			}
 			Return 1
 		}
 		Else ;mod is blacklisted: remove it from blacklisted mods and save
 		{
 			blacklist[implicit_check].Delete(string)
-			IniWrite, % Iteminfo_ModHighlightString(blacklist[implicit_check]), % "ini" vars.poe_version "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % !implicit ? "blacklist" : "blacklist implicits"
+			IniWrite, % Iteminfo_ModHighlightString(blacklist[implicit_check]), % vars.iniDir "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % !implicit ? "blacklist" : "blacklist implicits"
 			Return 0
 		}
 	}
@@ -2285,18 +2285,18 @@ Iteminfo_ModHighlight(string, mode := 0, implicit := 0) ;check if mod is highlig
 		If !blacklist[item.class_copy].HasKey(string) ;mod is not blacklisted: add it to class-specific blacklisted mods and save
 		{
 			blacklist[item.class_copy][string] := 1
-			IniWrite, % Iteminfo_ModHighlightString(blacklist[item.class_copy]), % "ini" vars.poe_version "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % "blacklist "item.class_copy
+			IniWrite, % Iteminfo_ModHighlightString(blacklist[item.class_copy]), % vars.iniDir "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % "blacklist "item.class_copy
 			If highlight[item.class_copy].HasKey(string) ;if mod was previously highlighted, remove it from there and save the highlights
 			{
 				highlight[item.class_copy].Delete(string)
-				IniWrite, % Iteminfo_ModHighlightString(highlight[item.class_copy]), % "ini" vars.poe_version "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % "highlight "item.class_copy
+				IniWrite, % Iteminfo_ModHighlightString(highlight[item.class_copy]), % vars.iniDir "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % "highlight "item.class_copy
 			}
 			Return 2
 		}
 		Else ;mod is blacklisted: remove it from class-specific blacklist and save
 		{
 			blacklist[item.class_copy].Delete(string)
-			IniWrite, % Iteminfo_ModHighlightString(blacklist[item.class_copy]), % "ini" vars.poe_version "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % "blacklist "item.class_copy
+			IniWrite, % Iteminfo_ModHighlightString(blacklist[item.class_copy]), % vars.iniDir "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % "blacklist "item.class_copy
 			Return 0
 		}
 	}
@@ -2326,7 +2326,7 @@ Iteminfo_ModInvert(cHWND)
 	Else vars.iteminfo.inverted_mods[mod] := 1
 	For key, val in vars.iteminfo.inverted_mods
 		string .= "|" key "|"
-	IniWrite, % string, % "ini" vars.poe_version "\item-checker.ini", inverted mods, invert
+	IniWrite, % string, % vars.iniDir "\item-checker.ini", inverted mods, invert
 	Iteminfo(1)
 }
 
@@ -2395,8 +2395,8 @@ Iteminfo_GearParse(slot) ;parse the info of an equipped item and save it for ite
 	If (hotkey = "RButton") ;clear the info for the hovered gear-slot
 	{
 		vars.iteminfo.compare.slots[slot].equipped := ""
-		If FileExist("ini" vars.poe_version "\item-checker gear.ini")
-			IniDelete, % "ini" vars.poe_version "\item-checker gear.ini", % slot
+		If FileExist(vars.iniDir "\item-checker gear.ini")
+			IniDelete, % vars.iniDir "\item-checker gear.ini", % slot
 		LLK_ToolTip(slot " cleared")
 		If WinExist("ahk_id "vars.hwnd.iteminfo.main)
 			Iteminfo(1)
@@ -2611,7 +2611,7 @@ Iteminfo_GearParse(slot) ;parse the info of an equipped item and save it for ite
 		itemcheck_clip := SubStr(itemcheck_clip, 1, -1)
 
 	vars.iteminfo.compare.slots[slot].equipped := (item_type = "attack") ? "dps="tdps "`npdps="pdps "`nedps="edps0 "`ncdps="cdps "`nspeed=" speed "`n" Iteminfo_Compare(implicits "`n" itemcheck_clip, item_type) : defenses Iteminfo_Compare(implicits "`n" itemcheck_clip, item_type)
-	IniWrite, % vars.iteminfo.compare.slots[slot].equipped, % "ini" vars.poe_version "\item-checker gear.ini", % slot
+	IniWrite, % vars.iteminfo.compare.slots[slot].equipped, % vars.iniDir "\item-checker gear.ini", % slot
 	Loop, Parse, % vars.iteminfo.compare.slots[slot].equipped, `n
 	{
 		If (A_Index = 1)

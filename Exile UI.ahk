@@ -45,7 +45,7 @@ While !WinExist("ahk_class POEWindowClass") && !WinExist("ahk_exe GeForceNOW.exe
 If win_not_exist && (WinExist("ahk_class POEWindowClass") || WinExist("ahk_exe GeForceNOW.exe"))
 	Sleep, 5000
 LLK_Log("found game-client")
-vars.poe_version := CheckClient(), LLK_Log("--- tool launched" (vars.poe_version ? " (PoE 2)" : "") " ---")
+vars.poe_version := CheckClient(), Profiles_Init(), LLK_Log("--- tool launched" (vars.poe_version ? " (PoE 2)" : "") " ---")
 
 If FileExist("add-ons")
 {
@@ -98,6 +98,12 @@ Init_stash(), LLK_Log("initialized stash-ninja settings")
 Init_statlas(), LLK_Log("initialized statlas settings")
 Init_Runeshape(), LLK_Log("initialized rune-ninja settings")
 Init_hotkeys(), LLK_Log("initialized hotkey settings")
+If !settings.features.favours
+{
+	Hotkey, IfWinActive, ahk_group poe_window
+	Hotkey, SC03E, Off
+	Hotkey, IfWinActive
+}
 Resolution_check()
 Settings_menu("init")
 
@@ -120,10 +126,10 @@ LLK_Log("client is focused")
 
 SetTimer, Log_Loop, 1000
 
-If (check := LLK_IniRead("ini" vars.poe_version "\config.ini", "versions", "reload settings"))
+If (check := LLK_IniRead(vars.iniDir "\config.ini", "versions", "reload settings"))
 {
 	Settings_menu(check,, 0)
-	IniDelete, % "ini" vars.poe_version "\config.ini", Versions, reload settings
+	IniDelete, % vars.iniDir "\config.ini", Versions, reload settings
 }
 LLK_Log("+++ tool is running +++")
 SetTimer, LinuxPaint, 250
@@ -137,6 +143,8 @@ Return
 
 #Include %A_ScriptDir%\..\integration\linux-hotkeys.ahk
 #Include modules\_functions.ahk
+#Include modules\profile-path.ahk
+#Include modules\profiles.ahk
 #Include modules\act-decoder.ahk
 #Include modules\anoints.ahk
 #Include modules\betrayal-info.ahk
@@ -184,10 +192,10 @@ Exit()
 	If (vars.system.timeout != 0) ;script exited before completing startup routines: return here to prevent storing corrupt/incomplete data in ini-files
 		Return
 	If !vars.poe_version && IsObject(vars.betrayal.board) && (vars.betrayal.board0 != Json.Dump(vars.betrayal.board))
-		IniWrite, % """" Json.Dump(vars.betrayal.board) """", ini\betrayal info.ini, settings, board
+		IniWrite, % """" Json.Dump(vars.betrayal.board) """", % vars.iniDir "\betrayal info.ini", settings, board
 	timer := vars.leveltracker.timer
 	If IsNumber(timer.current_split) && (timer.current_split != timer.current_split0)
-		IniWrite, % vars.leveltracker.timer.current_split, % "ini" vars.poe_version "\leveling tracker.ini", % "current run" settings.leveltracker.profile, time
+		IniWrite, % vars.leveltracker.timer.current_split, % vars.iniDir "\leveling tracker.ini", % "current run" settings.leveltracker.profile, time
 
 	If vars.maptracker.map.date_time
 		Maptracker_Save()
@@ -222,8 +230,8 @@ Economy_Update(type := "currency", minutes := 60)
 					vars.economy.currency.exalted := 1
 				Else vars.economy.currency.chaos := 1
 
-				IniWrite, % (settings.exchange.chaos_div := Round(StrSplit(ini.currency.divine, ",", " ").1)), % "ini" vars.poe_version "\vaal street.ini", settings, chaos-div ratio
-				IniWrite, % (settings.exchange.exalt_div := Round(StrSplit(ini.currency.divine, ",", " ").2)), % "ini" vars.poe_version "\vaal street.ini", settings, exalt-div ratio
+				IniWrite, % (settings.exchange.chaos_div := Round(StrSplit(ini.currency.divine, ",", " ").1)), % vars.iniDir "\vaal street.ini", settings, chaos-div ratio
+				IniWrite, % (settings.exchange.exalt_div := Round(StrSplit(ini.currency.divine, ",", " ").2)), % vars.iniDir "\vaal street.ini", settings, exalt-div ratio
 			}
 			If !IsObject(vars.economy.names)
 				vars.economy.names := {}
@@ -271,14 +279,14 @@ Init_client()
 	If !FileExist("ini\config.ini") ;ini\config.ini is required regardless of which PoE-version is being played
 		IniWrite, % "", % "ini\config.ini", settings
 
-	If !FileExist("ini" vars.poe_version "\config.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\config.ini", settings
+	If !FileExist(vars.iniDir "\config.ini")
+		IniWrite, % "", % vars.iniDir "\config.ini", settings
 
 	If !WinExist("ahk_exe GeForceNOW.exe") ;if client is not a streaming client
 	{
 		LLK_Log("game-client is local client")
 		;load client-config location and double-check
-		ini := IniBatchRead("ini" vars.poe_version "\config.ini")
+		ini := IniBatchRead(vars.iniDir "\config.ini")
 
 		If vars.system.config_prelim && FileExist(vars.system.config_prelim . (vars.poe_version ? "poe2_" : "") "production_Config.ini")
 			poe_config_file := vars.system.config_prelim . (vars.poe_version ? "poe2_" : "") "production_Config.ini"
@@ -299,7 +307,7 @@ Init_client()
 				ExitApp
 			}
 		}
-		IniWrite, % """" poe_config_file """", % "ini" vars.poe_version "\config.ini", Settings, PoE config-file
+		IniWrite, % """" poe_config_file """", % vars.iniDir "\config.ini", Settings, PoE config-file
 		vars.system.config := poe_config_file, vars.system.config_folder := SubStr(poe_config_file, 1, InStr(poe_config_file, "\",, 0) - 1), vars.client.stream := 0
 		LLK_Log("found game's config-file")
 
@@ -311,7 +319,7 @@ Init_client()
 		;check if the client is currently running in exclusive-fullscreen mode
 		If !game_config.display.fullscreen
 		{
-			IniDelete, % "ini" vars.poe_version "\config.ini", Settings, PoE config-file
+			IniDelete, % vars.iniDir "\config.ini", Settings, PoE config-file
 			LLK_Error("Cannot read the PoE config-file.`n`nThe script will restart and reset the first-time setup. If you still get this error repeatedly, please report the issue.`n`nError-message (for reporting): Cannot read state of exclusive fullscreen", 1)
 		}
 		Else If (game_config.display.fullscreen = "true")
@@ -321,7 +329,7 @@ Init_client()
 		vars.client.fullscreen := game_config.display.borderless_windowed_fullscreen
 		If (vars.client.fullscreen = "")
 		{
-			IniDelete, % "ini" vars.poe_version "\config.ini", Settings, PoE config-file
+			IniDelete, % vars.iniDir "\config.ini", Settings, PoE config-file
 			LLK_Error("Cannot read the PoE config-file.`n`nThe script will restart and reset the first-time setup. If you still get this error repeatedly, please report the issue.`n`nError-message (for reporting): Cannot read state of borderless fullscreen", 1)
 		}
 		LLK_Log("recognized current window settings")
@@ -329,13 +337,13 @@ Init_client()
 		;check if client's window settings have changed since the previous session
 		If ini.settings.fullscreen && (ini.settings.fullscreen != vars.client.fullscreen)
 		{
-			IniWrite, % vars.client.fullscreen, % "ini" vars.poe_version "\config.ini", Settings, fullscreen
-			IniWrite, 0, % "ini" vars.poe_version "\config.ini", Settings, remove window-borders
-			IniDelete, % "ini" vars.poe_version "\config.ini", Settings, custom-resolution
-			IniDelete, % "ini" vars.poe_version "\config.ini", Settings, custom-width
+			IniWrite, % vars.client.fullscreen, % vars.iniDir "\config.ini", Settings, fullscreen
+			IniWrite, 0, % vars.iniDir "\config.ini", Settings, remove window-borders
+			IniDelete, % vars.iniDir "\config.ini", Settings, custom-resolution
+			IniDelete, % vars.iniDir "\config.ini", Settings, custom-width
 			ini.settings["custom-width"] := ini.settings["custom-resolution"] := "", ini.settings["remove window-borders"] := 0
 		}
-		Else IniWrite, % vars.client.fullscreen, % "ini" vars.poe_version "\config.ini", Settings, fullscreen
+		Else IniWrite, % vars.client.fullscreen, % vars.iniDir "\config.ini", Settings, fullscreen
 
 		If !game_config.language.language || (game_config.language.language = "en")
 			settings.general.lang_client0 := (!game_config.language.language && InStr(vars.log.file_location, "kakao") ? "ko-kr" : "english")
@@ -407,8 +415,8 @@ Init_client()
 		If (vars.client.customres.1 > vars.monitor.w) || (vars.client.customres.2 > vars.monitor.h) ;check resolution in case of manual .ini edit
 		{
 			Gui_MsgBox("invalid custom res",, ["Incorrect settings for forced resolution detected.", "The tool will reset the settings and restart."])
-			IniWrite, % vars.monitor.h, % "ini" vars.poe_version "\config.ini", Settings, custom-resolution
-			IniWrite, % vars.monitor.w, % "ini" vars.poe_version "\config.ini", Settings, custom-width
+			IniWrite, % vars.monitor.h, % vars.iniDir "\config.ini", Settings, custom-resolution
+			IniWrite, % vars.monitor.w, % vars.iniDir "\config.ini", Settings, custom-width
 			Reload
 			ExitApp
 		}
@@ -471,17 +479,17 @@ Init_client()
 
 	If (!IsNumber(vars.client.customres.1) || !IsNumber(vars.client.customres.2)) && vars.general.supported_resolutions.HasKey(vars.client.h)
 	{
-		IniWrite, % vars.client.w, % "ini" vars.poe_version "\config.ini", settings, custom-width
-		IniWrite, % vars.client.h, % "ini" vars.poe_version "\config.ini", settings, custom-resolution
+		IniWrite, % vars.client.w, % vars.iniDir "\config.ini", settings, custom-width
+		IniWrite, % vars.client.h, % vars.iniDir "\config.ini", settings, custom-resolution
 	}
 
 	If vars.general.supported_resolutions.HasKey(vars.client.h)
 	{
 		Loop, Parse, % "GUI, Betrayal, Mapping Tracker", `,, %A_Space%
-			If !FileExist("img\Recognition (" vars.client.h "p)\" A_LoopField "\")
-				FileCreateDir, % "img\Recognition (" vars.client.h "p)\" A_LoopField "\"
-		If !FileExist("img\Recognition (" vars.client.h "p)\")
-			LLK_FilePermissionError("create", A_ScriptDir "\img\Recognition ("vars.client.h "p)")
+			If !FileExist(vars.profileRoot "img\Recognition (" vars.client.h "p)\" A_LoopField "\")
+				FileCreateDir, % vars.profileRoot "img\Recognition (" vars.client.h "p)\" A_LoopField "\"
+		If !FileExist(vars.profileRoot "img\Recognition (" vars.client.h "p)\")
+			LLK_FilePermissionError("create", A_ScriptDir "\" vars.profileRoot "img\Recognition ("vars.client.h "p)")
 	}
 }
 
@@ -490,10 +498,10 @@ Init_geforce()
 	local
 	global vars, settings
 
-	If !FileExist("ini" vars.poe_version "\geforce now.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\geforce now.ini", settings
-	vars.pixelsearch.variation := LLK_IniRead("ini" vars.poe_version "\geforce now.ini", "Settings", "pixel-check variation", 10)
-	vars.imagesearch.variation := LLK_IniRead("ini" vars.poe_version "\geforce now.ini", "Settings", "image-check variation", 25)
+	If !FileExist(vars.iniDir "\geforce now.ini")
+		IniWrite, % "", % vars.iniDir "\geforce now.ini", settings
+	vars.pixelsearch.variation := LLK_IniRead(vars.iniDir "\geforce now.ini", "Settings", "pixel-check variation", 10)
+	vars.imagesearch.variation := LLK_IniRead(vars.iniDir "\geforce now.ini", "Settings", "image-check variation", 25)
 }
 
 Init_general()
@@ -501,14 +509,14 @@ Init_general()
 	local
 	global vars, settings, json
 
-	ini := IniBatchRead("ini" vars.poe_version "\config.ini"), target := StrReplace(vars.poe_version, " ")
-	If vars.poe_version
-		ini2 := IniBatchRead("ini\config.ini")
-	ini_version := (Blank(ini%target%.versions.ini) ? 0 : ini%target%.versions.ini)
+	ini := IniBatchRead(vars.iniDir "\config.ini")
+	globalIni := (vars.iniDir = "ini" ? ini : IniBatchRead("ini\config.ini"))
+	ui := (vars.profileRoot ? ini : globalIni)
+	ini_version := (Blank(globalIni.versions.ini) ? 0 : globalIni.versions.ini)
 
 	If (ini_version < 15303)
 	{
-		FileDelete, % "img\Recognition (" vars.client.h "p)\GUI\betrayal.bmp"
+		FileDelete, % vars.profileRoot "img\Recognition (" vars.client.h "p)\GUI\betrayal.bmp"
 		If ini.features["enable betrayal-info"]
 			Gui_MsgBox("betrayal update",, "The betrayal image-check was changed in v1.53.3 and needs to be recalibrated.")
 	}
@@ -574,8 +582,8 @@ Init_general()
 	IniWrite, 16402, ini\config.ini, versions, ini
 	If !Blank(ini.features["enable ocr"])
 	{
-		IniWrite, % ini.features["enable ocr"], % "ini" vars.poe_version "\config.ini", features, enable tldr-tooltips
-		IniDelete, % "ini" vars.poe_version "\config.ini", features, enable ocr
+		IniWrite, % ini.features["enable ocr"], % vars.iniDir "\config.ini", features, enable tldr-tooltips
+		IniDelete, % vars.iniDir "\config.ini", features, enable ocr
 	}
 	settings.general.character := ini.settings["active character"]
 	settings.general.build := !Blank(settings.general.character) ? ini.settings["active build"] : ""
@@ -587,18 +595,20 @@ Init_general()
 	settings.general.ClientFillerSplit := (!settings.general.ClientFillerTaskbar ? 0 : (!Blank(check := ini.settings["split-screen mode"]) ? check : 0))
 	settings.general.input_method := !Blank(check := ini.settings["input method"]) ? check : 1
 
-	settings.general.slop := (!Blank(check := ini%target%.settings["rounded corners"]) ? check : 1)
-	settings.general.theme := theme := (!Blank(check := ini%target%.settings.theme) ? check : "gray")
-	settings.general.themecustom1 := custom1 := (!Blank(check := ini%target%.settings["custom color 1"]) ? check : "306000"), settings.general.themecustom1_default := "306000"
-	settings.general.themecustom2 := custom2 := (!Blank(check := ini%target%.settings["custom color 2"]) ? check : "183000"), settings.general.themecustom2_default := "183000"
+	settings.general.slop := (!Blank(check := ui.settings["rounded corners"]) ? check : 1)
+	settings.general.theme := theme := (!Blank(check := ui.settings.theme) ? check : "gray")
+	settings.general.themecustom1 := custom1 := (!Blank(check := ui.settings["custom color 1"]) ? check : "306000"), settings.general.themecustom1_default := "306000"
+	settings.general.themecustom2 := custom2 := (!Blank(check := ui.settings["custom color 2"]) ? check : "183000"), settings.general.themecustom2_default := "183000"
 	settings.general.themes := themes := {"blue": ["1919B4", "151560"], "choc": ["5A411E", "252015"], "gray": ["484848", "282828"], "custom": [custom1, custom2]}
 	settings.general.cButtons := themes[theme].1, settings.general.cButtons2 := themes[theme].2, settings.general.cEnabled := "Lime", settings.general.cDisabled := RGB_Middle(settings.general.cButtons,, 1)
-	settings.general.fill := (!Blank(check := ini%target%.settings["fill panels"]) ? check : 1)
-	settings.general.contrast := (!Blank(check := ini%target%.settings["high contrast"]) ? check : 1)
+	settings.general.fill := (!Blank(check := ui.settings["fill panels"]) ? check : 1)
+	settings.general.contrast := (!Blank(check := ui.settings["high contrast"]) ? check : 1)
 
 	settings.general.sMenu := !Blank(check := ini.settings["menu-widget size"]) ? check : Max(settings.general.fSize, 10)
 	LLK_FontDimensions(settings.general.sMenu, height, width), settings.general.wMenu := width
-	settings.general.animations := {"enable": (!Blank(check := ini%target%.settings.animations) ? check : 1), "trans": 55}
+	settings.general.animations := {"enable": (!Blank(check := ui.settings.animations) ? check : 1), "trans": 55}
+	settings.features.favours := ini.features["enable favours"] != "0"
+	settings.features.inventory := ini.features["enable inventory"] != "0"
 	settings.features.browser := !Blank(check := ini.settings["enable browser features"]) ? check : 1
 	settings.features.runeshaping := !Blank(check := ini.features["enable rune-ninja"]) ? check : 0
 	settings.features.sanctum := !Blank(check := ini.features["enable sanctum planner"]) ? check : 0
@@ -617,7 +627,7 @@ Init_general()
 	settings.features.statlas := vars.poe_version && !Blank(check := ini.features["enable statlas"]) ? check : 0
 	settings.features.exchange := !Blank(check := ini.features["enable vaal street"]) ? check : 0
 	settings.features.async := !Blank(check := ini.features["enable async trade"]) ? check : 0
-	settings.updater := {"update_check": ini%target%.settings["update auto-check"], "notify": ini%target%.settings["update notification"]}
+	settings.updater := {"update_check": globalIni.settings["update auto-check"], "notify": globalIni.settings["update notification"]}
 
 	vars.pics := {"global": {"close": LLK_ImageCache("img\GUI\close.png"), "help": LLK_ImageCache("img\GUI\help.png"), "home": LLK_ImageCache("img\GUI\home.png"), "reload": LLK_ImageCache("img\GUI\restart.png"), "revert": LLK_ImageCache("img\GUI\revert.png"), "revert_all": LLK_ImageCache("img\GUI\revert_all.png"), "black_trans": LLK_ImageCache("img\GUI\square_black_trans.png"), "collapse": LLK_ImageCache("img\GUI\toggle_collapse.png"), "expand": LLK_ImageCache("img\GUI\toggle_expand.png"), "checkmark": LLK_ImageCache("img\GUI\checkmark.png"), "arrow_right": LLK_ImageCache("img\GUI\arrow_right.png")}
 	, "anoints": {}, "betrayal_checks": {}, "cheatsheets_checks": {}, "iteminfo": {}, "legion": {}, "leveltracker": {}, "mapinfo": {}, "maptracker": {}, "maptracker_checks": {}, "radial": {"macros": {}, "menu": {}}, "runeshaping": {}, "screen_checks": {}, "search_strings": {}, "settings_lootfilter": {}, "settings": {}, "stashninja": {}, "statlas": {}, "zone_layouts": {}}
@@ -693,6 +703,7 @@ Init_vars()
 
 LLK_FileCheck() ;delete old files (or ones that have been moved elsewhere)
 {
+	global vars
 	For index, val in ["Atlas.ini", "Betrayal.json", "essences.json", "help tooltips.json", "lang_english.txt", "Map mods.ini", "Betrayal.ini", "timeless jewels\", "item info\", "leveling tracker\"
 		, "english\eldritch altars.json", "english\[leveltracker] default guide 2.txt", "english\[leveltracker] quests.json", "english\[leveltracker] gem regex 2.json", "global\[leveltracker] gem regex.json"]
 		If FileExist("data\" val)
@@ -734,8 +745,8 @@ LLK_FileCheck() ;delete old files (or ones that have been moved elsewhere)
 		FileDelete, data\english\necropolis.json
 	If FileExist("ini\altars.ini")
 		FileMove, ini\altars.ini, ini\ocr - altars.ini, 1
-	Loop, Files, % "ini" vars.poe_version "\ocr*.ini"
-		FileMove, % "ini" vars.poe_version "\" A_LoopFileName, % "ini" vars.poe_version "\" StrReplace(A_LoopFileName, "ocr", "TLDR"), 1
+	Loop, Files, % vars.iniDir "\ocr*.ini"
+		FileMove, % vars.iniDir "\" A_LoopFileName, % vars.iniDir "\" StrReplace(A_LoopFileName, "ocr", "TLDR"), 1
 
 	If !FileExist("data\") || !FileExist("data\global\") || !FileExist("data\english\") || !FileExist("data\english\UI.txt") || !FileExist("data\english\client.txt")
 		Return 0
@@ -1173,7 +1184,7 @@ Startup()
 	local
 	global vars, settings, json
 
-	ini := IniBatchRead("ini" vars.poe_version "\config.ini", "settings")
+	ini := IniBatchRead(vars.iniDir "\config.ini", "settings")
 	settings.general := {"kill": [LLK_IniRead("ini\config.ini", "settings", "kill script", 1), LLK_IniRead("ini\config.ini", "settings", "kill-timeout", 1)]}
 	If !settings.general.kill.1
 		settings.general.kill.2 := 0
@@ -1215,7 +1226,7 @@ Startup()
 	If !FileExist("ini\") ;ini-folder is required regardless of which PoE-version is being played
 		FileCreateDir, ini\
 
-	Loop, Parse, % "ini" vars.poe_version ", exports, img\GUI\skill-tree, cheat-sheets" vars.poe_version, `,, %A_Space%
+	Loop, Parse, % vars.iniDir ", exports, " vars.profileRoot "img\GUI\skill-tree, " vars.sheetsDir, `,, %A_Space%
 	{
 		If !FileExist(A_LoopField "\") ;create folder
 			FileCreateDir, % A_LoopField "\"
