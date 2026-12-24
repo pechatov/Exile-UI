@@ -89,3 +89,16 @@ class DeferredTests(unittest.TestCase):
         run.return_value.stdout = b"11"
         self.assertEqual(ui.stack(tile, "."), 11)
         run.assert_called_once()
+
+    @patch("favours.subprocess.run")
+    def test_unframed_metallic_glints_beside_one(self, run):
+        # Mirrors bright silver highlights on an unframed 1x Divine Orb that sit
+        # lower than the digit cap-height and past a blank gap.
+        tile = in_grid(reward(), framed=False)
+        draw = ImageDraw.Draw(tile)
+        draw.rectangle((9, 7, 11, 17), fill="white")
+        draw.rectangle((20, 17, 22, 19), fill="white")
+        draw.rectangle((29, 14, 33, 17), fill="white")
+        draw.rectangle((34, 16, 38, 17), fill="white")
+        self.assertEqual(ui.stack(tile, "."), 1)
+        run.assert_not_called()

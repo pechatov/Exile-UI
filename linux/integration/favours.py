@@ -203,6 +203,59 @@ def library(rows):
     return result
 
 
+def clean_stack_mask(mask, left):
+    w, h = mask.size
+    y0, y1 = left[1], left[3]
+    lh = y1 - y0
+    if lh < 7:
+        return mask
+    px = mask.load()
+    seen = [[False] * w for _ in range(h)]
+    comps = []
+    for y in range(h):
+        for x in range(w):
+            if px[x, y] and not seen[y][x]:
+                pts = []
+                todo = [(x, y)]
+                seen[y][x] = True
+                x0 = x1 = x
+                cy0 = cy1 = y
+                while todo:
+                    cx, cy = todo.pop()
+                    pts.append((cx, cy))
+                    if cx < x0:
+                        x0 = cx
+                    if cx > x1:
+                        x1 = cx
+                    if cy < cy0:
+                        cy0 = cy
+                    if cy > cy1:
+                        cy1 = cy
+                    for ny in range(max(0, cy - 1), min(h, cy + 2)):
+                        for nx in range(max(0, cx - 1), min(w, cx + 2)):
+                            if px[nx, ny] and not seen[ny][nx]:
+                                seen[ny][nx] = True
+                                todo.append((nx, ny))
+                comps.append((x0, cy0, x1 + 1, cy1 + 1, pts))
+    kept = []
+    for x0, cy0, x1, cy1, pts in sorted(comps):
+        ch = cy1 - cy0
+        if x0 < 12 and ch >= 5:
+            kept.append((x0, cy0, x1, cy1, pts))
+        elif ch >= max(7, lh - 4) and cy0 <= y0 + 3 and cy1 >= y1 - 3:
+            kept.append((x0, cy0, x1, cy1, pts))
+    cleaned = Image.new("L", (w, h), 0)
+    opx = cleaned.load()
+    right_edge = None
+    for x0, cy0, x1, cy1, pts in kept:
+        if right_edge is not None and x0 - right_edge > 7:
+            break
+        right_edge = x1 if right_edge is None else max(right_edge, x1)
+        for cx, cy in pts:
+            opx[cx, cy] = 255
+    return cleaned
+
+
 def stack(tile, tessdata):
     # Only count neutral white strokes. Bright coloured artwork can extend
     # behind the digits, especially on Omens.
@@ -211,13 +264,18 @@ def stack(tile, tessdata):
     mask = white.point(lambda v: 255 if v >= 205 else 0)
     if not mask.crop((0, 0, 10, 18)).getbbox():
         return 1
-    # White glints on an Omen can sit beside the stack count. A second
-    # digit has substantially more ink than the diagonal glint.
+    # White glints on an Omen or metallic currency (e.g. Divine Orb) can sit
+    # beside the stack count. Filter out blobs not aligned with the first digit
+    # or separated by a wide blank gap before checking/OCRing.
     left = mask.crop((0, 0, 12, 19)).getbbox()
     if left[3] - left[1] < 5:
         # Dimmed stacks sometimes leave just one bright pixel of the digit.
         mask = white.point(lambda v: 255 if v >= 160 else 0)
         left = mask.crop((0, 0, 12, 19)).getbbox()
+    if not left:
+        return 1
+    mask = clean_stack_mask(mask, left)
+    left = mask.crop((0, 0, 12, 19)).getbbox() or left
     right = mask.crop((12, 0, 24, 19)).histogram()[255]
     if (
         left[2] - left[0] <= 5
