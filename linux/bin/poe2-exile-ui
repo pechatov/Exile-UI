@@ -65,7 +65,7 @@ def sync_wine_desktop_title(stop_event, log):
             return
         except subprocess.SubprocessError:
             pass
-        stop_event.wait(0.5)
+        stop_event.wait(5.0 if seen else 0.5)
 
 
 def maybe_start_exiled_exchange(log):

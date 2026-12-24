@@ -1154,6 +1154,7 @@ LLK_Overlay(guiHWND, mode := "show", NA := 1, gui_name0 := "")
 		If IsNumber(A_LoopField)
 			vars.GUI.RemoveAt(A_LoopField)
 	DetectHiddenWindows, Off
+	LinuxPruneHotkeys()
 }
 
 LLK_PanelDimensions(array, fSize, ByRef width, ByRef height, align := "left", header_offset := 0, margins := 1, min_width := 0, use_key := 0, font_style := "")

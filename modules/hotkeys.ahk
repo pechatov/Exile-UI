@@ -59,6 +59,7 @@
 
 	Hotkey, IfWinActive, ahk_group poe_ahk_window
 	Hotkey, % Hotkeys_Convert(settings.hotkeys.tab), Hotkeys_Tab, On
+	LinuxPruneHotkeys()
 
 	If vars.client.stream
 		Return
@@ -521,9 +522,7 @@ LButton::Stash_Hotkeys("regex")
 WheelUp::Leveltracker_PobGemLinks("hotkey1")
 WheelDown::Leveltracker_PobGemLinks("hotkey2")
 
-#If vars.leveltracker.skilltree_schematics.GUI && WinExist("ahk_id " vars.hwnd.skilltree_schematics.main)
-&& !(vars.general.cMouse && InStr(vars.hwnd.skilltree_schematics.color_1bar "," vars.hwnd.skilltree_schematics.color_2bar, vars.general.cMouse))
-&& !(settings.general.dev && WinActive("ahk_exe Code.exe"))
+#If vars.leveltracker.skilltree_schematics.GUI && WinExist("ahk_id " vars.hwnd.skilltree_schematics.main) && !(vars.general.cMouse && InStr(vars.hwnd.skilltree_schematics.color_1bar "," vars.hwnd.skilltree_schematics.color_2bar, vars.general.cMouse)) && !(settings.general.dev && WinActive("ahk_exe Code.exe"))
 RButton::Leveltracker_PobSkilltree("drag")
 SC002::Leveltracker_PobSkilltree("ascendancy 1")
 SC003::Leveltracker_PobSkilltree("ascendancy 2")

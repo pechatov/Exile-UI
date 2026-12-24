@@ -138,3 +138,343 @@ LinuxCampaign()
     If campaign
         LLK_Log("Campaign: " area " level=" vars.log.level " guide=" vars.leveltracker.guide.progress " next=" vars.leveltracker.guide.target_area " layouts=" vars.actdecoder.loaded.Count())
 }
+
+; Disable #If hotkeys belonging to inactive/disabled modules or closed overlays
+; so WASD, skill, dodge, and mouse keys never trigger main-thread hook IPC in
+; Wine during normal combat.
+; Note: AHK v1 requires literal expressions in `Hotkey, If, <expr>`.
+LinuxPruneHotkeys()
+{
+    local
+    global vars, settings
+    static prev := {}
+
+    snip := vars.snipping_tool.GUI ? 1 : 0
+    cheats := settings.features.cheatsheets ? 1 : 0
+    level := settings.features.leveltracker ? 1 : 0
+    actdec := settings.features.actdecoder ? 1 : 0
+    betrayal := settings.features.betrayal ? 1 : 0
+    sanctum := settings.features.sanctum ? 1 : 0
+    tldr := settings.features.TLDR ? 1 : 0
+    trigger := (settings.features.iteminfo && settings.iteminfo.trigger || settings.features.mapinfo && settings.mapinfo.trigger) ? 1 : 0
+    exchange := settings.features.exchange ? 1 : 0
+    lab := !vars.poe_version ? 1 : 0
+    filler := settings.general.ClientFiller ? 1 : 0
+    maploot := (settings.features.maptracker && settings.maptracker.loot) ? 1 : 0
+    cfedit := (vars.cloneframes.editing || WinExist("LLK-UI: Clone-Frames Borders")) ? 1 : 0
+    alarm := settings.qol.alarm ? 1 : 0
+    lootfilter := (vars.hwnd.lootfilter.main && WinExist("ahk_id " vars.hwnd.lootfilter.main)) ? 1 : 0
+    radial := (vars.hwnd.radial.main && WinExist("ahk_id " vars.hwnd.radial.main)) ? 1 : 0
+    stash := (vars.hwnd.stash.main && WinExist("ahk_id " vars.hwnd.stash.main)) ? 1 : 0
+    stash_picker := (vars.hwnd.stash_picker.main && WinExist("ahk_id " vars.hwnd.stash_picker.main)) ? 1 : 0
+    mapinfo := (vars.hwnd.mapinfo.main && WinExist("ahk_id " vars.hwnd.mapinfo.main)) ? 1 : 0
+    mapmods := (mapinfo || (vars.hwnd.settings.main && WinExist("ahk_id " vars.hwnd.settings.main))) ? 1 : 0
+    iteminfo := ((vars.hwnd.iteminfo.main && WinExist("ahk_id " vars.hwnd.iteminfo.main)) || (vars.hwnd.iteminfo_markers.1 && WinExist("ahk_id " vars.hwnd.iteminfo_markers.1))) ? 1 : 0
+    itemcmp := (settings.features.iteminfo && settings.iteminfo.compare) ? 1 : 0
+    maptracker := (vars.hwnd.maptracker.main && WinExist("ahk_id " vars.hwnd.maptracker.main)) ? 1 : 0
+    notepad := ((vars.hwnd.notepad.main && WinExist("ahk_id " vars.hwnd.notepad.main)) || (IsObject(vars.hwnd.notepad_widgets) && vars.hwnd.notepad_widgets.Count())) ? 1 : 0
+    searchctx := (vars.hwnd.searchstrings_context && WinExist("ahk_id " vars.hwnd.searchstrings_context)) ? 1 : 0
+    omnictx := (vars.hwnd.omni_context.main && WinExist("ahk_id " vars.hwnd.omni_context.main)) ? 1 : 0
+
+    If (prev.snip != snip)
+    {
+        prev.snip := snip
+        Hotkey, If, vars.snipping_tool.GUI && WinActive("ahk_id " vars.hwnd.snipping_tool.main)
+        LinuxSetHotkeys(["*SC011", "*SC01E", "*SC01F", "*SC020", "SC039", "LButton", "RButton"], snip)
+    }
+
+    If (prev.cheats != cheats)
+    {
+        prev.cheats := cheats
+        Hotkey, If, (vars.cheatsheets.active.type = "image") && vars.hwnd.cheatsheet.main && !vars.cheatsheets.tab && WinExist("ahk_id " vars.hwnd.cheatsheet.main)
+        LinuxSetHotkeys(["SC03B", "SC03C", "SC03D", "SC039", "SC002", "SC003", "SC004", "SC005", "SC006", "SC007", "SC008", "SC009", "SC00A", "SC00B"
+            , "Up", "Down", "Left", "Right", "WheelUp", "WheelDown"
+            , "SC01E", "SC030", "SC02E", "SC020", "SC012", "SC021", "SC022", "SC023", "SC017", "SC024", "SC025", "SC026", "SC032"
+            , "SC031", "SC018", "SC019", "SC010", "SC013", "SC01F", "SC014", "SC016", "SC02F", "SC011", "SC02D", "SC02C", "SC015"
+            , Hotkeys_Convert(settings.hotkeys.tab)], cheats)
+
+        Hotkey, If, vars.cheatsheets.tab && vars.hwnd.cheatsheet.main && WinExist("ahk_id " vars.hwnd.cheatsheet.main)
+        LinuxSetHotkeys(["SC039"], cheats)
+
+        Hotkey, If, vars.general.wMouse && vars.hwnd.cheatsheet.main && (vars.general.wMouse = vars.hwnd.cheatsheet.main) && (vars.cheatsheets.active.type = "advanced")
+        LinuxSetHotkeys(["*SC002", "*SC003", "*SC004", "*SC005", "SC039"], cheats)
+    }
+
+    If (prev.level != level)
+    {
+        prev.level := level
+        Hotkey, If, vars.hwnd.leveltracker_skilltree.main && Blank(vars.leveltracker.skilltree.active1) && WinExist("ahk_id " vars.hwnd.leveltracker_skilltree.main)
+        LinuxSetHotkeys(["WheelUp", "WheelDown"], level)
+
+        Hotkey, If, vars.hwnd.leveltracker_gemcutting.main && WinExist("ahk_id " vars.hwnd.leveltracker_gemcutting.main)
+        LinuxSetHotkeys(["~SC038"], level)
+
+        Hotkey, If, vars.hwnd.leveltracker_editor.main && (vars.general.wMouse = vars.hwnd.leveltracker_editor.main)
+        LinuxSetHotkeys(["WheelUp", "WheelDown"], level)
+
+        Hotkey, If, !vars.general.drag && vars.hwnd.leveltracker_gemlinks.main && WinExist("ahk_id " vars.hwnd.leveltracker_gemlinks.main)
+        LinuxSetHotkeys(["WheelUp", "WheelDown"], level)
+
+        Hotkey, If, vars.leveltracker.skilltree_schematics.GUI && WinExist("ahk_id " vars.hwnd.skilltree_schematics.main) && !(vars.general.cMouse && InStr(vars.hwnd.skilltree_schematics.color_1bar "`," vars.hwnd.skilltree_schematics.color_2bar`, vars.general.cMouse)) && !(settings.general.dev && WinActive("ahk_exe Code.exe"))
+        LinuxSetHotkeys(["RButton", "SC002", "SC003", "SC004", "SC005", "SC010", "SC012", "SC011", "~SC038", "MButton"], level)
+
+        Hotkey, If, (vars.system.timeout = 0) && (vars.general.wMouse = vars.hwnd.leveltracker.controls) && !Blank(LLK_HasVal(vars.hwnd.leveltracker`, vars.general.cMouse))
+        LinuxSetHotkeys(["*LButton", "*RButton"], level)
+
+        Hotkey, If, settings.leveltracker.pobmanual && settings.leveltracker.pob && WinActive("ahk_exe Path of Building.exe") && !WinExist("ahk_id " vars.hwnd.leveltracker_screencap.main)
+        LinuxSetHotkeys(["MButton"], level)
+    }
+
+    If (prev.actdec != actdec)
+    {
+        prev.actdec := actdec
+        Hotkey, If, vars.actdecoder.tab && WinActive("ahk_group poe_ahk_window") && GetKeyState(settings.actdecoder.hotkey ? settings.actdecoder.hotkey : vars.hotkeys.tab`, "P")
+        LinuxSetHotkeys(["*SC002", "*SC003", "*SC004", "*SC005", "*SC006", "*SC007", "*SC010"], actdec)
+
+        Hotkey, If, (vars.system.timeout = 0) && vars.actdecoder.tab && vars.general.cMouse && !Blank(LLK_HasVal(vars.hwnd.actdecoder`, vars.general.cMouse))
+        LinuxSetHotkeys(["*LButton", "*RButton"], actdec)
+
+        Hotkey, If, vars.actdecoder.tab && !(vars.general.wMouse && !Blank(LLK_HasVal(vars.hwnd.notepad_widgets`, vars.general.wMouse)))
+        LinuxSetHotkeys(["SC038", "MButton", "WheelUp", "WheelDown"], actdec)
+
+        Hotkey, If, !vars.actdecoder.tab && vars.hwnd.actdecoder.main && WinExist("ahk_id " vars.hwnd.actdecoder.main)
+        LinuxSetHotkeys(["~SC038"], actdec)
+    }
+
+    If (prev.betrayal != betrayal)
+    {
+        prev.betrayal := betrayal
+        Hotkey, If, vars.hwnd.betrayal_prioview.main && WinExist("ahk_id " vars.hwnd.betrayal_prioview.main) || vars.betrayal.rbutton
+        LinuxSetHotkeys(["RButton", "RButton UP"], betrayal)
+
+        Hotkey, If, vars.general.wMouse && vars.hwnd.betrayal_info.main && (vars.general.wMouse = vars.hwnd.betrayal_info.main)
+        LinuxSetHotkeys(["SC002", "SC003", "SC004", "SC039"], betrayal)
+    }
+
+    If (prev.sanctum != sanctum)
+    {
+        prev.sanctum := sanctum
+        Hotkey, If, settings.features.sanctum && vars.sanctum.active && WinExist("ahk_id " vars.hwnd.sanctum.second) && !vars.sanctum.lock
+        LinuxSetHotkeys(["*SC039"], sanctum)
+
+        Hotkey, If, settings.features.sanctum && vars.sanctum.active && WinExist("ahk_id " vars.hwnd.sanctum.second)
+        LinuxSetHotkeys(["*~SC038"], sanctum)
+
+        Hotkey, If, settings.features.sanctum && vars.sanctum.active && WinExist("ahk_id " vars.hwnd.sanctum.main) && (vars.general.wMouse = vars.hwnd.sanctum.main) && vars.general.cMouse && (check := LLK_HasVal(vars.hwnd.sanctum`, vars.general.cMouse))
+        LinuxSetHotkeys(["*LButton", "*RButton", "*MButton"], sanctum)
+
+        Hotkey, If, vars.hwnd.sanctum_relics.main && LLK_IsBetween(vars.general.xMouse`, vars.sanctum.relics.coords.mouse3.x.1`, vars.sanctum.relics.coords.mouse3.x.2) && LLK_IsBetween(vars.general.yMouse`, vars.sanctum.relics.coords.mouse3.y.1`, vars.sanctum.relics.coords.mouse3.y.2)
+        LinuxSetHotkeys(["~LButton"], sanctum)
+
+        Hotkey, If, vars.hwnd.sanctum_relics.main && LLK_IsBetween(vars.general.xMouse`, vars.sanctum.relics.coords.mouse.x.1`, vars.sanctum.relics.coords.mouse.x.2) && LLK_IsBetween(vars.general.yMouse`, vars.sanctum.relics.coords.mouse.y.1`, vars.sanctum.relics.coords.mouse.y.2)
+        LinuxSetHotkeys(["RButton"], sanctum)
+
+        Hotkey, If, vars.hwnd.sanctum_relics.main && vars.general.cMouse && (vars.general.wMouse = vars.hwnd.sanctum_relics.main)
+        LinuxSetHotkeys(["LButton", "RButton"], sanctum)
+
+        Hotkey, If, vars.hwnd.sanctum_relics.main
+        LinuxSetHotkeys(["*~SC038"], sanctum)
+    }
+
+    If (prev.tldr != tldr)
+    {
+        prev.tldr := tldr
+        Hotkey, If, vars.TLDR.GUI
+        LinuxSetHotkeys(["*WheelUp", "*WheelDown"], tldr)
+
+        Hotkey, If, vars.hwnd.TLDR.main && vars.general.wMouse && (vars.general.wMouse = vars.hwnd.TLDR.main)
+        LinuxSetHotkeys(["*LButton", "*SC039", "*SC002", "*SC003", "*SC004", "*SC005", "*SC006"], tldr)
+
+        Hotkey, If, vars.hwnd.TLDR.main && WinExist("ahk_id " vars.hwnd.TLDR.main)
+        LinuxSetHotkeys(["~SC02A", "~SC02A UP"], tldr)
+    }
+
+    If (prev.trigger != trigger)
+    {
+        prev.trigger := trigger
+        Hotkey, If, (settings.features.iteminfo && settings.iteminfo.trigger || settings.features.mapinfo && settings.mapinfo.trigger) && vars.general.shift_trigger && (vars.general.wMouse = vars.hwnd.poe_client)
+        LinuxSetHotkeys(["~+LButton UP", "+RButton"], trigger)
+
+        Hotkey, If, (settings.features.iteminfo && settings.iteminfo.trigger || settings.features.mapinfo && settings.mapinfo.trigger) && !vars.general.shift_trigger && (vars.general.wMouse = vars.hwnd.poe_client) && Screenchecks_PixelSearch("inventory")
+        LinuxSetHotkeys(["~+RButton UP"], trigger)
+    }
+
+    If (prev.exchange != exchange)
+    {
+        prev.exchange := exchange
+        Hotkey, If, vars.hwnd.exchange.main && WinExist("ahk_id " vars.hwnd.exchange.main)
+        LinuxSetHotkeys(["~SC038"], exchange)
+
+        Hotkey, If, vars.hwnd.exchange.main && (vars.general.wMouse = vars.hwnd.exchange.main)
+        LinuxSetHotkeys(["*WheelUp", "*WheelDown"], exchange)
+
+        Hotkey, If, vars.hwnd.exchange.main && Exchange_coords() && WinExist("ahk_id " vars.hwnd.exchange.main) && (WinActive("ahk_id " vars.hwnd.exchange.main) || WinActive("ahk_id " vars.hwnd.poe_client))
+        LinuxSetHotkeys(["~LButton", "~RButton", "SC039"], exchange)
+    }
+
+    If (prev.lab != lab)
+    {
+        prev.lab := lab
+        Hotkey, If, (vars.system.timeout = 0) && vars.general.wMouse && !Blank(LLK_HasVal(vars.hwnd.lab`, vars.general.wMouse)) && vars.general.cMouse && !Blank(LLK_HasVal(vars.hwnd.lab`, vars.general.cMouse))
+        LinuxSetHotkeys(["*LButton", "*RButton"], lab)
+
+        Hotkey, If, (vars.system.timeout = 0) && vars.general.wMouse && (LLK_HasVal(vars.hwnd.lab`, vars.general.wMouse) = "button")
+        LinuxSetHotkeys(["*LButton", "*RButton"], lab)
+
+        Hotkey, If, (vars.system.timeout = 0) && vars.general.wMouse && !Blank(LLK_HasVal(vars.hwnd.lab`, vars.general.wMouse)) && vars.general.cMouse && Blank(LLK_HasVal(vars.hwnd.lab`, vars.general.cMouse))
+        LinuxSetHotkeys(["*LButton", "*RButton"], lab)
+    }
+
+    If (prev.filler != filler)
+    {
+        prev.filler := filler
+        Hotkey, If, vars.general.wMouse && (vars.general.wMouse = vars.hwnd.ClientFiller)
+        LinuxSetHotkeys(["*MButton", "*LButton", "*RButton"], filler)
+    }
+
+    If (prev.maploot != maploot)
+    {
+        prev.maploot := maploot
+        Hotkey, If, (vars.system.timeout = 0) && settings.maptracker.loot && (vars.general.xMouse > vars.monitor.x + vars.monitor.w/2)
+        LinuxSetHotkeys(["~*^LButton", "^RButton"], maploot)
+    }
+
+    If (prev.cfedit != cfedit)
+    {
+        prev.cfedit := cfedit
+        Hotkey, If, vars.cloneframes.editing && vars.general.cMouse && !Blank(LLK_HasVal(vars.cloneframes.scroll`, vars.general.cMouse))
+        LinuxSetHotkeys(["*WheelUp", "*WheelDown"], cfedit)
+
+        Hotkey, If, (vars.general.wMouse != vars.hwnd.settings.main) && WinExist("LLK-UI: Clone-Frames Borders")
+        LinuxSetHotkeys(["*LButton", "*RButton", "*MButton"], cfedit)
+    }
+
+    If (prev.alarm != alarm)
+    {
+        prev.alarm := alarm
+        Hotkey, If, (vars.system.timeout = 0) && (vars.general.wMouse = vars.hwnd.alarm.main) && !Blank(LLK_HasVal(vars.hwnd.alarm`, vars.general.cMouse))
+        LinuxSetHotkeys(["*LButton", "*RButton"], alarm)
+
+        Hotkey, If, (vars.system.timeout = 0) && (vars.general.wMouse = vars.hwnd.alarm.alarm_set.main) && vars.general.cMouse && InStr(vars.hwnd.alarm.alarm_set.start "`," vars.hwnd.alarm.alarm_set.cancel`, vars.general.cMouse)
+        LinuxSetHotkeys(["*LButton"], alarm)
+    }
+
+    If (prev.lootfilter != lootfilter)
+    {
+        prev.lootfilter := lootfilter
+        Hotkey, If, vars.lootfilter.update_pending.1 && (vars.general.wMouse = vars.hwnd.lootfilter.main)
+        LinuxSetHotkeys(["LButton", "RButton"], lootfilter)
+
+        Hotkey, If, vars.lootfilter.update_applied && (vars.general.wMouse && vars.general.wMouse = vars.hwnd.lootfilter.main)
+        LinuxSetHotkeys(["LButton", "RButton"], lootfilter)
+
+        Hotkey, If, vars.hwnd.lootfilter.main && (vars.general.wMouse && vars.general.wMouse = vars.hwnd.lootfilter.main)
+        LinuxSetHotkeys(["WheelUp", "WheelDown", "MButton"], lootfilter)
+    }
+
+    If (prev.radial != radial)
+    {
+        prev.radial := radial
+        Hotkey, If, vars.hwnd.radial.main && vars.general.cMouse && LLK_HasVal(vars.hwnd.radial`, vars.general.cMouse)
+        LinuxSetHotkeys(["LButton", "RButton"], radial)
+    }
+
+    If (prev.stash != stash)
+    {
+        prev.stash := stash
+        Hotkey, If, vars.hwnd.stash.main && WinExist("ahk_id " vars.hwnd.stash.main) && InStr(vars.stash.hover`, "tab_")
+        LinuxSetHotkeys(["*~LButton"], stash)
+
+        Hotkey, If, vars.hwnd.stash.main && WinExist("ahk_id " vars.hwnd.stash.main) && IsObject(vars.stash.regex)
+        LinuxSetHotkeys(["LButton"], stash)
+
+        Hotkey, If, vars.hwnd.stash.main && WinActive("ahk_id " vars.hwnd.poe_client) && WinExist("ahk_id " vars.hwnd.stash.main)
+        LinuxSetHotkeys(["*SC002", "*SC003", "*SC004", "*SC005", "*SC006"], stash)
+
+        Hotkey, If, vars.hwnd.stash.main && vars.stash.hover && !InStr(vars.stash.hover`, "tab_") && WinActive("ahk_id " vars.hwnd.poe_client) && WinExist("ahk_id " vars.hwnd.stash.main)
+        LinuxSetHotkeys(["SC039", "SC038"], stash)
+    }
+
+    If (prev.stash_picker != stash_picker)
+    {
+        prev.stash_picker := stash_picker
+        Hotkey, If, vars.hwnd.stash_picker.main && vars.general.cMouse && WinExist("ahk_id " vars.hwnd.stash_picker.main) && LLK_PatternMatch(LLK_HasVal(vars.hwnd.stash_picker`, vars.general.cMouse)`, ""`, ["confirm_"`, "bulk"])
+        LinuxSetHotkeys(["WheelUp", "WheelDown", "MButton"], stash_picker)
+    }
+
+    If (prev.mapinfo != mapinfo)
+    {
+        prev.mapinfo := mapinfo
+        Hotkey, If, !vars.mapinfo.toggle && (vars.system.timeout = 0) && (vars.general.wMouse = vars.hwnd.poe_client) && WinExist("ahk_id "vars.hwnd.mapinfo.main)
+        LinuxSetHotkeys(["LButton"], mapinfo)
+    }
+
+    If (prev.mapmods != mapmods)
+    {
+        prev.mapmods := mapmods
+        Hotkey, If, (vars.system.timeout = 0) && ((vars.general.wMouse = vars.hwnd.mapinfo.main) && !Blank(LLK_HasVal(vars.hwnd.mapinfo`, vars.general.cMouse)) || (vars.general.wMouse = vars.hwnd.settings.main) && InStr(LLK_HasVal(vars.hwnd.settings`, vars.general.cMouse)`, "mapmod_"))
+        LinuxSetHotkeys(["*SC002", "*SC003", "*SC004", "*SC005", "*SC039", "*RButton"], mapmods)
+    }
+
+    If (prev.iteminfo != iteminfo)
+    {
+        prev.iteminfo := iteminfo
+        Hotkey, If, (vars.system.timeout = 0) && settings.features.iteminfo && vars.general.wMouse && (vars.general.wMouse = vars.hwnd.iteminfo.main) && WinActive("ahk_group poe_ahk_window")
+        LinuxSetHotkeys(["*LButton", "*RButton"], iteminfo)
+
+        Hotkey, If, (vars.hwnd.iteminfo.main && WinExist("ahk_id " vars.hwnd.iteminfo.main) || vars.hwnd.iteminfo_markers.1 && WinExist("ahk_id " vars.hwnd.iteminfo_markers.1)) && (vars.general.wMouse = vars.hwnd.poe_client)
+        LinuxSetHotkeys(["~LButton"], iteminfo)
+    }
+
+    If (prev.itemcmp != itemcmp)
+    {
+        prev.itemcmp := itemcmp
+        Hotkey, If, (vars.system.timeout = 0) && settings.features.iteminfo && vars.general.wMouse && !Blank(LLK_HasVal(vars.hwnd.iteminfo_comparison`, vars.general.wMouse))
+        LinuxSetHotkeys(["LButton", "RButton"], itemcmp)
+    }
+
+    If (prev.maptracker != maptracker)
+    {
+        prev.maptracker := maptracker
+        Hotkey, If, (vars.system.timeout = 0) && (vars.general.wMouse = vars.hwnd.maptracker.main) && !Blank(LLK_HasVal(vars.hwnd.maptracker`, vars.general.cMouse))
+        LinuxSetHotkeys(["*LButton", "*RButton"], maptracker)
+
+        Hotkey, If, (vars.system.timeout = 0) && (vars.general.wMouse = vars.hwnd.maptracker.main)
+        LinuxSetHotkeys(["*LButton", "*RButton"], maptracker)
+    }
+
+    If (prev.notepad != notepad)
+    {
+        prev.notepad := notepad
+        Hotkey, If, vars.hwnd.notepad.main && (vars.general.cMouse = vars.hwnd.notepad.note) && WinActive("ahk_id " vars.hwnd.notepad.main)
+        LinuxSetHotkeys(["*RButton"], notepad)
+
+        Hotkey, If, (vars.system.timeout = 0) && vars.general.wMouse && !Blank(LLK_HasVal(vars.hwnd.notepad_widgets`, vars.general.wMouse))
+        LinuxSetHotkeys(["*LButton", "*RButton", "*WheelUp", "*WheelDown"], notepad)
+    }
+
+    If (prev.searchctx != searchctx)
+    {
+        prev.searchctx := searchctx
+        Hotkey, If, vars.hwnd.searchstrings_context && WinExist("ahk_id " vars.hwnd.searchstrings_context) && (vars.general.wMouse = vars.hwnd.poe_client)
+        LinuxSetHotkeys(["~LButton"], searchctx)
+    }
+
+    If (prev.omnictx != omnictx)
+    {
+        prev.omnictx := omnictx
+        Hotkey, If, vars.hwnd.omni_context.main && WinExist("ahk_id " vars.hwnd.omni_context.main) && (vars.general.wMouse = vars.hwnd.poe_client)
+        LinuxSetHotkeys(["~LButton"], omnictx)
+    }
+
+    Hotkey, If
+}
+
+LinuxSetHotkeys(keys, on)
+{
+    local
+    mode := on ? "On" : "Off"
+    For _, key in keys
+        If (key != "")
+            Hotkey, %key%, %mode%, UseErrorLevel
+}

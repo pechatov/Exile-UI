@@ -121,7 +121,7 @@ Screenchecks_ImageRecalibrate(mode := "", check := "")
 	}
 	Else
 	{
-		Clipboard := "", vars.general.gui_hide := 1, LLK_Overlay("hide"), vars.snipping_tool := {"GUI": 1}
+		Clipboard := "", vars.general.gui_hide := 1, LLK_Overlay("hide"), vars.snipping_tool := {"GUI": 1}, LinuxPruneHotkeys()
 		pBitmap := Gdip_BitmapFromHWND(vars.hwnd.poe_client, 1), Gdip_GetImageDimensions(pBitmap, width, height), hBitmap := Gdip_CreateHBITMAPFromBitmap(pBitmap)
 
 		Gui, LLK_snip: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow   HWNDhwnd_gui"
@@ -168,7 +168,7 @@ Screenchecks_ImageRecalibrate(mode := "", check := "")
 		&& LLK_IsBetween(area.x + area.w, coords.x, coords.x + coords.w) && LLK_IsBetween(area.y + area.h, coords.y, coords.y + coords.h)
 			pClip := Gdip_CloneBitmapArea(pBitmap, area.x - coords.x, area.y - coords.y, area.w, area.h,, 1)
 		Else LLK_ToolTip(Lang_Trans("global_screencap") "`n" Lang_Trans("global_fail"), 2,,,, "red", settings.general.fSize,,, 1)
-		Gdip_DisposeImage(pBitmap), DeleteObject(hBitmap), vars.snipping_tool.GUI := 0
+		Gdip_DisposeImage(pBitmap), DeleteObject(hBitmap), vars.snipping_tool.GUI := 0, LinuxPruneHotkeys()
 	}
 	Return pClip
 }

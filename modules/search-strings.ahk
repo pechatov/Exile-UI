@@ -131,6 +131,7 @@ String_ContextMenu(name := "")
 	For key, val in strings
 		Gui, searchstrings_context: Add, Text, % "y+"settings.general.fHeight/3 (Blank(val.0) ? " cGray" : " gString_ContextMenu"), % StrReplace(key, "00-")
 	Gui, searchstrings_context: Show, % "NA x"vars.general.xMouse " y"vars.general.yMouse
+	LinuxPruneHotkeys()
 }
 
 String_Menu(name)

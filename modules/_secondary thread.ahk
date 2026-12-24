@@ -280,6 +280,11 @@ Init_hotkeys(a := "", b := "", c := "", d := "")
 	Return
 }
 
+LinuxPruneHotkeys()
+{
+	Return
+}
+
 News(mode := "")
 {
 	Return

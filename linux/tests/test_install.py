@@ -115,3 +115,41 @@ class RestoreTests(unittest.TestCase):
         self.assertIn("LinuxFavoursTitleScreen(", favours_ahk)
         self.assertIn("InventoryHotkeys(0, 0, 0)", inventory_ahk)
         self.assertNotIn("#If session &&", inventory_ahk)
+        linux_hotkeys = (repo / "linux/integration/linux-hotkeys.ahk").read_text(encoding="utf-8-sig")
+        self.assertIn("LinuxPruneHotkeys()", linux_hotkeys)
+        # Every literal `Hotkey, If, <expr>` in LinuxPruneHotkeys must escape commas
+        # (AHK v1 Hotkey has 3 params) and match a `#If <expr>` verbatim in modules/hotkeys.ahk.
+        if_lines = {
+            line.split(";", 1)[0].strip()
+            for line in hotkeys_ahk.splitlines()
+            if line.strip().startswith("#If ")
+        }
+        pruned_raw = [
+            line.strip()[len("Hotkey, If, "):].strip()
+            for line in linux_hotkeys.splitlines()
+            if line.strip().startswith("Hotkey, If, ")
+        ]
+        self.assertGreaterEqual(len(pruned_raw), 40)
+        pruned_set = set()
+        for raw in pruned_raw:
+            self.assertNotIn(",", raw.replace("`,", ""), f"Unescaped comma in Hotkey, If: {raw}")
+            expr = raw.replace("`,", ",")
+            self.assertIn("#If " + expr, if_lines)
+            pruned_set.add("#If " + expr)
+        # Every #If hotkey on WASD/QER/Shift/Space/1-5/mouse buttons in modules/hotkeys.ahk must be pruned.
+        combat_keys = {
+            "SC011", "SC01E", "SC01F", "SC020", "SC010", "SC012", "SC013",
+            "SC039", "SC02A", "SC002", "SC003", "SC004", "SC005", "SC006",
+            "LButton", "RButton", "MButton",
+        }
+        ctx = ""
+        for line in hotkeys_ahk.splitlines():
+            s = line.split(";", 1)[0].strip()
+            if s.startswith("#If"):
+                ctx = s
+                continue
+            if "::" in s and ctx.startswith("#If "):
+                key = s.split("::", 1)[0].strip()
+                base = key.lstrip("~*$!^+<>#").split()[0]
+                if base in combat_keys:
+                    self.assertIn(ctx, pruned_set, f"Unpruned combat #If hotkey: {key} under {ctx}")

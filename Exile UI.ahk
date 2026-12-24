@@ -846,6 +846,7 @@ Loop()
 		vars.quickpob.style := ""
 		WinSet, ExStyle, -0x80, % "ahk_id " vars.quickpob.hwnd_pob
 	}
+	LinuxPruneHotkeys()
 }
 
 Loop_main()
