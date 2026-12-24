@@ -3,7 +3,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import install
 
@@ -69,6 +69,28 @@ class RestoreTests(unittest.TestCase):
         with patch("install.run") as run, self.assertRaises(SystemExit):
             install.checkout(self.stage, "example", "main")
         run.assert_not_called()
+
+    def test_ahk_download_failure_retries_mirror_and_checks_archive(self):
+        archive = self.root / "ahk.zip"
+
+        def download(url, dest):
+            if url == install.AHK_RELEASE:
+                raise subprocess.CalledProcessError(22, "curl")
+            dest.write_bytes(b"invalid mirror download")
+
+        with patch("install.download", side_effect=download) as fetch, patch("sys.stderr"):
+            with self.assertRaisesRegex(SystemExit, "AutoHotkey archive checksum"):
+                install.runtime(self.stage)
+        self.assertEqual(fetch.call_args_list, [
+            call(install.AHK_RELEASE, archive),
+            call(install.AHK_MIRROR, archive),
+        ])
+
+    def test_ahk_bad_release_checksum_stops_before_extraction(self):
+        with patch("install.download", side_effect=lambda url, dest: dest.write_bytes(b"invalid")) as fetch:
+            with self.assertRaisesRegex(SystemExit, "AutoHotkey archive checksum"):
+                install.runtime(self.stage)
+        fetch.assert_called_once_with(install.AHK_RELEASE, self.root / "ahk.zip")
 
     def test_price_endpoint_survives_two_updates(self):
         self.data.mkdir()
