@@ -87,11 +87,16 @@ def check_app(app):
     files = json.loads((decoder / "file-list 2.json").read_text(encoding="utf-8-sig"))
     if not files or not all((decoder / "zones 2" / key).is_file() for key in files):
         sys.exit("Incomplete Act Decoder maps")
+    includes = set()
     for source in [app / "Exile UI.ahk", *(app / "modules").glob("*.ahk")]:
         code = source.read_text(encoding="utf-8-sig")
         for name in re.findall(r"(?im)^#include .*?integration[\\/](linux-[\w-]+\.ahk)", code):
+            includes.add(name)
             if not (app.parent / "integration" / name).is_file():
                 sys.exit(f"Missing include {name} in {source.name}")
+    required = {"linux-" + name + ".ahk" for name in ("hotkeys", "ocr", "favours", "iteminfo", "stash", "craft")}
+    if required - includes:
+        sys.exit(f"Missing Linux hooks: {sorted(required - includes)}")
 
 
 def preserve(old, app):
