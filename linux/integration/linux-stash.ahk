@@ -233,3 +233,48 @@ LinuxRunePrices(tab, league)
     }
     Return 1
 }
+
+LinuxRuneshapePrices(league)
+{
+    local
+    global json
+    static snapshot, modified
+    EnvGet, spool, EXILE_UI_OCR
+    If !spool
+        Return ""
+    path := spool "\..\runeshape-prices.json"
+    FileGetTime, mtime, %path%
+    If !mtime
+    {
+        LLK_ToolTip("Local price DB unavailable", 2,,,, "Red")
+        Return ""
+    }
+    FileGetSize, size, %path%
+    stamp := mtime "-" size
+    If (stamp != modified)
+    {
+        FileRead, raw, *P65001 %path%
+        Try data := Json.Load(raw)
+        Catch
+        {
+            LLK_ToolTip("Local price DB unreadable", 2,,,, "Red")
+            Return ""
+        }
+        If !IsObject(data.prices)
+        {
+            LLK_ToolTip("Local price DB invalid", 2,,,, "Red")
+            Return ""
+        }
+        snapshot := data, modified := stamp
+    }
+    If (snapshot.league != StrReplace(league, "%20", " "))
+    {
+        LLK_ToolTip("Local price DB league mismatch", 2,,,, "Yellow")
+        Return ""
+    }
+    now := A_NowUTC
+    EnvSub, now, 19700101000000, Seconds
+    If !IsNumber(snapshot.stamp) || (now - snapshot.stamp > 7200)
+        LLK_ToolTip("Local price DB is stale", 2,,,, "Yellow")
+    Return snapshot.prices
+}
