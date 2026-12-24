@@ -26,7 +26,7 @@ LinuxFavoursHotkeys(state)
     active := state
     mode := state ? "On" : "Off"
     Hotkey, IfWinActive, ahk_group poe_window
-    Hotkey, ~^SC02E, LinuxFavoursCopy, %mode%
+    Hotkey, ~*^SC02E, LinuxFavoursCopy, %mode%
     Hotkey, ~Space Up, LinuxFavoursClose, %mode%
     Hotkey, ~SC017 Up, LinuxFavoursClose, %mode%
     Hotkey, IfWinActive

@@ -6,6 +6,7 @@ import json
 import logging
 import math
 import os
+import sqlite3
 import subprocess
 import sys
 import time
@@ -19,6 +20,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
 from PIL.PngImagePlugin import PngInfo
 
+from poe2_market import favours_prices
 from poe2_market.favours_history import History, summarize
 from poe2_market.favours_market import (
     CACHE,
@@ -362,35 +364,95 @@ def sample_features(tile, w, h):
     return tile_features(tile, w, h, red_slot(pixels))
 
 
+RUNIC_PREFIXES = ("Runeforged ", "Runemastered ")
+
+
+def base_size(sizes, base, category=""):
+    if base in sizes:
+        return sizes[base]
+    for prefix in RUNIC_PREFIXES:
+        if base.startswith(prefix) and base[len(prefix) :] in sizes:
+            return sizes[base[len(prefix) :]]
+    if category == "UniqueJewels":
+        return (1, 1)
+    return None
+
+
 def copy_only_rows(rows):
-    """Allow confirmed uniques missing from the public artwork catalogue."""
+    """Allow confirmed items missing from the public artwork catalogue."""
+    sizes = {base: (w, h) for _, base, _, w, h, _ in rows}
+    known = {(base, name) for _, base, name, _, _, _ in rows}
+    try:
+        bases = json.loads((CACHE / "base_items.json").read_text())
+    except (OSError, ValueError, KeyError):
+        bases = {}
+    for entry in bases.values():
+        name = entry.get("name")
+        group = entry.get("item_class", "")
+        w, h = entry.get("inventory_width", 0), entry.get("inventory_height", 0)
+        if (
+            not name
+            or entry.get("release_state") != "released"
+            or name.startswith("[")
+            or not (1 <= w <= 2 and 1 <= h <= 4)
+            or "Skill Gem" in group
+            or group in ("QuestItem", "HiddenItem", "Microtransaction")
+        ):
+            continue
+        sizes.setdefault(name, (w, h))
+        if (name, "") not in known:
+            known.add((name, ""))
+            yield "", name, "", w, h, group
     try:
         groups = json.loads((CACHE / "trade-items.json").read_text())["result"]
     except (OSError, ValueError, KeyError):
-        return
-    sizes = {base: (w, h) for _, base, _, w, h, _ in rows}
-    known = {(base, name) for _, base, name, _, _, _ in rows}
+        groups = []
     for group in groups:
         for entry in group["entries"]:
             base, name = entry.get("type"), entry.get("name")
             if (
                 name
-                and base in sizes
+                and base
                 and (base, name) not in known
                 and entry.get("flags", {}).get("unique")
             ):
-                yield "", base, name, *sizes[base], "Unique"
+                size = base_size(sizes, base)
+                if size:
+                    known.add((base, name))
+                    yield "", base, name, *size, "Unique"
+    if favours_prices.PATH.is_file():
+        try:
+            with favours_prices.read_only(favours_prices.PATH) as db:
+                records = db.execute(
+                    "SELECT DISTINCT base, name, category FROM prices "
+                    "WHERE name != '' AND category LIKE 'Unique%'"
+                ).fetchall()
+        except (OSError, sqlite3.Error):
+            records = []
+        for base, name, category in records:
+            if (base, name) in known:
+                continue
+            size = base_size(sizes, base, category)
+            if size:
+                known.add((base, name))
+                yield "", base, name, *size, "Unique"
 
 
 def learned_icons(rows):
     learned = {}
     valid = {(base, name, group, w, h) for _, base, name, w, h, group in rows}
+    sizes = {base: (w, h) for _, base, _, w, h, _ in rows}
     for path in SAMPLES.glob("*.png"):
         try:
             with Image.open(path) as icon:
                 base, name, group, w, h = json.loads(icon.info["item"])
                 if (base, name, group, w, h) not in valid:
-                    continue
+                    if not (
+                        group == "Unique"
+                        and name
+                        and base_size(sizes, base) == (w, h)
+                    ):
+                        continue
                 if abs(icon.width - w * PITCH) > 1 or abs(icon.height - h * PITCH) > 1:
                     continue
                 features, gray = sample_features(icon.convert("RGB"), w, h)
@@ -775,9 +837,15 @@ def identify(offers, rows, text):
             if rarity == "Unique" and title == name and line == base:
                 matches.append((base, name, w, h, group))
         elif rarity != "Unique" and (
-            base in (line, title) or rarity == "Magic" and f" {base} " in f" {title} "
+            base in (line, title)
+            or rarity in ("Normal", "Magic") and f" {base} " in f" {title} "
         ):
             matches.append((base, name, w, h, group))
+    if not matches and rarity == "Unique" and title and line and line != "--------":
+        sizes = {base: (w, h) for _, base, _, w, h, _ in rows}
+        size = base_size(sizes, line)
+        if size:
+            matches.append((line, title, *size, "Unique"))
     if not matches or not quantity.isdigit() or not 1 <= int(quantity) <= 9999:
         return
     base, name, w, h, group = max(matches, key=lambda row: len(row[0]))

@@ -90,3 +90,26 @@ class LearningTests(unittest.TestCase):
         self.assertIn("could not save", result)
         self.assertEqual(offers[0].name, "The Sentry")
         self.assertFalse(ui.learned_icons(ROWS))
+
+    def test_copy_learns_unlisted_and_runeforged_uniques(self):
+        rows = [
+            ("", "Sturdy Crossbow", "", 2, 4, "Crossbow"),
+            ("", "Piercing Crossbow", "", 2, 4, "Crossbow"),
+        ]
+        for title, base in (
+            ("Gatecrasher", "Sturdy Crossbow"),
+            ("Ancestral Arbalest", "Runeforged Piercing Crossbow"),
+        ):
+            with tempfile.TemporaryDirectory() as td:
+                with patch.object(ui, "SAMPLES", Path(td)):
+                    learned = {}
+                    offers = slots()
+                    copy = f"3 7\nUnique\n{title}\n{base}\n1"
+                    notice = ui.confirm_copy(offers, rows, copy, learned, grid(), {})
+                    self.assertIn("Saved and verified", notice)
+                    self.assertEqual(offers[0].item, (base, title, "Unique"))
+                    bank = ui.learned_icons(rows)
+                    found = ui.scan(grid(0, 0), {}, None, bank)
+                    self.assertEqual(
+                        [(o.base, o.name) for o in found], [(base, title)]
+                    )
