@@ -100,3 +100,18 @@ class RestoreTests(unittest.TestCase):
         self.assertTrue((self.data / "app/original").exists())
         self.assertFalse((self.data / "integration").exists())
         self.assertEqual(self.launcher.read_text(), "old")
+
+    def test_input_hook_safeguards(self):
+        repo = Path(__file__).resolve().parents[2]
+        main_ahk = (repo / "Exile UI.ahk").read_text(encoding="utf-8-sig")
+        hotkeys_ahk = (repo / "modules/hotkeys.ahk").read_text(encoding="utf-8-sig")
+        favours_ahk = (repo / "linux/integration/linux-favours.ahk").read_text(encoding="utf-8-sig")
+        inventory_ahk = (repo / "linux/integration/linux-inventory.ahk").read_text(encoding="utf-8-sig")
+        self.assertIn("#IfTimeout 100", main_ahk)
+        self.assertIn("#IfTimeout 100", inventory_ahk)
+        self.assertIn('SendInput, % "{Blind}{" vars.hotkeys.tab " DOWN}"', hotkeys_ahk)
+        self.assertIn("#IfWinActive ahk_group poe_window", favours_ahk)
+        self.assertNotIn("#If LinuxFavoursGame()", favours_ahk)
+        self.assertIn("LinuxFavoursTitleScreen(", favours_ahk)
+        self.assertIn("InventoryHotkeys(0, 0, 0)", inventory_ahk)
+        self.assertNotIn("#If session &&", inventory_ahk)

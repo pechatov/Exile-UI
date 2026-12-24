@@ -1,13 +1,15 @@
 ; A single delayed frame per manual click. Only the matching grid leaves Wine.
-#If LinuxFavoursGame()
-~LButton Up::LinuxFavoursRequest()
+#IfWinActive ahk_group poe_window
+~LButton Up::LinuxLeftButtonUp()
 SC03E::LinuxFavoursRequest()
+#IfWinActive
 
-#If LinuxFavoursGame() && vars.favours.path
-~^SC02E::LinuxFavoursCopy()
-~Space Up::LinuxFavoursClose()
-~SC017 Up::LinuxFavoursClose()
-#If
+LinuxLeftButtonUp()
+{
+    If LinuxStashHeader()
+        SetTimer, LinuxStashSwitch, -220
+    LinuxFavoursRequest()
+}
 
 LinuxFavoursGame()
 {
@@ -15,8 +17,25 @@ LinuxFavoursGame()
     Return vars.poe_version && vars.client.w = 3440 && vars.client.h = 1440 && WinActive("ahk_id " vars.hwnd.poe_client)
 }
 
+LinuxFavoursHotkeys(state)
+{
+    local
+    static active := 0
+    If (state = active)
+        Return
+    active := state
+    mode := state ? "On" : "Off"
+    Hotkey, IfWinActive, ahk_group poe_window
+    Hotkey, ~^SC02E, LinuxFavoursCopy, %mode%
+    Hotkey, ~Space Up, LinuxFavoursClose, %mode%
+    Hotkey, ~SC017 Up, LinuxFavoursClose, %mode%
+    Hotkey, IfWinActive
+}
+
 LinuxFavoursRequest()
 {
+    If !LinuxFavoursGame()
+        Return
     LinuxFavoursClose()
     SetTimer, LinuxFavoursCapture, -350
 }
@@ -26,6 +45,7 @@ LinuxFavoursClose()
     global vars
     SetTimer, LinuxFavoursCapture, Off
     SetTimer, LinuxFavoursDraw, Off
+    LinuxFavoursHotkeys(0)
     If vars.favours.path
     {
         FileDelete, % vars.favours.path ".scan"
@@ -37,22 +57,31 @@ LinuxFavoursClose()
     }
 }
 
-LinuxFavoursTitle(bmp)
+LinuxFavoursTitleScreen(ox, oy)
 {
     local
     static samples := [[922,268,0x210400],[1564,284,0x3a2a11],[1703,212,0x38130d]
         , [1165,204,0xffffbc],[1175,183,0xd5a049],[1275,207,0x152115]
         , [1290,227,0xffd375],[1305,220,0xfff797],[1330,189,0xfdd37b]
         , [1370,190,0xffffaf],[1211,206,0x152115],[1296,199,0x152115]]
-    hits := 0
+    dc := DllCall("GetDC", "Ptr", 0, "Ptr")
+    If !dc
+        Return 0
+    hits := 0, misses := 0
     For _, point in samples
     {
-        color := Gdip_GetPixel(bmp, point.1 - 849, point.2 - 175), expected := point.3
-        If (Abs((color & 255) - (expected & 255)) <= 15
+        ; GetPixel returns COLORREF (0x00BBGGRR); expected values are 0xRRGGBB.
+        color := DllCall("GetPixel", "Ptr", dc, "Int", ox + point.1, "Int", oy + point.2, "UInt")
+        expected := point.3
+        If (color != 0xFFFFFFFF
+         && Abs((color & 255) - ((expected >> 16) & 255)) <= 15
          && Abs(((color >> 8) & 255) - ((expected >> 8) & 255)) <= 15
-         && Abs(((color >> 16) & 255) - ((expected >> 16) & 255)) <= 15)
+         && Abs(((color >> 16) & 255) - (expected & 255)) <= 15)
             hits++
+        Else If (++misses > 3)
+            Break
     }
+    DllCall("ReleaseDC", "Ptr", 0, "Ptr", dc)
     Return hits >= 9
 }
 
@@ -65,12 +94,11 @@ LinuxFavoursCapture()
     EnvGet, spool, EXILE_UI_OCR
     If !FileExist(spool "\favours")
         Return
-    bmp := Gdip_BitmapFromScreen((vars.client.x + 849) "|" (vars.client.y + 175) "|860|884")
-    If !bmp
+    ; Check the 12 title pixels before capturing the 843x703 grid so combat
+    ; clicks never stall the main thread with a full GDI+ screen capture.
+    If !LinuxFavoursTitleScreen(vars.client.x, vars.client.y)
         Return
-    If LinuxFavoursTitle(bmp)
-        grid := Gdip_CloneBitmapArea(bmp,0,181,843,703,,1)
-    Gdip_DisposeImage(bmp)
+    grid := Gdip_BitmapFromScreen((vars.client.x + 849) "|" (vars.client.y + 356) "|843|703")
     If !grid
         Return
     path := spool "\favours\" DllCall("GetCurrentProcessId") "-" A_TickCount
@@ -83,6 +111,7 @@ LinuxFavoursCapture()
     FileAppend, % league, % path ".league", UTF-8-RAW
     FileMove, % path ".league", % path ".scan"
     vars.favours := {path:path, layer:0}
+    LinuxFavoursHotkeys(1)
     SetTimer, LinuxFavoursDraw, 130
 }
 
@@ -115,6 +144,8 @@ LinuxFavoursCopy()
     local
     global vars
     path := vars.favours.path
+    If !LinuxFavoursGame() || !path
+        Return
     MouseGetPos, x, y
     col := Floor((x - vars.client.x - 849)/70.25), row := Floor((y - vars.client.y - 356)/70.25)
     If (col < 0 || col >= 12 || row < 0 || row >= 10)

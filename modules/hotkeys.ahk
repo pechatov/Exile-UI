@@ -226,18 +226,18 @@ Hotkeys_ESC()
 
 		If !consumed || passESC
 		{
-			SendInput, {ESC down}
+			SendInput, {Blind}{ESC down}
 			KeyWait, ESC
-			SendInput, {ESC up}
+			SendInput, {Blind}{ESC up}
 		}
 	}
 	Else
 	{
 		If vars.hwnd.async_pricing.main && WinExist("ahk_id " vars.hwnd.async_pricing.main)
 			AsyncTradeReprice("close")
-		SendInput, {ESC down}
+		SendInput, {Blind}{ESC down}
 		KeyWait, ESC
-		SendInput, {ESC up}
+		SendInput, {Blind}{ESC up}
 	}
 	KeyWait, ESC
 }
@@ -264,6 +264,7 @@ Hotkeys_Tab()
 
 	start := A_TickCount
 	While settings.qol.notepad && vars.hwnd.notepad_widgets.Count() && GetKeyState(vars.hotkeys.tab, "P")
+	{
 		If (A_TickCount >= start + 200)
 		{
 			active .= " notepad", vars.notepad.toggle := 1
@@ -274,15 +275,21 @@ Hotkeys_Tab()
 			}
 			Break
 		}
+		Sleep, 10
+	}
 
 	While settings.qol.alarm && GetKeyState(vars.hotkeys.tab, "P")
+	{
 		If (A_TickCount >= start + 200)
 		{
 			active .= " alarm", vars.alarm.toggle := 1, Alarm()
 			Break
 		}
+		Sleep, 10
+	}
 
 	While settings.features.actdecoder && (Blank(settings.actdecoder.hotkey) || InStr(vars.log.areaid, "_town")) && !(settings.qol.lab && InStr(vars.log.areaID, "labyrinth") && !InStr(vars.log.areaID, "_trials_")) && GetKeyState(vars.hotkeys.tab, "P")
+	{
 		If (A_TickCount >= start + 200)
 		{
 			vars.actdecoder.tab := 1
@@ -291,32 +298,44 @@ Hotkeys_Tab()
 			Else vars.actdecoder.tab := 0
 			Break
 		}
+		Sleep, 10
+	}
 
 	While settings.features.leveltracker && !(settings.qol.lab && InStr(vars.log.areaID, "labyrinth") && !InStr(vars.log.areaID, "_trials_")) && GetKeyState(vars.hotkeys.tab, "P")
+	{
 		If (A_TickCount >= start + 200)
 		{
 			If WinExist("ahk_id " vars.hwnd.leveltracker.main)
 				active .= " leveltracker", vars.leveltracker.overlays := 1, Leveltracker_Hints()
 			Break
 		}
+		Sleep, 10
+	}
 
 	While settings.features.leveltracker && settings.leveltracker.fade && LLK_Overlay(vars.hwnd.leveltracker.main, "check") && GetKeyState(vars.hotkeys.tab, "P")
+	{
 		If (A_TickCount >= start + 200)
 		{
 			active .= " leveltrackerfade", vars.leveltracker.tabfade := 1, Leveltracker_Toggle("show")
 			Break
 		}
+		Sleep, 10
+	}
 
 	map := vars.mapinfo.active_map
 	While settings.features.mapinfo && settings.mapinfo.tabtoggle && map.name && GetKeyState(vars.hotkeys.tab, "P")
 	&& (LLK_HasVal(vars.mapinfo.categories, vars.log.areaname, 1) || LLK_StringCompare(vars.log.areaID, ["map"]) || LLK_StringCompare(vars.log.areaID, ["hideout"]) || InStr(vars.log.areaID, "heisthub") || InStr(map.english, "invitation") && LLK_PatternMatch(vars.log.areaID, "", ["MavenHub", "PrimordialBoss"]))
+	{
 		If (A_TickCount >= start + 200)
 		{
 			active .= " mapinfo", vars.mapinfo.toggle := 1, Mapinfo_GUI(2)
 			Break
 		}
+		Sleep, 10
+	}
 
 	While settings.features.maptracker && !vars.maptracker.pause && Maptracker_Check(2) && GetKeyState(vars.hotkeys.tab, "P")
+	{
 		If (A_TickCount >= start + 200)
 		{
 			vars.maptracker.toggle := 1, active .= " maptracker", Maptracker_GUI()
@@ -324,19 +343,24 @@ Hotkeys_Tab()
 				SetTimer, Maptracker_MechanicsCheck, -1
 			Break
 		}
+		Sleep, 10
+	}
 
 	While settings.qol.lab && InStr(vars.log.areaID, "labyrinth") && !InStr(vars.log.areaID, "_trials") && GetKeyState(vars.hotkeys.tab, "P")
+	{
 		If (A_TickCount >= start + 200)
 		{
 			active .= " lab", vars.lab.toggle := 1, Lab()
 			Break
 		}
+		Sleep, 10
+	}
 
 	If !settings.hotkeys.tabblock && !active
 	{
-		SendInput, % "{" vars.hotkeys.tab " DOWN}"
+		SendInput, % "{Blind}{" vars.hotkeys.tab " DOWN}"
 		KeyWait, % vars.hotkeys.tab
-		SendInput, % "{" vars.hotkeys.tab " UP}"
+		SendInput, % "{Blind}{" vars.hotkeys.tab " UP}"
 	}
 	Else KeyWait, % vars.hotkeys.tab
 
@@ -480,7 +504,6 @@ WheelUp::
 WheelDown::Leveltracker_GuideEditor(A_ThisHotkey)
 
 #If LinuxStashHeader()
-~LButton Up::
 ~WheelUp::
 ~WheelDown::
 SetTimer, LinuxStashSwitch, -220
