@@ -24,21 +24,51 @@ class RestoreTests(unittest.TestCase):
         app = self.data / "app"
         default = app / "data/english/[leveltracker] default guide 2.json"
         default.parent.mkdir(parents=True)
-        default.write_text(json.dumps([[["step"]] for _ in range(7)]))
+        default.write_text(json.dumps([[["step"]] for _ in range(6)]))
         install.presets(app)
-        self.assertIn("act7=", (app / "ini 2/leveling guide.ini").read_text("utf-16"))
+        self.assertIn("act6=", (app / "ini 2/leveling guide.ini").read_text("utf-16"))
         self.assertIn("limit 3 cur=3", (app / "ini 2/stash-ninja.ini").read_text("utf-16"))
         hotkeys = Path("ini 2/hotkeys.ini")
         install.write_ini(app / hotkeys, "[hotkeys]\nomni-hotkey=F9\n")
         (app / "exports").mkdir()
         (app / "exports/custom.txt").write_text("keep")
         (app / "obsolete.ahk").touch()
-        (self.stage / "data").mkdir()
+        (self.stage / install.GUIDE).parent.mkdir(parents=True)
+        (self.stage / install.GUIDE).write_bytes(default.read_bytes())
         install.preserve(app, self.stage)
         install.presets(self.stage)
         self.assertEqual((app / hotkeys).read_bytes(), (self.stage / hotkeys).read_bytes())
         self.assertTrue((self.stage / "exports/custom.txt").exists())
         self.assertFalse((self.stage / "obsolete.ahk").exists())
+
+    def test_six_act_upgrade_preserves_progress_and_custom_routes(self):
+        old = [[["old"]] for _ in range(7)]
+        new = [[["new"]] for _ in range(6)]
+        for app, acts in ((self.data / "app", old), (self.stage, new)):
+            path = app / install.GUIDE
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps(acts))
+        guide = self.stage / "ini 2/leveling guide.ini"
+        original = f"[Info]\ncustom=0\ncharacter=Test\n[Guide]\n{install.guide_lines(old)}\n[progress]\npages=11\n"
+        for text in (original.replace("custom=0", "custom=1"), original.replace("old", "mine")):
+            install.write_ini(guide, text)
+            install.campaign(self.stage)
+            self.assertEqual(guide.read_text("utf-16"), text)
+        install.write_ini(guide, original)
+        install.campaign(self.stage)
+        self.assertEqual(guide.read_text("utf-16"), original.replace(install.guide_lines(old), install.guide_lines(new)))
+
+    def test_incomplete_guide_aborts(self):
+        path = self.stage / install.GUIDE
+        path.parent.mkdir(parents=True)
+        path.write_text("[]")
+        with self.assertRaises(SystemExit):
+            install.campaign(self.stage)
+
+    def test_reject_invalid_market_pin_before_fetch(self):
+        with patch("install.run") as run, self.assertRaises(SystemExit):
+            install.checkout(self.stage, "example", "main")
+        run.assert_not_called()
 
     def test_price_endpoint_survives_two_updates(self):
         self.data.mkdir()

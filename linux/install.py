@@ -112,22 +112,46 @@ def write_ini(path, text):
     path.write_text(text, encoding="utf-16", newline="\r\n")
 
 
+GUIDE = "data/english/[leveltracker] default guide 2.json"
+
+
+def guide_lines(acts):
+    lines = []
+    for i, act in enumerate(acts, 1):
+        pages = json.dumps([page for page in act if page], ensure_ascii=False, separators=(",", ":"))
+        lines.append(f'act{i}="{pages}"')
+    return "\n".join(lines)
+
+
+def campaign(app):
+    acts = json.loads((app / GUIDE).read_text(encoding="utf-8-sig"))
+    if not isinstance(acts, list) or len(acts) != 6 or not all(isinstance(a, list) and a for a in acts):
+        sys.exit("Review the new campaign guide format")
+    guide = app / "ini 2/leveling guide.ini"
+    if not guide.exists():
+        write_ini(guide, f"[Info]\ncustom=0\noptionals=1\n[Guide]\n{guide_lines(acts)}\n[progress]\npages=0\n")
+        return
+    # Only upgrade an exact copy of the previous bundled route. Preserve
+    # character, page counter and all other sections, including unknown keys.
+    previous = DATA / "app" / GUIDE
+    if not previous.exists():
+        return
+    try:
+        text = guide.read_text(encoding="utf-16")
+        old = json.loads(previous.read_text(encoding="utf-8-sig"))
+        route = guide_lines(old)
+    except (UnicodeError, ValueError, TypeError):
+        return
+    if "custom=0" in text.splitlines() and f"[Guide]\n{route}\n" in text and acts != old:
+        write_ini(guide, text.replace(f"[Guide]\n{route}\n", f"[Guide]\n{guide_lines(acts)}\n", 1))
+
+
 def presets(app, root=ROOT):
     for source in (root / "config").glob("ini*/*.ini"):
         dest = app / source.relative_to(root / "config")
         if not dest.exists():
             write_ini(dest, source.read_text())
-    guide = app / "ini 2/leveling guide.ini"
-    if not guide.exists():
-        path = app / "data/english/[leveltracker] default guide 2.json"
-        acts = json.loads(path.read_text(encoding="utf-8-sig"))
-        if not isinstance(acts, list) or len(acts) != 7:
-            sys.exit("Review the new campaign guide format")
-        lines = ["[Info]", "custom=0", "optionals=1", "[Guide]"]
-        for i, act in enumerate(acts, 1):
-            pages = json.dumps([page for page in act if page], ensure_ascii=False, separators=(",", ":"))
-            lines.append(f'act{i}="{pages}"')
-        write_ini(guide, "\n".join(lines + ["[progress]", "pages=0", ""]))
+    campaign(app)
     sample = app / "img/Recognition (1440p)/GUI/runeshaping 2.bmp"
     if not sample.exists():
         sample.parent.mkdir(parents=True, exist_ok=True)
