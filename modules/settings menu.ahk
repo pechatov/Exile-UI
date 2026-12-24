@@ -4403,7 +4403,7 @@ Settings_menu(section := "", mode := 0, NA := 1) ;mode parameter is used when ma
 	}
 
 	vars.settings.GUI_toggle := toggle := !toggle, GUI_name := "settings_menu" toggle, animations := settings.general.animations
-	Gui, %GUI_name%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDsettings_menu", LLK-UI: Settings Menu (%section%)
+	Gui, %GUI_name%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow   HWNDsettings_menu", LLK-UI: Settings Menu (%section%)
 	Gui, %GUI_name%: Color, Black
 	WinSet, TransColor, % "Purple" (animate && animations.enable ? " " animations.trans : "")
 	Gui, %GUI_name%: Margin, % vars.settings.xMargin, % vars.settings.line1
@@ -5204,7 +5204,7 @@ Settings_qol2(cHWND)
 		SendEvent, {Control down}
 		SendEvent, {3}
 		SendEvent, {Control up}
-		Gui, snip: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDhwnd_snip"
+		Gui, snip: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow   HWNDhwnd_snip"
 		Gui, snip: Color, Aqua
 		WinSet, Trans, 100
 		Gui, snip: Show, NA w23 h23
@@ -6151,7 +6151,7 @@ Settings_stash2(cHWND)
 	}
 	Else If InStr(check, "infolder_")
 	{
-		groups := (vars.poe_version ? [["currency1"], ["delirium"], ["essences"], ["ritual"], ["runes1", "runes2", "soulcores", "idols"], ["fragments"], ["abyss"], ["expedition"], ["breach"]]
+		groups := (vars.poe_version ? [["currency1"], ["delirium"], ["essences"], ["ritual"], ["runes1", "runes2", "soulcores", "idols", "ancientaugments"], ["fragments"], ["abyss"], ["expedition"], ["breach"]]
 			: [["fragments", "threads"], ["currency1", "currency2", "currency3"], ["delve"], ["blight"], ["delirium"], ["essences"], ["ultimatum"]])
 		gCheck := LLK_HasVal(groups, control,,,, 1)
 

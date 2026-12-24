@@ -266,6 +266,9 @@ Iteminfo(refresh := 0) ; refresh: 1 to refresh it normally, 2 for clipboard pars
 	If InStr(item.name, "cluster jewel") || InStr(item.itembase, "cluster jewel")
 		item.class := "Cluster Jewels" ;override cluster jewels' item-class
 
+	If vars.poe_version && !vars.omnikey.poedb[item.class] && db.item_bases.shields.HasKey(item.itembase)
+		item.class := "Shields"
+
 	If (refresh = 2)
 		Return
 
@@ -932,6 +935,8 @@ Iteminfo_Mods()
 	vars.iteminfo.clipboard2 := clip2
 }
 
+#Include ..\integration\linux-iteminfo.ahk
+
 Iteminfo_Mods2()
 {
 	local
@@ -940,7 +945,7 @@ Iteminfo_Mods2()
 	clip := vars.iteminfo.clipboard, item := vars.iteminfo.item
 	clip2 := SubStr(clip, InStr(clip, Lang_Trans("items_ilevel"))), item.ilvl := SubStr(clip2, 1, InStr(clip2, "`r`n") - 1), item.ilvl := SubStr(item.ilvl, InStr(item.ilvl, ":") + 2)
 	clip2 := SubStr(clip2, InStr(clip2, "--`r`n") + 4), clip2 := Trim(LLK_StringCase(clip2), " `r`n")
-	clip2 := StrReplace(clip2, "`r`n", "|")
+	clip2 := RegExReplace(StrReplace(clip2, "`r"), "\n(?=[ \t]*(?:\{|---))", "|")
 
 	Loop, Parse, clip2, |, % " "
 	{
@@ -970,7 +975,7 @@ Iteminfo_GUI()
 	static toggle := 0
 
 	toggle := !toggle, GUI_name := "iteminfo" toggle, clip := vars.iteminfo.clipboard, clip2 := vars.iteminfo.clipboard2, item := vars.iteminfo.item, UI := vars.iteminfo.UI ;short-cut variables
-	Gui, %GUI_name%: New, -DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +Border HWNDiteminfo +E0x02000000 +E0x00080000 ;the last two styles reduce flashing by using double-buffering and bottom-to-top rendering
+	Gui, %GUI_name%: New, -DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +Border HWNDiteminfo   ;the last two styles reduce flashing by using double-buffering and bottom-to-top rendering
 	Gui, %GUI_name%: Margin, 0, 0
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Font, % "cWhite s"settings.iteminfo.fSize, % vars.system.font
@@ -1685,7 +1690,10 @@ Iteminfo_GUI()
 					. (settings.iteminfo.roll_range = 1 ? "(" rolls.1 "-" rolls.3 ")" : "(" min_roll "-" max_roll ")"))
 				}
 			}
-			mod_text := (settings.iteminfo.modrolls ? Iteminfo_ModRangeRemove(mod_text) : mod_text) . (tier_override = "conflict" && !(settings.iteminfo.roll_range = 1) ? " (?)" : "")
+			use_tier := vars.poe_version && !unique && (tier_override = "conflict") && (settings.iteminfo.roll_range != 1)
+			If use_tier
+				mod_text := text_check, min_roll := max_roll := ""
+			mod_text := settings.iteminfo.modrolls ? Iteminfo_ModRangeRemove(mod_text) : mod_text . (use_tier && valid_rolls ? " [tier]" : "")
 			Gui, %GUI_name%: Add, Text, % "xs Section HWNDhwnd Border Hidden Center w"(UI.segments - (unique ? 1 : 1.25))*UI.wSegment, % mod_text ;dummy text-panel to gauge the required height of the text
 			GuiControlGet, text_, Pos, % hwnd
 
@@ -1883,6 +1891,7 @@ Iteminfo_GUI()
 		}
 	}
 
+	LinuxItemPrepare(iteminfo)
 	Gui, %GUI_name%: Show, % "NA AutoSize x10000 y10000" ;show the GUI outside the monitor's area to get dimensions
 	WinGetPos,,, w, h, % "ahk_id " vars.hwnd.iteminfo.main
 	If (settings.general.input_method = 2)

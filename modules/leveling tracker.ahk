@@ -281,7 +281,7 @@ Geartracker_GUI(mode := "")
 		LLK_Overlay(vars.hwnd.geartracker.main, "destroy")
 	Else
 	{
-		Gui, %GUI_name%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDgeartracker", geartracker
+		Gui, %GUI_name%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +Border   HWNDgeartracker", geartracker
 		Gui, %GUI_name%: Color, Black
 		Gui, %GUI_name%: Margin, % settings.general.fWidth/2, % settings.general.fHeight/8
 		Gui, %GUI_name%: Font, % "s" settings.leveltracker.fSize " cWhite", % vars.system.font
@@ -740,7 +740,7 @@ Leveltracker_GemPickups(cHWND := "")
 	toggle := !toggle, GUI_name := "leveltracker_gempickups" toggle, margin := settings.general.fWidth//2
 	While Mod(margin, 2)
 		margin += 1
-	Gui, %GUI_name%: New, -DPIScale +LastFound +AlwaysOnTop -Caption +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDhwnd_manager
+	Gui, %GUI_name%: New, -DPIScale +LastFound +AlwaysOnTop -Caption +ToolWindow +Border   HWNDhwnd_manager
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Margin, -1, -1
 	Gui, %GUI_name%: Font, % "s" settings.leveltracker.fSize " cWhite", % vars.system.font
@@ -1168,7 +1168,7 @@ Leveltracker_GuideEditor(cHWND)
 	If (page[act] > guide[act].Count())
 		vars.leveltracker_editor.page[act] := guide[act].Count()
 	toggle := !toggle, GUI_name := "leveltracker_editor" toggle, margin := settings.general.fWidth//2
-	Gui, %GUI_name%: New, -DPIScale +LastFound +AlwaysOnTop -Caption +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDhwnd_editor
+	Gui, %GUI_name%: New, -DPIScale +LastFound +AlwaysOnTop -Caption +ToolWindow +Border   HWNDhwnd_editor
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Margin, -1, -1
 	Gui, %GUI_name%: Font, % "s" settings.leveltracker.fSize_editor " cWhite", % vars.system.font
@@ -1421,7 +1421,7 @@ Leveltracker_Hints()
 
 	If !pic && !craft
 		Return
-	Gui, leveltracker_hints: New, -DPIScale +LastFound +AlwaysOnTop -Caption +ToolWindow +Border +E0x20 +E0x02000000 +E0x00080000 HWNDleveltracker_hints
+	Gui, leveltracker_hints: New, -DPIScale +LastFound +AlwaysOnTop -Caption +ToolWindow +Border +E0x20   HWNDleveltracker_hints
 	Gui, leveltracker_hints: Color, Black
 	Gui, leveltracker_hints: Margin, -1, -1
 	Gui, leveltracker_hints: Font, % "s"settings.general.fSize " cWhite", % vars.system.font
@@ -1747,7 +1747,7 @@ Leveltracker_ScreencapMenu()
 		LLK_Overlay(vars.hwnd.settings.main, "hide")
 
 	toggle := !toggle, GUI_name := "leveltracker_screencap" toggle
-	Gui, %GUI_name%: New, -DPIScale +LastFound +AlwaysOnTop -Caption +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDleveltracker_screencap
+	Gui, %GUI_name%: New, -DPIScale +LastFound +AlwaysOnTop -Caption +ToolWindow +Border   HWNDleveltracker_screencap
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Margin, % settings.general.fWidth/2, % settings.general.fHeight/8
 	Gui, %GUI_name%: Font, % "s"settings.general.fSize - 2 " cWhite", % vars.system.font
@@ -2011,7 +2011,7 @@ Leveltracker_PageDraw(name_main, preview, ByRef width, ByRef height, ByRef hwnd_
 	}
 	bullets := (bullets > 1 ? 1 : 0), vars.leveltracker.wait := 1
 
-	Gui, %name_main%: New, % "-DPIScale +E0x20 +LastFound -Caption +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDleveltracker_main" (preview ? " +Border" : "")
+	Gui, %name_main%: New, % "-DPIScale +E0x20 +LastFound -Caption +AlwaysOnTop +ToolWindow   HWNDleveltracker_main" (preview ? " +Border" : "")
 	Gui, %name_main%: Color, Black
 	Gui, %name_main%: Margin, % settings.leveltracker.fWidth, 0
 	If !preview
@@ -2245,7 +2245,7 @@ Leveltracker_PobGemCutting(cHWND := "")
 	}
 
 	toggle := !toggle, GUI_name := "leveltracker_gemcutting" toggle, wSelection := vars.leveltracker_gemcutting.wSelection
-	Gui, %GUI_name%: New, -DPIScale +LastFound +AlwaysOnTop -Caption +ToolWindow +E0x02000000 +E0x00080000 HWNDleveltracker_gemcutting
+	Gui, %GUI_name%: New, -DPIScale +LastFound +AlwaysOnTop -Caption +ToolWindow   HWNDleveltracker_gemcutting
 	Gui, %GUI_name%: Color, Purple
 	WinSet, TransColor, Purple
 	Gui, %GUI_name%: Margin, 0, 0
@@ -2436,7 +2436,7 @@ Leveltracker_PobGemLinks(gem_name := "", hover := "", xPos := "", yPos := "", re
 	}
 
 	toggle := !toggle, GUI_name := "leveltracker_gemlinks" toggle
-	Gui, %GUI_name%: New, -DPIScale +LastFound +AlwaysOnTop -Caption +ToolWindow +E0x02000000 +E0x00080000 HWNDleveltracker_gemlinks
+	Gui, %GUI_name%: New, -DPIScale +LastFound +AlwaysOnTop -Caption +ToolWindow   HWNDleveltracker_gemlinks
 	Gui, %GUI_name%: Color, Purple
 	WinSet, TransColor, Purple
 	Gui, %GUI_name%: Margin, 0, 0
@@ -3108,7 +3108,7 @@ Leveltracker_PobSkilltree(mode := "", ByRef failed_versions := "")
 	SelectObject(hdcBitmap, obmBitmap), DeleteObject(hbmBitmap), DeleteDC(hdcBitmap), Gdip_DeleteGraphics(gBitmap)
 
 	toggle := !toggle, GUI_name := "skilltree_schematics_info" toggle, label := "tree " active "/" tree_count
-	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDhwnd_skilltree_schematics_info +Ownerskilltree_schematics"
+	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow   HWNDhwnd_skilltree_schematics_info +Ownerskilltree_schematics"
 	Gui, %GUI_name%: Color, Purple
 	WinSet, TransColor, Purple
 	Gui, %GUI_name%: Font, % "s" (fSize := settings.leveltracker.fSize + 4) " cWhite", % vars.system.font
@@ -3278,7 +3278,7 @@ Leveltracker_Progress(mode := 0) ;advances the guide and redraws the overlay
 	Gui, %GUI_name_main%: Show, % "NA x10000 y10000 AutoSize"
 	Gui, %GUI_name_main%: Show, % "NA w" width
 
-	Gui, %GUI_back%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDleveltracker_back" (vars.leveltracker.hover ? "" : " +E0x20")
+	Gui, %GUI_back%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow   HWNDleveltracker_back" (vars.leveltracker.hover ? "" : " +E0x20")
 	Gui, %GUI_back%: Color, Black
 	Gui, %GUI_back%: Margin, 0, 0
 	WinSet, TransColor, % "Purple" (settings.leveltracker.trans = 5 ? "" : " " 100 + settings.leveltracker.trans * 31)
@@ -3409,7 +3409,7 @@ Leveltracker_Skilltree(index := 0)
 	If skilltree.files.Count() || skilltree.files_lab.Count()
 	{
 		toggle := !toggle, GUI_name_skilltree := "leveltracker_skilltree" toggle
-		Gui, %GUI_name_skilltree%: New, -DPIScale +E0x20 -Caption +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDleveltracker_skilltree
+		Gui, %GUI_name_skilltree%: New, -DPIScale +E0x20 -Caption +LastFound +AlwaysOnTop +ToolWindow   HWNDleveltracker_skilltree
 		Gui, %GUI_name_skilltree%: Margin, 0, 0
 		Gui, %GUI_name_skilltree%: Color, Black
 		Gui, %GUI_name_skilltree%: Font, % "s"settings.general.fSize " cWhite", % vars.system.font
@@ -3444,7 +3444,7 @@ Leveltracker_Skilltree(index := 0)
 		If Blank(A_Gui) && skilltree.files_lab.Count()
 		{
 			GUI_name_labs := "leveltracker_skilltree_labs" toggle
-			Gui, %GUI_name_labs%: New, -DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDleveltracker_skilltree_labs
+			Gui, %GUI_name_labs%: New, -DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow   HWNDleveltracker_skilltree_labs
 			Gui, %GUI_name_labs%: Margin, 0, 0
 			Gui, %GUI_name_labs%: Color, Black
 			vars.hwnd.leveltracker_skilltree.labs := leveltracker_skilltree_labs
@@ -3524,7 +3524,7 @@ Leveltracker_SkilltreeLab(file)
 	static toggle := 0
 
 	skilltree := vars.leveltracker.skilltree, toggle := !toggle, GUI_name := "leveltracker_skilltree_lab" toggle
-	Gui, %GUI_name%: New, -DPIScale +E0x20 -Caption +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDleveltracker_skilltree_lab
+	Gui, %GUI_name%: New, -DPIScale +E0x20 -Caption +LastFound +AlwaysOnTop +ToolWindow   HWNDleveltracker_skilltree_lab
 	Gui, %GUI_name%: Margin, 0, 0
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Font, % "s"settings.general.fSize " cWhite", % vars.system.font

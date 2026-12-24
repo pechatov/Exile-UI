@@ -3,6 +3,7 @@
 #SingleInstance Force
 #Requires AutoHotkey >=1.1.36 <2
 #Include data\JSON.ahk
+#Include %A_WorkingDir%\..\integration\linux-ocr.ahk
 
 SetBatchLines, -1
 WinWait, % "Exile UI: OCR",, 2
@@ -66,8 +67,8 @@ Generic()
 {
 	global
 
-	hbmBitmap := Gdip_CreateHBITMAPFromBitmap(pBitmap, 0), pIRandomAccessStream := HBitmapToRandomAccessStream(hbmBitmap), Gdip_DisposeImage(pBitmap)
-	text := ocr_uwp(pIRandomAccessStream, (english ? "en" : "FirstAvailable")), ObjRelease(pIRandomAccessStream)
+	hbmBitmap := Gdip_CreateHBITMAPFromBitmap(pBitmap, 0), Gdip_DisposeImage(pBitmap)
+	text := LinuxOCR(hbmBitmap)
 	StringUpper, text, text
 
 	If !Blank(debug) && GetKeyState(debug, "P")
@@ -106,14 +107,18 @@ Runeshaping()
 
 		If !controller
 		{
-			pBitmap_clone1 := Gdip_CloneBitmapArea(pBitmap, Floor(poe_client.2 * (13/120)) * 2, yLast + (high_tier ? hClip//2 : 0), Floor(poe_client.2 * (43/160)) * 2, (high_tier ? hClip//2 : hClip),, 1)
+			pBitmap_clone1 := Gdip_CloneBitmapArea(pBitmap, Round(poe_client.2 * (9/80)) * 2, yLast + Round(hClip * 0.14), Round(poe_client.2 * (377/1440)) * 2, Round(hClip * 0.61),, 1)
 			hbmBitmap_clone1 := Gdip_CreateHBITMAPFromBitmap(pBitmap_clone1, 0), Gdip_DisposeImage(pBitmap_clone1)
 		}
-		pIRandomAccessStream := HBitmapToRandomAccessStream(high_tier ? hbmBitmap_clone : hbmBitmap_clone1), text := ocr_uwp(pIRandomAccessStream, (english ? "en" : "FirstAvailable")), ObjRelease(pIRandomAccessStream)
+		text := LinuxOCR(high_tier ? hbmBitmap_clone : hbmBitmap_clone1)
+		text := RegExReplace(text, "i)(\brune)[^a-z0-9]*$", "$1")
 		text := Trim(text, "`n`t* "), text := ((check := InStr(text, "`n",, 0)) ? SubStr(text, check + 1) : text)
 		StringUpper, text, text
 
-		If (StrLen(text) <= 5)
+		text := LinuxRuneReward(text)
+		If !text && !high_tier && LinuxRuneRow(pBitmap, wCap*2, yLast, hClip)
+			text := "?"
+		If !text
 		{
 			If !high_tier
 				high_tier := 1
@@ -158,11 +163,22 @@ ScreenCap()
 {
 	global
 
-	pBitmap := Gdip_BitmapFromHWND(poe_client.1, 1)
-	If blackbars
-		pBitmap_copy := Gdip_CloneBitmapArea(pBitmap, blackbars.1, blackbars.2, blackbars.3, blackbars.4,, 1), Gdip_DisposeImage(pBitmap), pBitmap := pBitmap_copy
-	pBitmap_cropped := Gdip_CloneBitmapArea(pBitmap, clip.1, clip.2, clip.3, clip.4,, 1)
-	Gdip_DisposeBitmap(pBitmap), pBitmap := pBitmap_cropped
+	If runeshaping
+	{
+		VarSetCapacity(origin, 8, 0)
+		DllCall("ClientToScreen", "Ptr", poe_client.1, "Ptr", &origin)
+		left := NumGet(origin, 0, "Int") + clip.1 + (blackbars ? blackbars.1 : 0)
+		top := NumGet(origin, 4, "Int") + clip.2 + (blackbars ? blackbars.2 : 0)
+		pBitmap := Gdip_BitmapFromScreen(left "|" top "|" clip.3 "|" clip.4)
+	}
+	Else
+	{
+		pBitmap := Gdip_BitmapFromHWND(poe_client.1, 1)
+		If blackbars
+			pBitmap_copy := Gdip_CloneBitmapArea(pBitmap, blackbars.1, blackbars.2, blackbars.3, blackbars.4,, 1), Gdip_DisposeImage(pBitmap), pBitmap := pBitmap_copy
+		pBitmap_cropped := Gdip_CloneBitmapArea(pBitmap, clip.1, clip.2, clip.3, clip.4,, 1)
+		Gdip_DisposeBitmap(pBitmap), pBitmap := pBitmap_cropped
+	}
 
 	Gdip_GetImageDimensions(pBitmap, wCap, hCap)
 	pBitmap_resized := Gdip_ResizeBitmap(pBitmap, wCap*2, hCap*2, 1, 7, 1), Gdip_DisposeImage(pBitmap), pBitmap := pBitmap_resized

@@ -63,11 +63,11 @@ TLDR(mode := "GUI")
 	If (mode = "GUI")
 	{
 		vars.TLDR.GUI := 1, square := vars.client.h / 10, square1 := vars.client.h / 20
-		Gui, TLDR_GUI: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDTLDR_GUI
+		Gui, TLDR_GUI: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow   HWNDTLDR_GUI
 		Gui, TLDR_GUI: Color, Gray
 		WinSet, TransColor, Gray 75
 
-		Gui, TLDR_GUI2: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDTLDR_GUI2 +OwnerTLDR_GUI
+		Gui, TLDR_GUI2: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow   HWNDTLDR_GUI2 +OwnerTLDR_GUI
 		Gui, TLDR_GUI2: Margin, 0, 0
 		Gui, TLDR_GUI2: Color, Gray
 		WinSet, TransColor, Gray 75
@@ -133,7 +133,7 @@ TLDR_Altars()
 	static toggle := 0
 
 	vars.TLDR.toggle := toggle := !toggle, GUI_name := "TLDR_tooltip" toggle
-	Gui, %GUI_name%: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDhwnd_altars
+	Gui, %GUI_name%: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow   HWNDhwnd_altars
 	Gui, %GUI_name%: Color, Purple
 	WinSet, TransColor, Purple
 	Gui, %GUI_name%: Margin, 0, 0
@@ -349,7 +349,7 @@ TLDR_Error(error)
 	local
 	global vars, settings
 
-	Gui, TLDR_tooltip: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDhwnd_altars
+	Gui, TLDR_tooltip: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow   HWNDhwnd_altars
 	Gui, TLDR_tooltip: Color, Black
 	Gui, TLDR_tooltip: Margin, 0, 0
 	Gui, TLDR_tooltip: Font, % "s" settings.TLDR.fSize * 1.5 " cRed", % vars.system.font
@@ -479,7 +479,7 @@ TLDR_VaalAreas()
 	static toggle := 0
 
 	vars.TLDR.toggle := toggle := !toggle, GUI_name := "TLDR_tooltip" toggle
-	Gui, %GUI_name%: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDhwnd_vaalareas
+	Gui, %GUI_name%: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow   HWNDhwnd_vaalareas
 	Gui, %GUI_name%: Color, Purple
 	WinSet, TransColor, Purple
 	Gui, %GUI_name%: Margin, 0, 0

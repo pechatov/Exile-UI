@@ -124,7 +124,7 @@ Screenchecks_ImageRecalibrate(mode := "", check := "")
 		Clipboard := "", vars.general.gui_hide := 1, LLK_Overlay("hide"), vars.snipping_tool := {"GUI": 1}
 		pBitmap := Gdip_BitmapFromHWND(vars.hwnd.poe_client, 1), Gdip_GetImageDimensions(pBitmap, width, height), hBitmap := Gdip_CreateHBITMAPFromBitmap(pBitmap)
 
-		Gui, LLK_snip: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDhwnd_gui"
+		Gui, LLK_snip: New, % "-Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow   HWNDhwnd_gui"
 		Gui, LLK_snip: Font, % "s" Round(settings.general.fSize * 1.5) " cAqua", % vars.system.font
 		Gui, LLK_snip: Margin, 0, 0
 		Loop 6
@@ -210,7 +210,15 @@ Screenchecks_ImageSearch(name := "") ;performing image screen-checks: use parame
 		Else x1 := vars.imagesearch[val].x1, y1 := vars.imagesearch[val].y1, x2 := vars.imagesearch[val].x2, y2 := vars.imagesearch[val].y2
 
 		pNeedle := Gdip_CreateBitmapFromHBITMAP(vars.pics.screen_checks[val]) ;load the reference image
-		If (Gdip_ImageSearch(pHaystack, pNeedle, LIST, x1, y1, x2, y2, vars.imagesearch.variation,, 1, 1) > 0) ;search within the screenshot
+		If InStr(val, "runeshaping") && !settings_menu
+		{
+			header := Gdip_BitmapFromScreen((vars.client.x + x1) "|" (vars.client.y + y1) "|" (x2 - x1) "|" (y2 - y1))
+			match := Gdip_ImageSearch(header, pNeedle, LIST, 0, 0, 0, 0, vars.imagesearch.variation)
+			Gdip_DisposeImage(header)
+			LIST := x1 "," y1
+		}
+		Else match := Gdip_ImageSearch(pHaystack, pNeedle, LIST, x1, y1, x2, y2, vars.imagesearch.variation,, 1, 1)
+		If (match > 0) ;search within the screenshot
 		{
 			Gdip_GetImageDimension(pNeedle, width, height)
 			vars.imagesearch[val].check := 1, vars.imagesearch[val].found := StrSplit(LIST, ",")
@@ -251,7 +259,7 @@ Screenchecks_Info(name) ;holding the <info> button to view instructions
 	If !IsObject(vars.help.screenchecks[name])
 		Return
 
-	Gui, screencheck_info: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +Border +E0x20 +E0x02000000 +E0x00080000 HWNDscreencheck_info
+	Gui, screencheck_info: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +Border +E0x20   HWNDscreencheck_info
 	Gui, screencheck_info: Color, % settings.general.cButtons2
 	Gui, screencheck_info: Margin, % settings.general.fWidth/2, % settings.general.fWidth/2
 	Gui, screencheck_info: Font, % "s"settings.general.fSize - 2 " cWhite", % vars.system.font
@@ -308,7 +316,7 @@ Screenchecks_PixelRecalibrate2(name)
 	local
 	global vars, settings, json
 
-	Gui, pixel_crosshair: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +E0x20 +E0x02000000 +E0x00080000 HWNDcrosshair
+	Gui, pixel_crosshair: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +E0x20   HWNDcrosshair
 	Gui, pixel_crosshair: Color, Aqua
 	Gui, pixel_crosshair: Margin, 0, 0
 	Gui, pixel_crosshair: Add, Text, % "BackgroundTrans w1 h1"

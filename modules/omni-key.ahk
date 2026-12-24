@@ -40,6 +40,24 @@
 	SendInput, % "^{c}"
 	ClipWait, 0.1
 
+	; Empty slots do not supply item text. A short press still runs the usual action.
+	If vars.poe_version && settings.features.stash && (settings.general.input_method = 1)
+	{
+		MouseGetPos, sx, sy
+		If LLK_IsBetween(sx, vars.client.x, vars.client.x + vars.stash.width)
+		&& LLK_IsBetween(sy, vars.client.y + vars.client.h / 8, vars.client.y + vars.client.h * 0.74)
+		&& (stashTab := LinuxStashTab())
+		{
+			KeyWait, % vars.omnikey.hotkey, T0.15
+			If ErrorLevel
+			{
+				LinuxStashOpen(stashTab)
+				Omni_Release()
+				Return
+			}
+		}
+	}
+
 	If Clipboard
 	{
 		If (settings.general.lang_client = "unknown")
@@ -193,15 +211,21 @@ Omnikey2()
 	}
 	Else If settings.features.runeshaping && vars.imagesearch["runeshaping" (settings.general.input_method = 2 ? "2" : "")].check
 	{
+		LinuxRuneClose()
 		If !WinExist("OCR debug")
 			Runeshape_OCR()
 
-		If settings.runeshaping.hold_ctrl
+		held := vars.hwnd.runeshaping.main && GetKeyState(vars.omnikey.hotkey, "P")
+		ctrl := held && settings.runeshaping.hold_ctrl && !GetKeyState("Ctrl", "P")
+		If ctrl
 			SendInput, {LControl down}
 		Omni_Release(), active := 1
-		If settings.runeshaping.hold_ctrl
+		If ctrl
 			SendInput, {LControl up}
-		LLK_Overlay(vars.hwnd.runeshaping.main, "destroy"), vars.hwnd.runeshaping := ""
+		If held
+			LinuxRuneClose()
+		Else If vars.hwnd.runeshaping.main
+			SetTimer, LinuxRuneClose, -6000
 		Gui, ocr_comms: Destroy
 	}
 	Else If (InStr(vars.log.areaID, "_town") || LLK_StringCompare(vars.log.areaID, ["hideout"]) || (vars.log.areaID = "1_3_17_1") || vars.client.stream) && vars.leveltracker.toggle && (guide.gemList.Count() || guide.itemList.Count())
@@ -245,6 +269,14 @@ Omnikey2()
 		Gdip_DisposeImage(vars.searchstrings.pHaystack)
 	}
 	Omni_Release()
+}
+
+LinuxRuneClose()
+{
+	global vars
+	SetTimer, LinuxRuneClose, Off
+	If vars.hwnd.runeshaping.main
+		LLK_Overlay(vars.hwnd.runeshaping.main, "destroy"), vars.hwnd.runeshaping := ""
 }
 
 Omni_Release()
@@ -320,7 +352,7 @@ Omni_Context(mode := 0)
 		While check && (Blank(item.itembase) || item.name = item.itembase) && (GetKeyState(vars.omnikey.hotkey, "P") || !Blank(vars.omnikey.hotkey2) && GetKeyState(vars.omnikey.hotkey2, "P"))
 			If (A_TickCount >= start + 150)
 			{
-				Stash(check)
+				LinuxStashOpen(check)
 				Return
 			}
 	}
@@ -346,6 +378,8 @@ Omni_Context(mode := 0)
 	|| (item.rarity = Lang_Trans("items_unique"))
 		Return "context_menu"
 }
+
+#Include ..\integration\linux-craft.ahk
 
 Omni_ContextMenu()
 {
@@ -423,6 +457,7 @@ Omni_ContextMenu()
 				&& (vars.poe_version && db.item_bases[item.class] || !vars.poe_version && !Blank(LLK_HasVal(db.item_bases._classes, item.class)))
 				{
 					Gui, omni_context: Add, Text, % "Section xs gOmni_ContextMenuPick HWNDhwnd2" style, % "craft of exile"
+					vars.omni_context.craftPaste := item.craftPaste
 					ControlGetPos,,, w4,,, % "ahk_id " hwnd2
 				}
 				;If !vars.poe_version && LLK_PatternMatch(item.class, "", vars.recombination.classes,,, 0)
@@ -558,7 +593,16 @@ Omni_ContextMenuPick(cHWND)
 	Else If (check = "clustercalc")
 		Run, % "https://clusters.poetools.dev/"
 	Else If (check = "craftofexile")
-		Run, % "https://www.craftofexile.com/?game=poe" (vars.poe_version ? "2" : "1")
+	{
+		url := LinuxCraftURL(vars.omni_context.craftPaste, vars.poe_version)
+		If url
+		{
+			Run, % url,, UseErrorLevel
+			If ErrorLevel
+				LLK_ToolTip("Could not open Craft of Exile", 2,,,, "Red")
+		}
+		Else LLK_ToolTip("Hover the item and press F1 again", 2,,,, "Red")
+	}
 	Else If (check = "seed")
 		Legion_Parse(), Legion_GUI()
 	Else If (check = "vilsol")
@@ -588,6 +632,7 @@ Omni_ItemInfo()
 	global vars, settings, db
 
 	Iteminfo(2)
+	vars.omnikey.item.craftPaste := Clipboard
 	item := vars.omnikey.item, clip := vars.omnikey.clipboard ;short-cut variables
 	If !IsObject(db.item_bases)
 		DB_Load("item_bases")

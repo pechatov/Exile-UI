@@ -1,0 +1,32 @@
+name: PoE 2 on Linux
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '21 7 * * 1'
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test a local merge with Lailloken on scheduled and manual runs
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          git fetch --no-tags https://github.com/Lailloken/Exile-UI.git main
+          git -c user.name=CI -c user.email=ci@example.invalid merge --no-edit FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-dejavu-core tesseract-ocr xdotool x11-utils
+          python -m pip install Pillow requests
+      - run: ./linux/check.sh

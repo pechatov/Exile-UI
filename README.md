@@ -1,3 +1,7 @@
+## PoE 2 on Linux
+
+[Installation, Steam and Hyprland setup, updates and rollback](linux/README.md) (Russian). Use the Linux installer for this fork. Running the AHK file directly from the checkout skips the installed integration directory.
+
 ## About:
 A light-weight AHK overlay with UI and QoL features for Path of Exile 1 and 2, emphasizing ease-of-use, minimalist design, low hotkey requirements, and seamless integration into the game-client. Formerly Lailloken UI.  
 **`This project is not affiliated with or endorsed by Grinding Gear Games (GGG) in any way`**.

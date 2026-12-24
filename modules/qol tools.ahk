@@ -291,7 +291,7 @@ Alarm(hotkey := 1, cHWND := "", mode := "")
 	}
 
 	toggle := !toggle, GUI_name := "alarm" toggle, vars.alarm.override := ""
-	Gui, %GUI_name%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDalarm"
+	Gui, %GUI_name%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow   HWNDalarm"
 	Gui, %GUI_name%: Color, Purple
 	WinSet, TransColor, % "Purple"
 	Gui, %GUI_name%: Margin, % 0, 0
@@ -421,7 +421,7 @@ EssenceTooltip(cHWND)
 		LLK_PanelDimensions(left_column, settings.general.fSize, wColumn1, height), LLK_PanelDimensions(right_column, settings.general.fSize, wColumn2, height), widths[type "_"tier] := [wColumn1, wColumn2]
 
 	toggle := !toggle, GUI_name := "essences" toggle
-	Gui, %GUI_name%: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDessences
+	Gui, %GUI_name%: New, -Caption -DPIScale +LastFound +AlwaysOnTop +ToolWindow +Border   HWNDessences
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Margin, 0, 0
 	Gui, %GUI_name%: Font, % "s"settings.general.fSize " cWhite", % vars.system.font
@@ -603,7 +603,7 @@ Lab(mode := "", override := 0)
 		Return
 
 	toggle := !toggle, GUI_name := "lab_overlay" toggle
-	Gui, %GUI_name%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDlab"
+	Gui, %GUI_name%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +Border   HWNDlab"
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Margin, 0, 0
 	Gui, %GUI_name%: Font, % "s"vars.lab.custom_font " cWhite", % vars.system.font
@@ -665,7 +665,7 @@ Lab(mode := "", override := 0)
 	WinGetPos, x, y,,, ahk_id %lab%
 
 	GUI_name2 := "lab_button" toggle
-	Gui, %GUI_name2%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDlab2"
+	Gui, %GUI_name2%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +Border   HWNDlab2"
 	Gui, %GUI_name2%: Color, Black
 	Gui, %GUI_name2%: Margin, 0, 0
 	Gui, %GUI_name2%: Font, % "s"vars.lab.custom_font " cWhite", % vars.system.font
@@ -864,7 +864,7 @@ Notepad(cHWND := "", hotkey := "", color := 0)
 	}
 	wBox := !wBox ? settings.notepad.fWidth*20 : wBox, hBox := !hBox ? settings.notepad.fWidth*30 : hBox
 	toggle := !toggle, GUI_name := "notepad" toggle
-	Gui, %GUI_name%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDnotepad"
+	Gui, %GUI_name%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +Border   HWNDnotepad"
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Margin, % settings.general.fWidth/2, % settings.general.fWidth/2
 	Gui, %GUI_name%: Font, % "s" settings.general.fSize - 2 " cWhite", % vars.system.font
@@ -1026,7 +1026,7 @@ Notepad_Widget(tab, mode := 0, color := 0)
 	Loop, Parse, tab
 		parse_name .= LLK_IsType(A_LoopField, "alnum") ? A_LoopField : "_"
 	toggle := !toggle, GUI_name := "widget_" StrReplace(parse_name, " ", "_") . toggle
-	Gui, %GUI_name%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +Border +E0x02000000 +E0x00080000 HWNDwidget"(vars.notepad.toggle ? "" : " +E0x20")
+	Gui, %GUI_name%: New, % "-DPIScale -Caption +LastFound +AlwaysOnTop +ToolWindow +Border   HWNDwidget"(vars.notepad.toggle ? "" : " +E0x20")
 	Gui, %GUI_name%: Color, % (tab = "notepad_reminder_feature") ? "White" : vars.notepad.settings[tab].2
 	Gui, %GUI_name%: Margin, % settings.notepad.fWidth/2, 0
 	Gui, %GUI_name%: Font, % "s" settings.notepad.fSize " c" (tab = "notepad_reminder_feature" ? "Red" : vars.notepad.settings[tab].1), % vars.system.font
@@ -1376,7 +1376,7 @@ QuickPoB_Gui(mode := "", gui_hwnd := "")
 	Else gui_index := LLK_HasVal(vars.hwnd.quickpob, gui_hwnd,,,, 1), gui_toggle := vars.hwnd.quickpob[gui_index].data.gui := !vars.hwnd.quickpob[gui_index].data.gui
 		, gui_name := "QuickPob_" gui_index "_" gui_toggle, guiPos := LLK_WinGetPos(vars.hwnd.quickpob[gui_index].main)
 
-	Gui, %gui_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +E0x02000000 +E0x00080000 HWNDhwnd_quickpob"
+	Gui, %gui_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow   HWNDhwnd_quickpob"
 	Gui, %gui_name%: Color, Purple
 	Gui, %gui_name%: Font, % "s" settings.general.fSize - 2 " cWhite", % vars.system.font
 	WinSet, TransColor, Purple
