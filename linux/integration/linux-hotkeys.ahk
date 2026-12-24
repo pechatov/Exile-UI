@@ -365,7 +365,7 @@ LinuxPruneHotkeys()
         Hotkey, If, vars.lootfilter.update_pending.1 && (vars.general.wMouse = vars.hwnd.lootfilter.main)
         LinuxSetHotkeys(["LButton", "RButton"], lootfilter)
 
-        Hotkey, If, vars.lootfilter.update_applied && (vars.general.wMouse && vars.general.wMouse = vars.hwnd.lootfilter.main)
+        Hotkey, If, vars.lootfilter.update_applied && (vars.general.wMouse && vars.general.wMouse = vars.hwnd.lootfilter.main) && vars.general.cMouse && !InStr(vars.hwnd.lootfilter.update_check "`," vars.hwnd.lootfilter.filter_apply "`," vars.hwnd.lootfilter.filter_apply_bar`, vars.general.cMouse)
         LinuxSetHotkeys(["LButton", "RButton"], lootfilter)
 
         Hotkey, If, vars.hwnd.lootfilter.main && (vars.general.wMouse && vars.general.wMouse = vars.hwnd.lootfilter.main)
@@ -385,7 +385,7 @@ LinuxPruneHotkeys()
         Hotkey, If, vars.hwnd.stash.main && WinExist("ahk_id " vars.hwnd.stash.main) && InStr(vars.stash.hover`, "tab_")
         LinuxSetHotkeys(["*~LButton"], stash)
 
-        Hotkey, If, vars.hwnd.stash.main && WinExist("ahk_id " vars.hwnd.stash.main) && IsObject(vars.stash.regex)
+        Hotkey, If, vars.hwnd.stash.main && WinExist("ahk_id " vars.hwnd.stash.main) && IsObject(vars.stash.regex) && LLK_IsBetween(vars.general.xMouse`, vars.client.x + vars.stash.regex.x`, vars.client.x + vars.stash.regex.x + vars.stash.regex.w) && LLK_IsBetween(vars.general.yMouse`, vars.client.y + vars.stash.regex.y`, vars.client.y + vars.stash.regex.y + vars.stash.regex.h)
         LinuxSetHotkeys(["LButton"], stash)
 
         Hotkey, If, vars.hwnd.stash.main && WinActive("ahk_id " vars.hwnd.poe_client) && WinExist("ahk_id " vars.hwnd.stash.main)

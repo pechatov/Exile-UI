@@ -118,12 +118,17 @@ class RestoreTests(unittest.TestCase):
         linux_hotkeys = (repo / "linux/integration/linux-hotkeys.ahk").read_text(encoding="utf-8-sig")
         self.assertIn("LinuxPruneHotkeys()", linux_hotkeys)
         # Every literal `Hotkey, If, <expr>` in LinuxPruneHotkeys must escape commas
-        # (AHK v1 Hotkey has 3 params) and match a `#If <expr>` verbatim in modules/hotkeys.ahk.
-        if_lines = {
-            line.split(";", 1)[0].strip()
-            for line in hotkeys_ahk.splitlines()
-            if line.strip().startswith("#If ")
-        }
+        # (AHK v1 Hotkey has 3 params) and match a complete `#If <expr>` (including
+        # any AHK continuation lines) verbatim in modules/hotkeys.ahk.
+        raw_lines = hotkeys_ahk.splitlines()
+        logical_lines = []
+        for raw_line in raw_lines:
+            cleaned = raw_line.split(";", 1)[0].strip()
+            if logical_lines and cleaned.startswith(("&&", "||", ",", ".")):
+                logical_lines[-1] = logical_lines[-1] + " " + cleaned
+            else:
+                logical_lines.append(cleaned)
+        if_lines = {line for line in logical_lines if line.startswith("#If ")}
         pruned_raw = [
             line.strip()[len("Hotkey, If, "):].strip()
             for line in linux_hotkeys.splitlines()
@@ -143,8 +148,7 @@ class RestoreTests(unittest.TestCase):
             "LButton", "RButton", "MButton",
         }
         ctx = ""
-        for line in hotkeys_ahk.splitlines():
-            s = line.split(";", 1)[0].strip()
+        for s in logical_lines:
             if s.startswith("#If"):
                 ctx = s
                 continue
