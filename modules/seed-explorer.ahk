@@ -6,19 +6,19 @@
 	If vars.poe_version
 		Return
 
-	If !FileExist("ini" vars.poe_version "\seed-explorer.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\seed-explorer.ini", settings
+	If !FileExist(vars.iniDir "\seed-explorer.ini")
+		IniWrite, % "", % vars.iniDir "\seed-explorer.ini", settings
 
 	If !mode
 	{
-		ini := IniBatchRead("ini" vars.poe_version "\seed-explorer.ini")
+		ini := IniBatchRead(vars.iniDir "\seed-explorer.ini")
 		settings.legion := {"fSize": !Blank(check := ini.settings["font-size"]) ? check : settings.general.fSize, "profile": !Blank(check1 := ini.settings["profile"]) ? check1 : 1}
 		settings.legion.version := !Blank(check := ini.settings.version) ? check : 0
 		LLK_FontDimensions(settings.legion.fSize, height, width), settings.legion.fWidth := width, settings.legion.fHeight := height
 		vars.legion := {}
 	}
 	settings.legion.highlights := {}
-	Loop, Parse, % LLK_IniRead("ini" vars.poe_version "\seed-explorer.ini", "highlights profile "settings.legion.profile), `n
+	Loop, Parse, % LLK_IniRead(vars.iniDir "\seed-explorer.ini", "highlights profile "settings.legion.profile), `n
 		key := SubStr(A_LoopField, 1, InStr(A_LoopField, "=") - 1), val := SubStr(A_LoopField, InStr(A_LoopField, "=") + 1), settings.legion.highlights[key] := val
 }
 
@@ -35,7 +35,7 @@ Legion(cHWND := "")
 	{
 		If (vars.system.click = 2) && LLK_Progress(vars.hwnd.legion["delbar_"control], "RButton")
 		{
-			IniDelete, ini\seed-explorer.ini, highlights profile %control%
+			IniDelete, % vars.iniDir "\seed-explorer.ini", highlights profile %control%
 			If (control = settings.legion.profile)
 				settings.legion.highlights := {}
 			Legion_GUI()
@@ -44,7 +44,7 @@ Legion(cHWND := "")
 		}
 		Else If (vars.system.click = 2)
 			Return
-		IniWrite, % control, ini\seed-explorer.ini, settings, profile
+		IniWrite, % control, % vars.iniDir "\seed-explorer.ini", settings, profile
 		settings.legion.profile := control, Init_legion("highlights"), Legion_GUI()
 	}
 	Else If (check = "import")
@@ -80,7 +80,7 @@ Legion(cHWND := "")
 			Sleep, 125
 		}
 		LLK_FontDimensions(settings.legion.fSize, height, width), settings.legion.fWidth := width, settings.legion.fHeight := height, vars.legion.fSize_tree := ""
-		IniWrite, % settings.legion.fSize, ini\seed-explorer.ini, settings, font-size
+		IniWrite, % settings.legion.fSize, % vars.iniDir "\seed-explorer.ini", settings, font-size
 		Legion_GUI()
 	}
 	Else If InStr(check, "mod_")
@@ -116,7 +116,7 @@ Legion(cHWND := "")
 		Else If (vars.system.click = 2)
 		{
 			settings.legion.highlights[control] := settings.legion.highlights[control] ? 0 : 1
-			IniWrite, % settings.legion.highlights[control], ini\seed-explorer.ini, % "highlights profile "settings.legion.profile, % control
+			IniWrite, % settings.legion.highlights[control], % vars.iniDir "\seed-explorer.ini", % "highlights profile "settings.legion.profile, % control
 			Legion_GUI()
 		}
 	}
@@ -481,7 +481,7 @@ Legion_Update()
 		LLK_Overlay(vars.hwnd.tooltip_legion_update, "destroy")
 		If !error
 		{
-			IniWrite, % (settings.legion.version := version_online), ini\seed-explorer.ini, settings, version
+			IniWrite, % (settings.legion.version := version_online), % vars.iniDir "\seed-explorer.ini", settings, version
 			vars.legion := {}, Legion_Parse(), Legion_GUI(), LLK_ToolTip(Lang_Trans("global_success"), 1,,,, "Lime")
 		}
 		Else LLK_ToolTip(Lang_Trans("global_error"), 2,,, "Red")

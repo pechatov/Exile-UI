@@ -3,14 +3,14 @@
 	local
 	global vars, settings
 
-	If !FileExist("ini" vars.poe_version "\map tracker.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\map tracker.ini", settings
-	If !FileExist("ini" vars.poe_version "\map tracker log.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\map tracker log.ini", blank
+	If !FileExist(vars.iniDir "\map tracker.ini")
+		IniWrite, % "", % vars.iniDir "\map tracker.ini", settings
+	If !FileExist(vars.iniDir "\map tracker log.ini")
+		IniWrite, % "", % vars.iniDir "\map tracker log.ini", blank
 
 	If !IsObject(settings.maptracker)
 		settings.maptracker := {}
-	ini := IniBatchRead("ini" vars.poe_version "\map tracker.ini")
+	ini := IniBatchRead(vars.iniDir "\map tracker.ini")
 
 	settings.maptracker.loot := !Blank(check := ini.settings["enable loot tracker"]) ? check : 0
 	settings.maptracker.hide := !Blank(check := ini.settings["hide panel when paused"]) ? check : 0
@@ -99,8 +99,8 @@ Maptracker(cHWND := "", hotkey := "")
 				settings.maptracker.xCoord := Blank(xPos) ? "center" : xPos + (xPos >= vars.monitor.w / 2 ? 1 : 0), settings.maptracker.yCoord := yPos + (yPos >= vars.monitor.h / 2 ? 1 : 0), write := 1
 			If write
 			{
-				IniWrite, % settings.maptracker.xCoord, % "ini" vars.poe_version "\map tracker.ini", Settings, x-coordinate
-				IniWrite, % settings.maptracker.yCoord, % "ini" vars.poe_version "\map tracker.ini", Settings, y-coordinate
+				IniWrite, % settings.maptracker.xCoord, % vars.iniDir "\map tracker.ini", Settings, x-coordinate
+				IniWrite, % settings.maptracker.yCoord, % vars.iniDir "\map tracker.ini", Settings, y-coordinate
 				Maptracker_GUI(), vars.maptracker.drag := 0
 			}
 			Return
@@ -323,7 +323,7 @@ Maptracker_DateSelect()
 			KeyWait, Space
 			If Blank(RGB)
 				Continue
-			IniWrite, % """" (settings.maptracker.colors[check] := RGB) """", % "ini" vars.poe_version "\map tracker.ini", UI, % check " color"
+			IniWrite, % """" (settings.maptracker.colors[check] := RGB) """", % vars.iniDir "\map tracker.ini", UI, % check " color"
 			Maptracker_DateSelect()
 			Return
 		}
@@ -354,10 +354,10 @@ Maptracker_DateSelect()
 			{
 				delDate := LLK_HasVal(vars.hwnd.maptracker_dates, vars.general.cMouse)
 				league_check := LLK_HasVal(leagues, delDate,,,, 1)
-				Loop, Parse, % LLK_IniRead("ini" vars.poe_version "\map tracker log.ini"), `n, `r
+				Loop, Parse, % LLK_IniRead(vars.iniDir "\map tracker log.ini"), `n, `r
 					If (league_check && LLK_IsBetween(StrReplace(SubStr(A_LoopField, 1, InStr(A_LoopField, " ") - 1), "/"), leagues[league_check].2, leagues[league_check].3) || StrMatch(A_LoopField, delDate) || (delDate = "all")) && runs.HasKey(StrReplace(A_LoopField, " ", ","))
 					{
-						IniDelete, % "ini" vars.poe_version "\map tracker log.ini", % A_LoopField
+						IniDelete, % vars.iniDir "\map tracker log.ini", % A_LoopField
 						If vars.maptracker.entries.HasKey(pCheck := SubStr(A_LoopField, 1, InStr(A_LoopField, " ") - 1))
 							vars.maptracker.entries.Delete(pCheck)
 					}
@@ -402,7 +402,7 @@ Maptracker_Edit(cHWND := "")
 			text := SubStr(text, 1, -1)
 		If Blank(text)
 			Return
-		IniWrite, % text, % "ini" vars.poe_version "\map tracker log.ini", % edit.1, map
+		IniWrite, % text, % vars.iniDir "\map tracker log.ini", % edit.1, map
 		If IsObject(vars.maptracker.entries)
 		{
 			date := SubStr(edit.1, 1, InStr(edit.1, " ") - 1), time := SubStr(edit.1, InStr(edit.1, " ") + 1), check := LLK_HasVal(vars.maptracker.entries[date], time,,,, 1)
@@ -734,7 +734,7 @@ Maptracker_Logs(mode := "")
 			run_count += array.Count()
 
 	If (max_lines < settings.maptracker.page_entries)
-		IniWrite, % (settings.maptracker.page_entries := 0), % "ini" vars.poe_version "\map tracker.ini", settings, entries per page
+		IniWrite, % (settings.maptracker.page_entries := 0), % vars.iniDir "\map tracker.ini", settings, entries per page
 
 	page_entries := !(pCheck := settings.maptracker.page_entries) ? max_lines : pCheck
 
@@ -956,7 +956,7 @@ Maptracker_Logs2(cHWND)
 			RGB := (vars.system.click = 1 ? RGB_Picker(settings.maptracker.colors.infopanel) : settings.maptracker.dColors.infopanel)
 			If Blank(RGB)
 				Return
-			IniWrite, % """" (settings.maptracker.colors.infopanel := RGB) """", % "ini" vars.poe_version "\map tracker.ini", UI, infopanel color
+			IniWrite, % """" (settings.maptracker.colors.infopanel := RGB) """", % vars.iniDir "\map tracker.ini", UI, infopanel color
 			Maptracker_Logs()
 		Case "filter_button":
 			vars.maptracker.keywords := {}
@@ -987,13 +987,13 @@ Maptracker_Logs2(cHWND)
 					settings.maptracker.fSize2 := settings.general.fSize
 				Else settings.maptracker.fSize2 += (control = "plus") ? 1 : (settings.maptracker.fSize2 > 6) ? -1 : 0
 				LLK_FontDimensions(settings.maptracker.fSize2, height, width), settings.maptracker.fWidth2 := width, settings.maptracker.fHeight2 := height
-				IniWrite, % settings.maptracker.fSize2, % "ini" vars.poe_version "\map tracker.ini", settings, font-size2
-				IniWrite, % (settings.maptracker.page_entries := 0), % "ini" vars.poe_version "\map tracker.ini", settings, entries per page
+				IniWrite, % settings.maptracker.fSize2, % vars.iniDir "\map tracker.ini", settings, font-size2
+				IniWrite, % (settings.maptracker.page_entries := 0), % vars.iniDir "\map tracker.ini", settings, entries per page
 				Maptracker_Logs()
 			}
 			Else If InStr(check, "entries_")
 			{
-				IniWrite, % (settings.maptracker.page_entries := control), % "ini" vars.poe_version "\map tracker.ini", settings, entries per page
+				IniWrite, % (settings.maptracker.page_entries := control), % vars.iniDir "\map tracker.ini", settings, entries per page
 				Maptracker_Logs()
 			}
 			Else If InStr(check, "loot_")
@@ -1040,7 +1040,7 @@ Maptracker_Logs2(cHWND)
 								date := SubStr(control, 1, InStr(control, " ") - 1), time := SubStr(control, InStr(control, " ") + 1), check0 := LLK_HasVal(vars.maptracker.entries[date], time,,,, 1)
 								If check0
 									vars.maptracker.entries[date].RemoveAt(check0)
-								IniDelete, % "ini" vars.poe_version "\map tracker log.ini", % control
+								IniDelete, % vars.iniDir "\map tracker log.ini", % control
 								KeyWait, RButton
 								Maptracker_Logs("DEL")
 								Return
@@ -1194,7 +1194,7 @@ Maptracker_LogsLoad()
 	global vars, settings, db
 
 	vars.maptracker.entries := {}, entries := vars.maptracker.entries
-	FileRead, ini, % "ini" vars.poe_version "\map tracker log.ini"
+	FileRead, ini, % vars.iniDir "\map tracker log.ini"
 	StringLower, ini, ini
 	Loop, Parse, ini, `n, `r
 	{
@@ -1531,7 +1531,7 @@ Maptracker_MechanicsCheck()
 	check := 0, start := A_TickCount
 	For mechanic, type in vars.maptracker.mechanics
 		If (type = 2)
-			check += (!settings.maptracker[mechanic] || !FileExist("img\Recognition ("vars.client.h "p)\Mapping Tracker\"mechanic . vars.poe_version ".bmp") ? 0 : 1)
+			check += (!settings.maptracker[mechanic] || !FileExist(vars.profileRoot "img\Recognition ("vars.client.h "p)\Mapping Tracker\"mechanic . vars.poe_version ".bmp") ? 0 : 1)
 	If wait || !check ;|| !LLK_IsBetween(vars.general.xMouse - vars.client.x, vars.client.x, vars.client.x + vars.client.w) || !LLK_IsBetween(vars.general.yMouse - vars.client.y, vars.client.y, vars.client.y + vars.client.h)
 		Return
 	wait := 1, pScreen := Gdip_BitmapFromHWND(vars.hwnd.poe_client, 1)
@@ -1544,7 +1544,7 @@ Maptracker_MechanicsCheck()
 			Continue
 
 		If !vars.pics.maptracker_checks[mechanic]
-			vars.pics.maptracker_checks[mechanic] := LLK_ImageCache("img\Recognition ("vars.client.h "p)\Mapping Tracker\"mechanic . vars.poe_version ".bmp")
+			vars.pics.maptracker_checks[mechanic] := LLK_ImageCache(vars.profileRoot "img\Recognition ("vars.client.h "p)\Mapping Tracker\"mechanic . vars.poe_version ".bmp")
 		pNeedle := Gdip_CreateBitmapFromHBITMAP(vars.pics.maptracker_checks[mechanic])
 
 		If (0 < Gdip_ImageSearch(pScreen, pNeedle, LIST,,,,, 10))
@@ -1659,7 +1659,7 @@ Maptracker_NoteEdit(cHWND := "", array0 := "", add := "") ;array0 = [xPos, yPos,
 				ini_string .= (index = 1 ? "" : "§") . StrReplace(note, "`n", "(n)")
 			ini_string .= "¢"
 		}
-		IniWrite, % """" ini_string """", % "ini" vars.poe_version "\map tracker log.ini", % section, notes
+		IniWrite, % """" ini_string """", % vars.iniDir "\map tracker log.ini", % section, notes
 		pDate := SubStr(section, 1, InStr(section, " ") - 1), pTime := SubStr(section, InStr(section, " ") + 1), pCheck := LLK_HasVal(vars.maptracker.entries[pDate], pTime,,,, 1)
 		If pCheck
 			vars.maptracker.entries[pDate][pCheck].notes := (ini_string = "¢¢¢") ? "" : StrReplace(ini_string, "(n)", "`n")
@@ -1847,7 +1847,7 @@ Maptracker_Save(mode := 0)
 
 		IniWrite, % "map=" map.name "`ntier=" map.tier "`nrun=" map.time "`nportals=" map.portals "`ndeaths=" map.deaths "`nkills=" map.kills "`ncontent=" (!content ? 0 : content) "`nloot=" (!loot ? 0 : loot)
 		. "`nmapinfo=" vars.maptracker.map.mapinfo "`ne-exp="map.experience (map.experience && !InStr(map.experience, "?") ? "%" : "") "`nnotes=""" (settings.maptracker.notes ? notes : "") """`ncharacter=""" character """"
-		. "`nleague=""" (!league ? 0 : league) """", % "ini" vars.poe_version "\map tracker log.ini", % map.date_time
+		. "`nleague=""" (!league ? 0 : league) """", % vars.iniDir "\map tracker log.ini", % map.date_time
 		If IsObject(vars.maptracker.entries)
 		{
 			object := {"content": !content ? 0 : content, "deaths": map.deaths, "e-exp": Blank(map.experience) ? "" : map.experience (!InStr(map.experience, "?") ? "%" : ""), "kills": map.kills, "loot": !loot ? 0 : loot, "map": map.name, "mapinfo": vars.maptracker.map.mapinfo, "notes": settings.maptracker.notes ? StrReplace(notes, "(n)", "`n") : "", "portals": map.portals, "run": map.time, "tier": map.tier + 0, "time": SubStr(map.date_time, InStr(map.date_time, " ") + 1), "character" : StrReplace(character, "(n)", "`n"), "league": league ? league : 0}

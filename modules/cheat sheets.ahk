@@ -3,8 +3,8 @@
 	local
 	global vars, settings
 
-	If !FileExist("ini" vars.poe_version "\cheat-sheets.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\cheat-sheets.ini", settings
+	If !FileExist(vars.iniDir "\cheat-sheets.ini")
+		IniWrite, % "", % vars.iniDir "\cheat-sheets.ini", settings
 
 	If FileExist("cheat-sheets 2\[sample] expedition island rumors\")
 	{
@@ -13,7 +13,7 @@
 			FileMoveDir, % "cheat-sheets 2\expedition island rumors\", % "cheat-sheets 2\expedition rumors\", 2
 	}
 
-	settings.cheatsheets := {}, ini := IniBatchRead("ini" vars.poe_version "\cheat-sheets.ini")
+	settings.cheatsheets := {}, ini := IniBatchRead(vars.iniDir "\cheat-sheets.ini")
 	settings.cheatsheets.fSize := !Blank(check := ini.settings["font-size"]) ? check : settings.general.fSize
 	LLK_FontDimensions(settings.cheatsheets.fSize, font_height, font_width), settings.cheatsheets.fHeight := font_height, settings.cheatsheets.fWidth := font_width
 	settings.cheatsheets.dColors := ["Lime", "Yellow", "Red", "Aqua"]
@@ -30,7 +30,7 @@
 	vars.cheatsheets.list := {}, vars.cheatsheets.samples := []
 	Loop, Files, % "cheat-sheets" vars.poe_version "\[sample]*", D
 		vars.cheatsheets.samples.Push({"folder": A_LoopFilePath, "version": LLK_IniRead(A_LoopFilePath "\info.ini", "general", "version")})
-	Loop, Files, % "cheat-sheets" vars.poe_version "\*", D
+	Loop, Files, % vars.sheetsDir "\*", D
 		If !InStr(A_LoopFileName, "[")
 			vars.cheatsheets.list[A_LoopFileName] := {}
 
@@ -38,7 +38,7 @@
 	{
 		If !IsObject(vars.cheatsheets[key])
 			vars.cheatsheets[key] := {}
-		ini := IniBatchRead("cheat-sheets" vars.poe_version "\" key "\info.ini")
+		ini := IniBatchRead(vars.sheetsDir "\" key "\info.ini")
 		vars.cheatsheets.list[key].enable := !Blank(check := ini.general.enable) ? check : 1
 		vars.cheatsheets.list[key].area := !Blank(check := ini.general["image search"]) ? check : "static"
 		vars.cheatsheets.list[key].type := !Blank(check := ini.general.type) ? check : "images"
@@ -125,30 +125,30 @@ Cheatsheet_Add(name, type)
 		LLK_ToolTip(Lang_Trans("global_errorname"), 1.5, xPos, yPos + height,, "red")
 		Return
 	}
-	If FileExist("cheat-sheets" vars.poe_version "\" name "\")
+	If FileExist(vars.sheetsDir "\" name "\")
 		If !Gui_MsgBox("cheatsheet duplicate", Lang_Trans("global_errorname", 4), Lang_Trans("cheat_duplicate"),, ["yes", "no"], "Center")
 		{
 			WinActivate, % "ahk_id " vars.hwnd.settings.main
 			Return
 		}
-	FileRemoveDir, % "cheat-sheets" vars.poe_version "\" name, 1
-	If FileExist("cheat-sheets" vars.poe_version "\" name "\")
-		error := 1, LLK_FilePermissionError("delete", A_ScriptDir "\cheat-sheets" vars.poe_version "\" name)
-	FileCreateDir, % "cheat-sheets" vars.poe_version "\" name
-	If !error && !FileExist("cheat-sheets" vars.poe_version "\" name "\")
-		error := 1, LLK_FilePermissionError("create", A_ScriptDir "\cheat-sheets" vars.poe_version "\" name)
+	FileRemoveDir, % vars.sheetsDir "\" name, 1
+	If FileExist(vars.sheetsDir "\" name "\")
+		error := 1, LLK_FilePermissionError("delete", A_ScriptDir "\" vars.sheetsDir "\" name)
+	FileCreateDir, % vars.sheetsDir "\" name
+	If !error && !FileExist(vars.sheetsDir "\" name "\")
+		error := 1, LLK_FilePermissionError("create", A_ScriptDir "\" vars.sheetsDir "\" name)
 
 	If error
 		Return
 	types := ["images", "app", "advanced"], type := LLK_HasVal([Lang_Trans("m_cheat_images"), Lang_Trans("m_cheat_app"), Lang_Trans("m_cheat_advanced")], type)
 	If !type
 		Return
-	IniWrite, 1, % "cheat-sheets" vars.poe_version "\" name "\info.ini", general, enable
-	IniWrite, % types[type], % "cheat-sheets" vars.poe_version "\" name "\info.ini", general, type
-	IniWrite, 1, % "cheat-sheets" vars.poe_version "\" name "\info.ini", UI, scale
-	IniWrite, % "2,2", % "cheat-sheets" vars.poe_version "\" name "\info.ini", UI, position
-	IniWrite, static, % "cheat-sheets" vars.poe_version "\" name "\info.ini", general, image search
-	IniWrite, hold, % "cheat-sheets" vars.poe_version "\" name "\info.ini", general, activation
+	IniWrite, 1, % vars.sheetsDir "\" name "\info.ini", general, enable
+	IniWrite, % types[type], % vars.sheetsDir "\" name "\info.ini", general, type
+	IniWrite, 1, % vars.sheetsDir "\" name "\info.ini", UI, scale
+	IniWrite, % "2,2", % vars.sheetsDir "\" name "\info.ini", UI, position
+	IniWrite, static, % vars.sheetsDir "\" name "\info.ini", general, image search
+	IniWrite, hold, % vars.sheetsDir "\" name "\info.ini", general, activation
 	Settings_menu("cheat-sheets")
 }
 
@@ -170,7 +170,7 @@ Cheatsheet_Advanced(name, hotkey := "")
 		LLK_ToolTip(Lang_Trans("global_scan"), 0, vars.general.xMouse + vars.client.w/100, vars.general.yMouse, "cheatsheet")
 		While (hotkey && GetKeyState(hotkey, "P") || GetKeyState(vars.omnikey.hotkey, "P") || !Blank(vars.omnikey.hotkey2) && GetKeyState(vars.omnikey.hotkey2, "P")) && (variation <= 75)
 		{
-			Loop, Files, % "cheat-sheets" vars.poe_version "\" name "\[check] *.bmp"
+			Loop, Files, % vars.sheetsDir "\" name "\[check] *.bmp"
 			{
 				If !vars.pics.cheatsheets_checks[name " " A_LoopFileName]
 					vars.pics.cheatsheets_checks[name " " A_LoopFileName] := LLK_ImageCache(A_LoopFilePath)
@@ -279,12 +279,12 @@ Cheatsheet_App(name, hotkey := "")
 
 	If !WinExist(vars.cheatsheets.list[name].title)
 	{
-		If !FileExist("cheat-sheets" vars.poe_version "\" name "\app.lnk")
+		If !FileExist(vars.sheetsDir "\" name "\app.lnk")
 		{
 			LLK_ToolTip(Lang_Trans("cheat_nowindow", 1, [vars.cheatsheets.list[name].title]), 1.5,,,, "red")
 			Return
 		}
-		Run, % "cheat-sheets" vars.poe_version "\" name "\app.lnk",
+		Run, % vars.sheetsDir "\" name "\app.lnk",
 		WinWaitActive, % vars.cheatsheets.list[name].title
 		WinMaximize, % vars.cheatsheets.list[name].title
 	}
@@ -383,12 +383,12 @@ Cheatsheet_Calibrate()
 
 	If vars.cheatsheets.active.choice
 	{
-		Gdip_SaveBitmapToFile(pBitmap, "cheat-sheets" vars.poe_version "\" name "\[check] " vars.cheatsheets.active.choice ".bmp", 100)
+		Gdip_SaveBitmapToFile(pBitmap, vars.sheetsDir "\" name "\[check] " vars.cheatsheets.active.choice ".bmp", 100)
 		If Blank(LLK_HasVal(vars.cheatsheets.list[name].entries, vars.cheatsheets.active.choice))
 		{
 			If !IsObject(vars.cheatsheets.list[name].entries[vars.cheatsheets.active.choice])
 				vars.cheatsheets.list[name].entries[vars.cheatsheets.active.choice] := {"panels": [], "ranks": []}
-			IniWrite, 1, % "cheat-sheets" vars.poe_version "\" name "\info.ini", entries, % vars.cheatsheets.active.choice
+			IniWrite, 1, % vars.sheetsDir "\" name "\info.ini", entries, % vars.cheatsheets.active.choice
 		}
 		If WinExist("ahk_id " vars.hwnd.cheatsheet_menu.main)
 			Cheatsheet_Menu(name, 1)
@@ -418,7 +418,7 @@ Cheatsheet_Image(name := "", hotkey := "") ;'hotkey' parameter used when overlay
 	hotkey0 := Hotkeys_RemoveModifiers(hotkey), hotkey := GetKeyName(hotkey0)
 	If !name
 		name := vars.cheatsheets.active.name
-	Loop, Files, % "cheat-sheets" vars.poe_version "\"name "\[*"
+	Loop, Files, % vars.sheetsDir "\"name "\[*"
 	{
 		If !InStr(A_LoopFileName, "[check]") && !InStr(A_LoopFileName, "[sample]") && InStr("jpg,png,bmp", A_LoopFileExt)
 			valid += 1
@@ -438,7 +438,7 @@ Cheatsheet_Image(name := "", hotkey := "") ;'hotkey' parameter used when overlay
 
 	If !IsObject(vars.cheatsheets[name].include)
 		vars.cheatsheets[name].include := []
-	has_00 := FileExist("cheat-sheets" vars.poe_version "\" name "\[00].*")
+	has_00 := FileExist(vars.sheetsDir "\" name "\[00].*")
 
 	If !Blank(LLK_HasVal(ignore, hotkey))
 	{
@@ -448,13 +448,13 @@ Cheatsheet_Image(name := "", hotkey := "") ;'hotkey' parameter used when overlay
 		{
 			vars.cheatsheets.list[name].pos.1 += (hotkey = "left" && vars.cheatsheets.list[name].pos.1 > 1) ? -1 : (hotkey = "right" && vars.cheatsheets.list[name].pos.1 < 3) ? 1 : 0
 			vars.cheatsheets.list[name].pos.2 += (hotkey = "up" && vars.cheatsheets.list[name].pos.2 > 1) ? -1 : (hotkey = "down" && vars.cheatsheets.list[name].pos.2 < 3) ? 1 : 0
-			IniWrite, % vars.cheatsheets.list[name].pos.1 "," vars.cheatsheets.list[name].pos.2, % "cheat-sheets" vars.poe_version "\" name "\info.ini", UI, position
+			IniWrite, % vars.cheatsheets.list[name].pos.1 "," vars.cheatsheets.list[name].pos.2, % vars.sheetsDir "\" name "\info.ini", UI, position
 		}
 		Else If InStr("F1,F2,F3", hotkey)
 		{
 			vars.cheatsheets.list[name].scale += (hotkey = "F1" && vars.cheatsheets.list[name].scale > 0.5) ? -0.1 : ((hotkey = "F2" && vars.cheatsheets.list[name].scale < 2)) ? 0.1 : 0
 			vars.cheatsheets.list[name].scale /= (hotkey = "F3") ? vars.cheatsheets.list[name].scale : 1
-			IniWrite, % Format("{:0.1f}", vars.cheatsheets.list[name].scale), % "cheat-sheets" vars.poe_version "\" name "\info.ini", UI, scale
+			IniWrite, % Format("{:0.1f}", vars.cheatsheets.list[name].scale), % vars.sheetsDir "\" name "\info.ini", UI, scale
 		}
 		Else If InStr(hotkey, "wheel")
 		{
@@ -477,7 +477,7 @@ Cheatsheet_Image(name := "", hotkey := "") ;'hotkey' parameter used when overlay
 			If InStr(hotkey, "up")
 				key := (vars.cheatsheets[name].include.1 > 1) ? -1 : 0, index := key
 
-			While !FileExist("cheat-sheets" vars.poe_version "\" name "\[" vars.cheatsheets[name].include.1 + index "]*") && !FileExist("cheat-sheets" vars.poe_version "\" name "\[0" vars.cheatsheets[name].include.1 + index "]*")
+			While !FileExist(vars.sheetsDir "\" name "\[" vars.cheatsheets[name].include.1 + index "]*") && !FileExist(vars.sheetsDir "\" name "\[0" vars.cheatsheets[name].include.1 + index "]*")
 			{
 				If (A_Index = 100)
 				{
@@ -501,7 +501,7 @@ Cheatsheet_Image(name := "", hotkey := "") ;'hotkey' parameter used when overlay
 			For key, index in vars.cheatsheets[name].include
 				vars.cheatsheets[name].include0.Push(index)
 			vars.cheatsheets[name].include := []
-			Loop, Files, % "cheat-sheets" vars.poe_version "\" name "\[*"
+			Loop, Files, % vars.sheetsDir "\" name "\[*"
 			{
 				If InStr(A_LoopFileName, "check") || InStr(A_LoopFileName, "sample") || !InStr("jpg,png,bmp", A_LoopFileExt)
 					continue
@@ -513,7 +513,7 @@ Cheatsheet_Image(name := "", hotkey := "") ;'hotkey' parameter used when overlay
 
 	For key, index in vars.cheatsheets[name].include
 	{
-		If !FileExist("cheat-sheets" vars.poe_version "\" name "\[" index "]*") && !FileExist("cheat-sheets" vars.poe_version "\" name "\*] " index ".*") ;previously-loaded image is no longer available
+		If !FileExist(vars.sheetsDir "\" name "\[" index "]*") && !FileExist(vars.sheetsDir "\" name "\*] " index ".*") ;previously-loaded image is no longer available
 		|| has_00 && !LLK_HasVal(vars.cheatsheets[name].include, "00") ;overlay was previously activated as non-segmented, but it has since been modified into a segmented one
 		{
 			vars.cheatsheets[name].include := [] ;reset overlay to blank
@@ -527,7 +527,7 @@ Cheatsheet_Image(name := "", hotkey := "") ;'hotkey' parameter used when overlay
 			vars.cheatsheets[name].include.1 := "00" ;if segmented, set overlay to base-state
 		Else
 		{
-			Loop, Files, % "cheat-sheets" vars.poe_version "\" name "\[*" ;if not segmented, load first available image
+			Loop, Files, % vars.sheetsDir "\" name "\[*" ;if not segmented, load first available image
 			{
 				If InStr(A_LoopFileName, "check") || InStr(A_LoopFileName, "sample") || !InStr("jpg,png,bmp", A_LoopFileExt)
 					continue
@@ -537,8 +537,8 @@ Cheatsheet_Image(name := "", hotkey := "") ;'hotkey' parameter used when overlay
 		}
 	}
 
-	If hotkey && (!Blank(LLK_HasVal(vars.cheatsheets[name].include, hotkey)) || !FileExist("cheat-sheets" vars.poe_version "\"name "\["hotkey "]*.*") && !FileExist("cheat-sheets" vars.poe_version "\"name "\*] "hotkey ".*") ;cont
-	&& !FileExist("cheat-sheets" vars.poe_version "\"name "\[0"hotkey "]*.*"))
+	If hotkey && (!Blank(LLK_HasVal(vars.cheatsheets[name].include, hotkey)) || !FileExist(vars.sheetsDir "\"name "\["hotkey "]*.*") && !FileExist(vars.sheetsDir "\"name "\*] "hotkey ".*") ;cont
+	&& !FileExist(vars.sheetsDir "\"name "\[0"hotkey "]*.*"))
 	{
 		If !InStr(hotkey0, "wheel")
 			KeyWait, % hotkey0
@@ -561,7 +561,7 @@ Cheatsheet_Image(name := "", hotkey := "") ;'hotkey' parameter used when overlay
 		file := ""
 		If IsNumber(index)
 		{
-			Loop, Files, % "cheat-sheets" vars.poe_version "\"name "\["index "]*"
+			Loop, Files, % vars.sheetsDir "\"name "\["index "]*"
 			{
 				If InStr("jpg,png,bmp", A_LoopFileExt)
 				{
@@ -572,7 +572,7 @@ Cheatsheet_Image(name := "", hotkey := "") ;'hotkey' parameter used when overlay
 		}
 		Else
 		{
-			Loop, Files, % "cheat-sheets" vars.poe_version "\"name "\*] "index ".*"
+			Loop, Files, % vars.sheetsDir "\"name "\*] "index ".*"
 			{
 				If InStr("jpg,png,bmp", A_LoopFileExt)
 				{
@@ -678,9 +678,9 @@ Cheatsheet_Info(name)
 	vars.hwnd.cheatsheet_info := hwnd
 	image := ""
 
-	If FileExist("cheat-sheets" vars.poe_version "\"name "\[sample].*") || FileExist("cheat-sheets" vars.poe_version "\"name "\[check].bmp")
+	If FileExist(vars.sheetsDir "\"name "\[sample].*") || FileExist(vars.sheetsDir "\"name "\[check].bmp")
 	{
-		Loop, Files, % "cheat-sheets" vars.poe_version "\"name "\[sample].*"
+		Loop, Files, % vars.sheetsDir "\"name "\[sample].*"
 		{
 			If InStr("jpg,bmp,png", A_LoopFileExt)
 			{
@@ -689,7 +689,7 @@ Cheatsheet_Info(name)
 			}
 		}
 		If (image = "")
-			image := "cheat-sheets" vars.poe_version "\"name "\[check].bmp"
+			image := vars.sheetsDir "\"name "\[check].bmp"
 
 		pBitmap := Gdip_CreateBitmapFromFile(image)
 		Gdip_GetImageDimensions(pBitmap, width, height)
@@ -711,11 +711,11 @@ Cheatsheet_Info(name)
 		Gui, cheatsheet_info: Font, underline
 		Gui, cheatsheet_info: Add, Text, % "Section xs BackgroundTrans w"settings.general.fWidth*35, % "instructions:"
 		Gui, cheatsheet_info: Font, norm
-		IniRead, ini, % "cheat-sheets" vars.poe_version "\" name "\info.ini", general, instructions, % "to recalibrate, screen-cap the area displayed above"
+		IniRead, ini, % vars.sheetsDir "\" name "\info.ini", general, instructions, % "to recalibrate, screen-cap the area displayed above"
 		While (ini != "" && ini != " ")
 		{
 			Gui, cheatsheet_info: Add, Text, % "xs y+0 BackgroundTrans w"settings.general.fWidth*35, % "–> " ini
-			IniRead, ini, % "cheat-sheets" vars.poe_version "\" name "\info.ini", general, instructions%A_Index%, % A_Space
+			IniRead, ini, % vars.sheetsDir "\" name "\info.ini", general, instructions%A_Index%, % A_Space
 		}
 	}
 	Gui, cheatsheet_info: Font, underline
@@ -724,13 +724,13 @@ Cheatsheet_Info(name)
 	Gui, cheatsheet_info: Add, Text, % "xs y+0 w"settings.general.fWidth*35 ;cont
 	, % "–> type: " vars.cheatsheets.list[name].type "`n–> screen-check: " vars.cheatsheets.list[name].area "`n–> " Lang_Trans("global_activation") " " vars.cheatsheets.list[name].activation
 
-	IniRead, ini, % "cheat-sheets" vars.poe_version "\" name "\info.ini", general, description, % A_Space
+	IniRead, ini, % vars.sheetsDir "\" name "\info.ini", general, description, % A_Space
 	While (ini != "")
 	{
 		If (A_Index = 1)
 			Gui, cheatsheet_info: Add, Text, % "xs y+"settings.general.fHeight/2 " BackgroundTrans w"settings.general.fWidth*35, % "description"
 		Gui, cheatsheet_info: Add, Text, % "xs y+0 BackgroundTrans w"settings.general.fWidth*35, % "–> " ini
-		IniRead, ini, % "cheat-sheets" vars.poe_version "\"name "\info.ini", general, description%A_Index%, % A_Space
+		IniRead, ini, % vars.sheetsDir "\"name "\info.ini", general, description%A_Index%, % A_Space
 	}
 	Gui, cheatsheet_info: Show, NA x10000 y10000
 	WinGetPos,,, width, height, % "ahk_id "vars.hwnd.cheatsheet_info
@@ -791,7 +791,7 @@ Cheatsheet_Menu(name, refresh := 0) ;refresh = 0 will flush data stored in vars.
 		vars.cheatsheet_menu.type := "images", files := 0, handle := ""
 		Loop, 99
 		{
-			If FileExist("cheat-sheets" vars.poe_version "\"name "\[0" A_Index "]*") || FileExist("cheat-sheets" vars.poe_version "\"name "\[" A_Index "]*")
+			If FileExist(vars.sheetsDir "\"name "\[0" A_Index "]*") || FileExist(vars.sheetsDir "\"name "\[" A_Index "]*")
 				files := (A_Index < 10) ? "0" A_Index : A_Index
 		}
 
@@ -805,9 +805,9 @@ Cheatsheet_Menu(name, refresh := 0) ;refresh = 0 will flush data stored in vars.
 		Gui, %GUI_name%: Add, Text, % "ys x+"settings.general.fWidth/4 " Border gCheatsheet_Menu2 HWNDhwnd", % " " Lang_Trans("global_snip") " "
 		vars.hwnd.cheatsheet_menu.snip_00 := vars.hwnd.help_tooltips["cheatsheets_menu snip0"] := hwnd
 
-		If FileExist("cheat-sheets" vars.poe_version "\" name "\[00]*")
+		If FileExist(vars.sheetsDir "\" name "\[00]*")
 		{
-			IniRead, position, % "cheat-sheets" vars.poe_version "\" name "\info.ini", general, 00-position, top
+			IniRead, position, % vars.sheetsDir "\" name "\info.ini", general, 00-position, top
 			Gui, %GUI_name%: Add, Text, % "ys x+"settings.general.fWidth/4 " Border gCheatsheet_Menu2 HWNDhwnd Center", % " " Lang_Trans("global_show") " "
 			file_00 := 1, vars.hwnd.cheatsheet_menu.preview_00 := vars.hwnd.help_tooltips["cheatsheets_menu show"] := hwnd
 			Gui, %GUI_name%: Add, Text, % "ys x+"settings.general.fWidth/4 " Border BackgroundTrans gCheatsheet_Menu2 HWNDhwnd0", % " " Lang_Trans("global_delete", 2) " "
@@ -828,9 +828,9 @@ Cheatsheet_Menu(name, refresh := 0) ;refresh = 0 will flush data stored in vars.
 			Gui, %GUI_name%: Add, Text, % "ys x+"settings.general.fWidth/4 " Border gCheatsheet_Menu2 HWNDhwnd", % " " Lang_Trans("global_snip") " "
 			vars.hwnd.cheatsheet_menu["snip_"loop] := vars.hwnd.help_tooltips["cheatsheets_menu snip" (file_00 ? "0" : "") handle] := hwnd
 
-			If FileExist("cheat-sheets" vars.poe_version "\"name "\["loop "]*")
+			If FileExist(vars.sheetsDir "\"name "\["loop "]*")
 			{
-				Loop, Files, % "cheat-sheets" vars.poe_version "\"name "\["loop "]*"
+				Loop, Files, % vars.sheetsDir "\"name "\["loop "]*"
 					file := SubStr(A_LoopFileName, 1, InStr(A_LoopFileName, ".") - 1)
 				If (StrLen(file) = 4 || StrLen(file) > 6) ;file not tagged or tagged incorrectly
 					file := ""
@@ -871,7 +871,7 @@ Cheatsheet_Menu(name, refresh := 0) ;refresh = 0 will flush data stored in vars.
 		vars.hwnd.cheatsheet_menu.test_title := hwnd
 
 		Gui, %GUI_name%: Add, Text, % "xs y+"settings.general.fHeight/2 " Section", % Lang_Trans("cheat_launch")
-		Gui, %GUI_name%: Add, Text, % "xs Section Border "(FileExist("cheat-sheets" vars.poe_version "\" name "\app.lnk") ? "cLime" : "cWhite") " gCheatsheet_Menu2 HWNDhwnd", % " " Lang_Trans("cheat_exe") " "
+		Gui, %GUI_name%: Add, Text, % "xs Section Border "(FileExist(vars.sheetsDir "\" name "\app.lnk") ? "cLime" : "cWhite") " gCheatsheet_Menu2 HWNDhwnd", % " " Lang_Trans("cheat_exe") " "
 		vars.hwnd.cheatsheet_menu.pick := vars.hwnd.help_tooltips["cheatsheets_menu exe-pick"] := hwnd
 		Gui, %GUI_name%: Add, Text, % "ys x+"settings.general.fWidth/4 " Border BackgroundTrans gCheatsheet_Menu2 HWNDhwnd0", % " " Lang_Trans("global_delete", 2) " "
 		Gui, %GUI_name%: Add, Progress, % "xp yp wp hp Border BackgroundBlack cRed range0-500 Disabled HWNDhwnd", 0
@@ -906,7 +906,7 @@ Cheatsheet_Menu(name, refresh := 0) ;refresh = 0 will flush data stored in vars.
 			If (A_Index = 1) && !vars.cheatsheet_menu.entry
 				vars.cheatsheet_menu.entry := entry
 			Gui, %GUI_name%: Add, Text, % "Section xs w"settings.general.fWidth*2 " Center HWNDhwnd", % A_Index
-			Gui, %GUI_name%: Add, Text, % "ys x+"settings.general.fWidth/4 " Border Center gCheatsheet_Menu2 HWNDhwnd"(FileExist("cheat-sheets" vars.poe_version "\"name "\[check] " entry ".*") ? "" : " cGray"), % " " Lang_Trans("global_image") " "
+			Gui, %GUI_name%: Add, Text, % "ys x+"settings.general.fWidth/4 " Border Center gCheatsheet_Menu2 HWNDhwnd"(FileExist(vars.sheetsDir "\"name "\[check] " entry ".*") ? "" : " cGray"), % " " Lang_Trans("global_image") " "
 			vars.hwnd.cheatsheet_menu["previewentry_"entry] := vars.hwnd.help_tooltips["cheatsheets_menu entry-image"handle] := hwnd
 			Gui, %GUI_name%: Add, Text, % "ys x+"settings.general.fWidth/4 " Center Border BackgroundTrans HWNDhwnd0 gCheatsheet_Menu2", % " " Lang_Trans("global_delete", 2) " "
 			Gui, %GUI_name%: Add, Progress, % "xp yp wp hp Disabled Border range0-500 BackgroundBlack cRed HWNDhwnd", 0
@@ -960,12 +960,12 @@ Cheatsheet_Menu2(cHWND) ;function to handle inputs within the 'cheatsheet_menu' 
 	If (check = "check") ;toggling the screen-check DDL
 	{
 		choice := ["static", "dynamic"], vars.cheatsheets.list[name].area := choice[LLK_ControlGet(cHWND)]
-		IniWrite, % vars.cheatsheets.list[name].area, % "cheat-sheets" vars.poe_version "\" name "\info.ini", general, image search
+		IniWrite, % vars.cheatsheets.list[name].area, % vars.sheetsDir "\" name "\info.ini", general, image search
 	}
 	Else If (check = "activation") ;toggling the activation DDL
 	{
 		choice := ["hold", "toggle"], vars.cheatsheets.list[name].activation := choice[LLK_ControlGet(cHWND)]
-		IniWrite, % vars.cheatsheets.list[name].activation, % "cheat-sheets" vars.poe_version "\" name "\info.ini", general, activation
+		IniWrite, % vars.cheatsheets.list[name].activation, % vars.sheetsDir "\" name "\info.ini", general, activation
 	}
 	Else If InStr(check, "preview_") && !InStr(check, "sheet") ;long-clicking an img-index for preview
 		Cheatsheet_MenuPreview(name, "["control "]*")
@@ -973,7 +973,7 @@ Cheatsheet_Menu2(cHWND) ;function to handle inputs within the 'cheatsheet_menu' 
 		Cheatsheet_MenuPaste(control)
 	Else If InStr(check, "snip_") ;clicking a snip button to initiate screen-capping for an index-slot
 	{
-		If (control = "00") || FileExist("cheat-sheets" vars.poe_version "\"name "\[00]*")
+		If (control = "00") || FileExist(vars.sheetsDir "\"name "\[00]*")
 			pBitmap := SnippingTool(1)
 		Else
 		{
@@ -986,8 +986,8 @@ Cheatsheet_Menu2(cHWND) ;function to handle inputs within the 'cheatsheet_menu' 
 		}
 		If (pBitmap <= 0)
 			Return
-		FileDelete, % "cheat-sheets" vars.poe_version "\"name "\["control "]*"
-		Gdip_SaveBitmapToFile(pBitmap, "cheat-sheets" vars.poe_version "\"name "\["control "].png", 100)
+		FileDelete, % vars.sheetsDir "\"name "\["control "]*"
+		Gdip_SaveBitmapToFile(pBitmap, vars.sheetsDir "\"name "\["control "].png", 100)
 		Gdip_DisposeImage(pBitmap)
 		Cheatsheet_Menu(name)
 	}
@@ -995,7 +995,7 @@ Cheatsheet_Menu2(cHWND) ;function to handle inputs within the 'cheatsheet_menu' 
 	{
 		If LLK_Progress(vars.hwnd.cheatsheet_menu["delbar_"control], "LButton", cHWND)
 		{
-			FileDelete, % "cheat-sheets" vars.poe_version "\"name "\["control "]*"
+			FileDelete, % vars.sheetsDir "\"name "\["control "]*"
 			Cheatsheet_Menu(name)
 		}
 		Else Return
@@ -1003,7 +1003,7 @@ Cheatsheet_Menu2(cHWND) ;function to handle inputs within the 'cheatsheet_menu' 
 	Else If (check = "position") ;setting the header-position for image-sheets
 	{
 		vars.cheatsheets.list[name].header := LLK_ControlGet(cHWND)
-		IniWrite, % LLK_ControlGet(cHWND), % "cheat-sheets" vars.poe_version "\"name "\info.ini", general, 00-position
+		IniWrite, % LLK_ControlGet(cHWND), % vars.sheetsDir "\"name "\info.ini", general, 00-position
 	}
 	Else If InStr(check, "tag_") ;assigning a hotkey to an index-slot
 		Cheatsheet_MenuTag(cHWND, control)
@@ -1018,7 +1018,7 @@ Cheatsheet_Menu2(cHWND) ;function to handle inputs within the 'cheatsheet_menu' 
 		{
 			WinActivate, % title
 			vars.cheatsheets.list[name].title := title
-			IniWrite, % title, % "cheat-sheets" vars.poe_version "\"name "\info.ini", general, app title
+			IniWrite, % title, % vars.sheetsDir "\"name "\info.ini", general, app title
 			KeyWait, LButton
 			WinActivate, ahk_group poe_window
 		}
@@ -1032,10 +1032,10 @@ Cheatsheet_Menu2(cHWND) ;function to handle inputs within the 'cheatsheet_menu' 
 			Return
 		}
 		If InStr(app, ".lnk")
-			FileCopy, % app, % "cheat-sheets" vars.poe_version "\"name "\app.lnk", 1
+			FileCopy, % app, % vars.sheetsDir "\"name "\app.lnk", 1
 		Else If InStr(app, ".exe")
-			FileCreateShortcut, % app, % "cheat-sheets" vars.poe_version "\"name "\app.lnk"
-		If FileExist("cheat-sheets" vars.poe_version "\"name "\app.lnk")
+			FileCreateShortcut, % app, % vars.sheetsDir "\"name "\app.lnk"
+		If FileExist(vars.sheetsDir "\"name "\app.lnk")
 		{
 			GuiControl, +cLime, % vars.hwnd.cheatsheet_menu.pick
 			GuiControl, movedraw, % vars.hwnd.cheatsheet_menu.pick
@@ -1047,7 +1047,7 @@ Cheatsheet_Menu2(cHWND) ;function to handle inputs within the 'cheatsheet_menu' 
 	{
 		If LLK_Progress(vars.hwnd.cheatsheet_menu.exe_delbar, "LButton", cHWND)
 		{
-			FileDelete, % "cheat-sheets" vars.poe_version "\"name "\app.lnk"
+			FileDelete, % vars.sheetsDir "\"name "\app.lnk"
 			GuiControl, +cWhite, % vars.hwnd.cheatsheet_menu.pick
 			GuiControl, movedraw, % vars.hwnd.cheatsheet_menu.pick
 		}
@@ -1055,12 +1055,12 @@ Cheatsheet_Menu2(cHWND) ;function to handle inputs within the 'cheatsheet_menu' 
 	}
 	Else If (check = "test_exe") ;clicking the test button to test the exe/shortcut file
 	{
-		If !FileExist("cheat-sheets" vars.poe_version "\" name "\app.lnk")
+		If !FileExist(vars.sheetsDir "\" name "\app.lnk")
 		{
 			LLK_ToolTip(Lang_Trans("cheat_noexe"), 1.5,,,, "red")
 			Return
 		}
-		Else Run, % "cheat-sheets" vars.poe_version "\" name "\app.lnk"
+		Else Run, % vars.sheetsDir "\" name "\app.lnk"
 	}
 	Else If (check = "entryadd") ;clicking the add button to add a new entry
 	{
@@ -1074,9 +1074,9 @@ Cheatsheet_Menu2(cHWND) ;function to handle inputs within the 'cheatsheet_menu' 
 	{
 		If LLK_Progress(vars.hwnd.cheatsheet_menu["delbarentry_"control], "LButton", cHWND)
 		{
-			IniDelete, % "cheat-sheets" vars.poe_version "\"name "\info.ini", entries, % control
-			IniDelete, % "cheat-sheets" vars.poe_version "\"name "\info.ini", % control
-			FileDelete, % "cheat-sheets" vars.poe_version "\"name "\[check] "control ".*"
+			IniDelete, % vars.sheetsDir "\"name "\info.ini", entries, % control
+			IniDelete, % vars.sheetsDir "\"name "\info.ini", % control
+			FileDelete, % vars.sheetsDir "\"name "\[check] "control ".*"
 			vars.cheatsheets.list[name].entries.Delete(control)
 			If (control = vars.cheatsheet_menu.entry)
 				Cheatsheet_Menu(name)
@@ -1129,12 +1129,12 @@ Cheatsheet_MenuClose()
 	If (vars.cheatsheets.list[name].type = "app") && (LLK_ControlGet(vars.hwnd.cheatsheet_menu.title) = "")
 	{
 		vars.cheatsheets.list[name].title := ""
-		IniWrite, % "", % "cheat-sheets" vars.poe_version "\"name "\info.ini", general, app title
+		IniWrite, % "", % vars.sheetsDir "\"name "\info.ini", general, app title
 	}
 	Else If (vars.cheatsheets.list[name].type = "app") && (LLK_ControlGet(vars.hwnd.cheatsheet_menu.title) != "") && (LLK_ControlGet(vars.hwnd.cheatsheet_menu.title) != "a")
 	{
 		vars.cheatsheets.list[name].title := LLK_ControlGet(vars.hwnd.cheatsheet_menu.title)
-		IniWrite, % vars.cheatsheets.list[name].title, % "cheat-sheets" vars.poe_version "\"name "\info.ini", general, app title
+		IniWrite, % vars.cheatsheets.list[name].title, % vars.sheetsDir "\"name "\info.ini", general, app title
 	}
 	Else If (vars.cheatsheet_menu.type = "advanced") && (vars.cheatsheet_menu.entry)
 		Cheatsheet_MenuEntrySave()
@@ -1178,18 +1178,18 @@ Cheatsheet_MenuEntryAdd()
 			Return
 		}
 	}
-	If LLK_IniRead("cheat-sheets" vars.poe_version "\"name "\info.ini", "entries", entryname)
+	If LLK_IniRead(vars.sheetsDir "\"name "\info.ini", "entries", entryname)
 	{
 		LLK_ToolTip(Lang_Trans("global_errorname", 4), 1.5,,,, "red")
 		Return
 	}
-	IniWrite, 1, % "cheat-sheets" vars.poe_version "\"name "\info.ini", entries, % entryname
+	IniWrite, 1, % vars.sheetsDir "\"name "\info.ini", entries, % entryname
 	vars.cheatsheets.list[name].entries[entryname] := {"panels": [], "ranks": []}
 	Loop 4
 	{
-		IniWrite, % "", % "cheat-sheets" vars.poe_version "\"name "\info.ini", % entryname, panel %A_Index%
+		IniWrite, % "", % vars.sheetsDir "\"name "\info.ini", % entryname, panel %A_Index%
 		vars.cheatsheets.list[name].entries[entryname].panels.Push("")
-		IniWrite, 0, % "cheat-sheets" vars.poe_version "\"name "\info.ini", % entryname, panel %A_Index% rank
+		IniWrite, 0, % vars.sheetsDir "\"name "\info.ini", % entryname, panel %A_Index% rank
 		vars.cheatsheets.list[name].entries[entryname].ranks.Push(0)
 	}
 	Cheatsheet_Menu(name, 1)
@@ -1200,12 +1200,12 @@ Cheatsheet_MenuEntrySave()
 	local
 	global vars, settings
 
-	name := vars.cheatsheet_menu.active, ini := IniBatchRead("cheat-sheets" vars.poe_version "\" name "\info.ini")
+	name := vars.cheatsheet_menu.active, ini := IniBatchRead(vars.sheetsDir "\" name "\info.ini")
 	Loop 4
 	{
 		vars.cheatsheets.list[name].entries[vars.cheatsheet_menu.entry].panels[A_Index] := LLK_ControlGet(vars.hwnd.cheatsheet_menu["panelentry_"A_Index])
 		If (StrReplace(LLK_ControlGet(vars.hwnd.cheatsheet_menu["panelentry_"A_Index]), "`n", "^^^") != ini[vars.cheatsheet_menu.entry]["panel " A_Index])
-			IniWrite, % """" StrReplace(LLK_ControlGet(vars.hwnd.cheatsheet_menu["panelentry_"A_Index]), "`n", "^^^") """", % "cheat-sheets" vars.poe_version "\"name "\info.ini", % vars.cheatsheet_menu.entry, % "panel " A_Index
+			IniWrite, % """" StrReplace(LLK_ControlGet(vars.hwnd.cheatsheet_menu["panelentry_"A_Index]), "`n", "^^^") """", % vars.sheetsDir "\"name "\info.ini", % vars.cheatsheet_menu.entry, % "panel " A_Index
 	}
 }
 
@@ -1231,14 +1231,14 @@ Cheatsheet_MenuPaste(index)
 			{
 				If !InStr(".bmp.png.jpg", SubStr(A_LoopField, -3))
 					continue
-				FileCopy, % A_LoopField, % "cheat-sheets" vars.poe_version "\"name "\["index "].*", 1
+				FileCopy, % A_LoopField, % vars.sheetsDir "\"name "\["index "].*", 1
 				index += 1, index := (index < 10) ? "0" index : index
 			}
 			Return
 		}
 	}
 	Else If InStr(Clipboard, ":\") && InStr(".bmp.png.jpg", SubStr(Clipboard, -3)) ;single img-file in clipboard
-		FileCopy, % Clipboard, % "cheat-sheets" vars.poe_version "\"name "\["index "].*", 1
+		FileCopy, % Clipboard, % vars.sheetsDir "\"name "\["index "].*", 1
 	Else
 	{
 		pBitmap := Gdip_CreateBitmapFromClipboard()
@@ -1249,8 +1249,8 @@ Cheatsheet_MenuPaste(index)
 		}
 		Else
 		{
-			FileDelete, "cheat-sheets" vars.poe_version "\"name "\["index "]*"
-			Gdip_SaveBitmapToFile(pBitmap, "cheat-sheets" vars.poe_version "\"name "\["index "].png", 100)
+			FileDelete, % vars.sheetsDir "\"name "\["index "]*"
+			Gdip_SaveBitmapToFile(pBitmap, vars.sheetsDir "\"name "\["index "].png", 100)
 			Gdip_DisposeImage(pBitmap)
 		}
 	}
@@ -1262,7 +1262,7 @@ Cheatsheet_MenuPreview(name, filename)
 	local
 	global vars, settings
 
-	If !FileExist("cheat-sheets" vars.poe_version "\" name "\" filename)
+	If !FileExist(vars.sheetsDir "\" name "\" filename)
 	{
 		LLK_ToolTip(Lang_Trans("cheat_filemissing"),,,,, "red")
 		KeyWait, LButton
@@ -1275,7 +1275,7 @@ Cheatsheet_MenuPreview(name, filename)
 	vars.hwnd.cheatsheet_tooltip := hwnd
 
 	file := ""
-	Loop, Files, % "cheat-sheets" vars.poe_version "\"name "\"filename
+	Loop, Files, % vars.sheetsDir "\"name "\"filename
 	{
 		If InStr("jpg,bmp,png", A_LoopFileExt)
 		{
@@ -1336,7 +1336,7 @@ Cheatsheet_MenuTag(cHWND, index)
 		GuiControl,, % cHWND, % ""
 		Return
 	}
-	If FileExist("cheat-sheets" vars.poe_version "\"name "\*] "key ".*")
+	If FileExist(vars.sheetsDir "\"name "\*] "key ".*")
 	{
 		LLK_ToolTip(Lang_Trans("m_hotkeys_error", 2), 1.5, x + w, y,, "red")
 		GuiControl,, % cHWND, % ""
@@ -1344,8 +1344,8 @@ Cheatsheet_MenuTag(cHWND, index)
 	}
 
 	If key
-		FileMove, % "cheat-sheets" vars.poe_version "\"name "\["index "]*", % "cheat-sheets" vars.poe_version "\"name "\["index "] "key ".*", 1
-	Else FileMove, % "cheat-sheets" vars.poe_version "\"name "\["index "]*", % "cheat-sheets" vars.poe_version "\"name "\["index "].*", 1
+		FileMove, % vars.sheetsDir "\"name "\["index "]*", % vars.sheetsDir "\"name "\["index "] "key ".*", 1
+	Else FileMove, % vars.sheetsDir "\"name "\["index "]*", % vars.sheetsDir "\"name "\["index "].*", 1
 }
 
 Cheatsheet_Rank(hotkey)
@@ -1360,7 +1360,7 @@ Cheatsheet_Rank(hotkey)
 	If InStr(check, "panel")
 	{
 		vars.cheatsheets.list[name].entries[entry].ranks[control] := rank
-		IniWrite, % rank, % "cheat-sheets" vars.poe_version "\"name "\info.ini", % entry, % "panel "control " rank"
+		IniWrite, % rank, % vars.sheetsDir "\"name "\info.ini", % entry, % "panel "control " rank"
 		GuiControl, % "+c"settings.cheatsheets.colors[rank], % vars.general.cMouse
 		GuiControl, % "movedraw", % vars.general.cMouse
 	}
@@ -1372,7 +1372,7 @@ Cheatsheet_Search(name)
 	local
 	global vars, settings
 
-	If !FileExist("cheat-sheets" vars.poe_version "\"name "\[check].bmp") ;return 0 if reference img-file is missing
+	If !FileExist(vars.sheetsDir "\"name "\[check].bmp") ;return 0 if reference img-file is missing
 	{
 		If InStr(A_Gui, "settings_menu")
 			LLK_ToolTip(Lang_Trans("global_calibrate", 2),,,,, "yellow")
@@ -1396,7 +1396,7 @@ Cheatsheet_Search(name)
 	}
 
 	If !vars.pics.cheatsheets_checks[name " [check].bmp"]
-		vars.pics.cheatsheets_checks[name " [check].bmp"] := LLK_ImageCache("cheat-sheets" vars.poe_version "\"name "\[check].bmp")
+		vars.pics.cheatsheets_checks[name " [check].bmp"] := LLK_ImageCache(vars.sheetsDir "\"name "\[check].bmp")
 	pNeedle := Gdip_CreateBitmapFromHBITMAP(vars.pics.cheatsheets_checks[name " [check].bmp"]) ;load reference img-file that will be searched for in the screenshot
 
 	If (pNeedle <= 0)
@@ -1410,7 +1410,7 @@ Cheatsheet_Search(name)
 		If InStr(A_Gui, "settings_menu") ;if search was initiated from settings menu, save positive coordinates
 		{
 			Gdip_GetImageDimension(pNeedle, width, height) ;get dimensions of the reference img-file
-			IniWrite, % LIST "," Format("{:0.0f}", width) "," Format("{:0.0f}", height), % "cheat-sheets" vars.poe_version "\"name "\info.ini", image search, last coordinates ;write string to ini-file
+			IniWrite, % LIST "," Format("{:0.0f}", width) "," Format("{:0.0f}", height), % vars.sheetsDir "\"name "\info.ini", image search, last coordinates ;write string to ini-file
 		}
 		Gdip_DisposeImage(pNeedle) ;clear reference-img file from memory
 		If InStr(A_Gui, "settings_menu")
@@ -1431,7 +1431,7 @@ Cheatsheet_TAB()
 	local
 	global vars, settings
 
-	If FileExist("cheat-sheets" vars.poe_version "\"vars.cheatsheets.active.name "\[00].*")
+	If FileExist(vars.sheetsDir "\"vars.cheatsheets.active.name "\[00].*")
 	{
 		Cheatsheet_Image("", vars.hotkeys.tab)
 		KeyWait, % vars.hotkeys.tab

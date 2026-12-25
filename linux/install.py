@@ -140,7 +140,14 @@ def campaign(app):
     acts = json.loads((app / GUIDE).read_text(encoding="utf-8-sig"))
     if not isinstance(acts, list) or len(acts) != 6 or not all(isinstance(a, list) and a for a in acts):
         sys.exit("Review the new campaign guide format")
-    guide = app / "ini 2/leveling guide.ini"
+    upgrade_guide(app / "ini 2/leveling guide.ini", acts)
+    for profile in (app / "ini 2/profiles").glob("p*"):
+        if (re.fullmatch(r"p[1-9][0-9]*", profile.name) and not profile.is_symlink()
+                and (profile / "config.ini").is_file()):
+            upgrade_guide(profile / "leveling guide.ini", acts)
+
+
+def upgrade_guide(guide, acts):
     if not guide.exists():
         write_ini(guide, f"[Info]\ncustom=0\noptionals=1\n[Guide]\n{guide_lines(acts)}\n[progress]\npages=0\n")
         return

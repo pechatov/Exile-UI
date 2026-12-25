@@ -3,11 +3,11 @@
 	local
 	global vars, settings
 
-	If vars.general.supported_resolutions.HasKey(vars.client.h) && !FileExist("ini" vars.poe_version "\screen checks (" vars.client.h "p).ini")
-		IniWrite, % "", % "ini" vars.poe_version "\screen checks (" vars.client.h "p).ini", gamescreen
+	If vars.general.supported_resolutions.HasKey(vars.client.h) && !FileExist(vars.iniDir "\screen checks (" vars.client.h "p).ini")
+		IniWrite, % "", % vars.iniDir "\screen checks (" vars.client.h "p).ini", gamescreen
 
 	If (vars.client.h0 / vars.client.w0 < (5/12)) ;if the client is running a resolution that's wider than 21:9, there is a potential for black bars on each side
-		settings.general.blackbars := LLK_IniRead("ini" vars.poe_version "\config.ini", "Settings", "black-bar compensation", 0) ;reminder: keep it in config.ini (instead of screen checks.ini) because it's not resolution-specific
+		settings.general.blackbars := LLK_IniRead(vars.iniDir "\config.ini", "Settings", "black-bar compensation", 0) ;reminder: keep it in config.ini (instead of screen checks.ini) because it's not resolution-specific
 	Else settings.general.blackbars := 0
 
 	If settings.general.blackbars ;apply offsets if black-bar compensation is enabled
@@ -23,7 +23,7 @@
 	Else If vars.poe_version
 		vars.pixelsearch.gamescreen := {"x1": vars.client.x + vars.client.w - 1 - Round(vars.client.h/15), "y1": vars.client.y + Round(vars.client.h/24), "x2": vars.client.x + vars.client.w - 1, "y2": vars.client.y + Round(vars.client.h/24) + Round(vars.client.h/60)}
 
-	ini := IniBatchRead("ini" vars.poe_version "\screen checks (" vars.client.h "p).ini")
+	ini := IniBatchRead(vars.iniDir "\screen checks (" vars.client.h "p).ini")
 	vars.pixelsearch.gamescreen.color1 := ini.gamescreen["color 1"]
 	If vars.poe_version
 		coords := StrSplit(ini.close_button.coordinates, ",", " ", 2), vars.pixelsearch.close_button := {"x1": coords.1, "y1": coords.2}, vars.pixelsearch.close_button.color1 := ini.close_button["color 1"]
@@ -199,11 +199,11 @@ Screenchecks_ImageSearch(name := "") ;performing image screen-checks: use parame
 			continue ;skip check if the connected feature is not enabled
 
 		If !vars.pics.screen_checks[val]
-			vars.pics.screen_checks[val] := LLK_ImageCache("img\Recognition (" vars.client.h "p)\GUI\" val . vars.poe_version ".bmp")
+			vars.pics.screen_checks[val] := LLK_ImageCache(vars.profileRoot "img\Recognition (" vars.client.h "p)\GUI\" val . vars.poe_version ".bmp")
 
 		If InStr(A_Gui, "settings_menu") ;when testing a screen-check via the settings, check the whole screenshot
 			x1 := 0, y1 := 0, x2 := 0, y2 := 0, settings_menu := 1
-		Else If !vars.imagesearch[val].x1 || !FileExist("img\Recognition (" vars.client.h "p)\GUI\" val . vars.poe_version ".bmp") ;skip check if reference-image or coordinates are missing
+		Else If !vars.imagesearch[val].x1 || !FileExist(vars.profileRoot "img\Recognition (" vars.client.h "p)\GUI\" val . vars.poe_version ".bmp") ;skip check if reference-image or coordinates are missing
 			continue
 		Else If (val = "exchange")
 			x1 := vars.client.w * 0.25, y1 := Round(vars.client.h/9), x2 := Round(vars.client.w/2 + vars.client.h * (18/144)), y2 := Round(vars.client.h/9 + vars.client.h * 0.024)
@@ -226,7 +226,7 @@ Screenchecks_ImageSearch(name := "") ;performing image screen-checks: use parame
 			If settings_menu && (SubStr(LIST, 1, InStr(LIST, ",") - 1) != vars.imagesearch[val].x1 || SubStr(LIST, InStr(LIST, ",") + 1) != vars.imagesearch[val].y1) ;if the coordinates are different from those saved in the ini, update them
 			{
 				coords := LIST "," SubStr(LIST, 1, InStr(LIST, ",") - 1) + Format("{:0.0f}", width) "," SubStr(LIST, InStr(LIST, ",") + 1) + Format("{:0.0f}", height)
-				IniWrite, % coords, % "ini" vars.poe_version "\screen checks ("vars.client.h "p).ini", % val, last coordinates
+				IniWrite, % coords, % vars.iniDir "\screen checks ("vars.client.h "p).ini", % val, last coordinates
 				Loop, Parse, coords, `,
 				{
 					If (A_Index = 1)
@@ -304,7 +304,7 @@ Screenchecks_PixelRecalibrate(name) ;recalibrating a pixel-check
 	Loop %loopcount%
 	{
 		PixelGetColor, color, % vars.client.x + vars.client.w - 1 - vars.pixelsearch[name]["x" A_Index], % vars.client.y + vars.pixelsearch[name]["y" A_Index], RGB
-		IniWrite, % """" (vars.pixelsearch[name]["color" A_Index] := object["color" A_Index] := color) """", % "ini" vars.poe_version "\screen checks ("vars.client.h "p).ini", %name%, color %A_Index%
+		IniWrite, % """" (vars.pixelsearch[name]["color" A_Index] := object["color" A_Index] := color) """", % vars.iniDir "\screen checks ("vars.client.h "p).ini", %name%, color %A_Index%
 	}
 	If vars.general.MultiThreading
 		StringSend("pixel-" name "=" json.dump(object))
@@ -344,10 +344,10 @@ Screenchecks_PixelRecalibrate2(name)
 	Gui, pixel_crosshair: Destroy
 	Gui, pixel_zoom: Destroy
 	PixelGetColor, color, vars.general.xMouse, vars.general.yMouse - 5, RGB
-	IniWrite, % (vars.pixelsearch[name].color1 := object["color1"] := (color ? color : "")), % "ini" vars.poe_version "\screen checks (" vars.client.h "p).ini", % name, color 1
+	IniWrite, % (vars.pixelsearch[name].color1 := object["color1"] := (color ? color : "")), % vars.iniDir "\screen checks (" vars.client.h "p).ini", % name, color 1
 	If (name = "close_button")
 	{
-		IniWrite, % ((vars.pixelsearch[name].x1 := object.x1 := vars.general.xMouse) ", " (vars.pixelsearch[name].y1 := object.y1 := vars.general.yMouse - 5)), % "ini" vars.poe_version "\screen checks (" vars.client.h "p).ini", % name, coordinates
+		IniWrite, % ((vars.pixelsearch[name].x1 := object.x1 := vars.general.xMouse) ", " (vars.pixelsearch[name].y1 := object.y1 := vars.general.yMouse - 5)), % vars.iniDir "\screen checks (" vars.client.h "p).ini", % name, coordinates
 	}
 
 	If vars.general.MultiThreading

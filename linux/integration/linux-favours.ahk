@@ -13,8 +13,8 @@ LinuxLeftButtonUp()
 
 LinuxFavoursGame()
 {
-    global vars
-    Return vars.poe_version && vars.client.w = 3440 && vars.client.h = 1440 && WinActive("ahk_id " vars.hwnd.poe_client)
+    global vars, settings
+    Return settings.features.favours && vars.poe_version && vars.client.w = 3440 && vars.client.h = 1440 && WinActive("ahk_id " vars.hwnd.poe_client)
 }
 
 LinuxFavoursHotkeys(state)

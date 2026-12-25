@@ -3,8 +3,8 @@
 	local
 	global vars, settings, db, Json
 
-	If !FileExist("ini" vars.poe_version "\leveling tracker.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\leveling tracker.ini", settings
+	If !FileExist(vars.iniDir "\leveling tracker.ini")
+		IniWrite, % "", % vars.iniDir "\leveling tracker.ini", settings
 
 	If !IsObject(vars.hwnd.leveltracker)
 		vars.hwnd.leveltracker := {}
@@ -14,19 +14,19 @@
 		, "marauder": ["heavy strike", "ruthless"], "templar": ["holy strike", "hallow"], "scion": ["spectral throw", "prismatic burst"]}, "layouts_lock": 0}
 	}
 
-	settings.leveltracker := {}, ini := IniBatchRead("ini" vars.poe_version "\leveling tracker.ini")
+	settings.leveltracker := {}, ini := IniBatchRead(vars.iniDir "\leveling tracker.ini")
 	profile := settings.leveltracker.profile := !Blank(check := ini.settings["profile"]) ? check : ""
 
 	If !LLK_HasKey(ini, "current run" profile)
 	{
-		IniWrite, % "", % "ini" vars.poe_version "\leveling tracker.ini", % "current run" profile, name
-		IniWrite, 0, % "ini" vars.poe_version "\leveling tracker.ini", % "current run" profile, time
+		IniWrite, % "", % vars.iniDir "\leveling tracker.ini", % "current run" profile, name
+		IniWrite, 0, % vars.iniDir "\leveling tracker.ini", % "current run" profile, time
 		Loop, % vars.poe_version ? 6 : 10
-			IniWrite, % "", % "ini" vars.poe_version "\leveling tracker.ini", % "current run" profile, act %A_Index%
+			IniWrite, % "", % vars.iniDir "\leveling tracker.ini", % "current run" profile, act %A_Index%
 	}
 
 	vars.leveltracker.characters := []
-	Loop, Files, % "ini" vars.poe_version "\leveling guide*.ini"
+	Loop, Files, % vars.iniDir "\leveling guide*.ini"
 	{
 		slot := StrReplace(A_LoopFileShortName, ".ini"), slot := (IsNumber(SubStr(slot, 0)) ? SubStr(slot, 0) : 1)
 		read := IniBatchRead(A_LoopFilePath, "info")
@@ -54,7 +54,7 @@
 			vars.leveltracker.hints[StrReplace(StrReplace(A_LoopFileName, "_", " "), ".jpg")] := 1
 	}
 
-	ini2 := IniBatchRead("ini" vars.poe_version "\leveling guide" profile ".ini")
+	ini2 := IniBatchRead(vars.iniDir "\leveling guide" profile ".ini")
 	If !vars.poe_version
 	{
 		vars.leveltracker["PoB" profile] := {}
@@ -93,11 +93,11 @@
 		vars.leveltracker.gear.Push(key)
 	vars.leveltracker.gear := LLK_ArraySort(vars.leveltracker.gear)
 
-	If !vars.poe_version && !FileExist("img\GUI\skill-tree" profile)
-		FileCreateDir, % "img\GUI\skill-tree" profile
+	If !vars.poe_version && !FileExist(vars.profileRoot "img\GUI\skill-tree" profile)
+		FileCreateDir, % vars.profileRoot "img\GUI\skill-tree" profile
 
-	;If vars.poe_version && !FileExist("img\GUI\skill-tree" profile "\PoE 2\")
-	;	FileCreateDir, % "img\GUI\skill-tree" profile "\PoE 2\"
+	;If vars.poe_version && !FileExist(vars.profileRoot "img\GUI\skill-tree" profile "\PoE 2\")
+	;	FileCreateDir, % vars.profileRoot "img\GUI\skill-tree" profile "\PoE 2\"
 
 	settings.leveltracker.timer := vars.client.stream ? 0 : !Blank(check := ini.settings["enable timer"]) ? check : 0
 	settings.leveltracker.timer_flash := vars.client.stream ? 0 : !Blank(check := ini.settings["enable timer flashing"]) ? check : 1
@@ -198,8 +198,8 @@ Geartracker(mode := "")
 			Loop, % (count := vars.leveltracker.gear.Count())
 				If !Blank(gear := vars.leveltracker.gear[(index := count - (A_Index - 1))]) && (SubStr(gear, 2, 2) <= vars.log.level)
 				{
-					IniDelete, % "ini" vars.poe_version "\leveling guide" profile ".ini", % "Tracker - Gear", % vars.leveltracker.gear[index]
-					IniDelete, % "ini" vars.poe_version "\leveling guide" profile ".ini", % "Tracker - Gems", % vars.leveltracker.gear[index]
+					IniDelete, % vars.iniDir "\leveling guide" profile ".ini", % "Tracker - Gear", % vars.leveltracker.gear[index]
+					IniDelete, % vars.iniDir "\leveling guide" profile ".ini", % "Tracker - Gems", % vars.leveltracker.gear[index]
 					vars.leveltracker.gear.RemoveAt(index)
 				}
 		}
@@ -209,7 +209,7 @@ Geartracker(mode := "")
 	{
 		If LLK_Progress(vars.hwnd.geartracker.delbar_gems, "LButton")
 		{
-			IniDelete, % "ini" vars.poe_version "\leveling guide" profile ".ini", % "Tracker - Gems"
+			IniDelete, % vars.iniDir "\leveling guide" profile ".ini", % "Tracker - Gems"
 			Loop, % (count := vars.leveltracker.gear.Count()) + 1
 				If !Blank(gear := vars.leveltracker.gear[(index := count - (A_Index - 1))]) && InStr(gear, "gem:")
 					vars.leveltracker.gear.RemoveAt(index)
@@ -231,8 +231,8 @@ Geartracker(mode := "")
 		}
 		Else If (vars.system.click = 2) && LLK_Progress(vars.hwnd.geartracker["delbar_"control], "RButton")
 		{
-			IniDelete, % "ini" vars.poe_version "\leveling guide" profile ".ini", % "Tracker - Gear", % control
-			IniDelete, % "ini" vars.poe_version "\leveling guide" profile ".ini", % "Tracker - Gems", % control
+			IniDelete, % vars.iniDir "\leveling guide" profile ".ini", % "Tracker - Gear", % control
+			IniDelete, % vars.iniDir "\leveling guide" profile ".ini", % "Tracker - Gems", % control
 			vars.leveltracker.gear.RemoveAt(LLK_HasVal(vars.leveltracker.gear, control))
 		}
 		Else Return
@@ -266,7 +266,7 @@ Geartracker_Add()
 	Else LLK_ToolTip(Lang_Trans("lvltracker_gearadd"), 1,,,, "lime")
 	vars.leveltracker.gear.Push(LLK_StringCase("("vars.omnikey.item.lvl_req ") "(class ? class ": " : "") vars.omnikey.item.name_copy))
 	vars.leveltracker.gear := LLK_ArraySort(vars.leveltracker.gear)
-	IniWrite, 1, % "ini" vars.poe_version "\leveling guide" profile ".ini", % "Tracker - Gear", % LLK_StringCase("("vars.omnikey.item.lvl_req ") "(class ? class ": " : "") vars.omnikey.item.name_copy)
+	IniWrite, 1, % vars.iniDir "\leveling guide" profile ".ini", % "Tracker - Gear", % LLK_StringCase("("vars.omnikey.item.lvl_req ") "(class ? class ": " : "") vars.omnikey.item.name_copy)
 	Geartracker_GUI()
 }
 
@@ -447,7 +447,7 @@ Leveltracker(cHWND := "", hotkey := "")
 				If LLK_HasVal(guide.group1, "an_end_to_hunger", 1) || LLK_HasVal(guide.group1, "act-tracker", 1) || (guide.target_area = vars.log.areaID)
 					Break
 			}
-			IniWrite, % guide.progress, % "ini" vars.poe_version "\leveling guide" settings.leveltracker.profile ".ini", progress, pages
+			IniWrite, % guide.progress, % vars.iniDir "\leveling guide" settings.leveltracker.profile ".ini", progress, pages
 			vars.leveltracker.fast := 0, vars.leveltracker.last_manual := A_TickCount
 			If (loop = 1000) ;band-aid fix to override the grace-period from manually switching guide pages
 				vars.leveltracker.last_manual := A_TickCount - 30000
@@ -476,7 +476,7 @@ Leveltracker(cHWND := "", hotkey := "")
 			While !Leveltracker("condition", guide.progress) && guide.progress
 				guide.progress -= 1
 
-			IniWrite, % (vars.leveltracker.guide.progress := Max(vars.leveltracker.guide.progress - 1, 0)), % "ini" vars.poe_version "\leveling guide" settings.leveltracker.profile ".ini", progress, pages
+			IniWrite, % (vars.leveltracker.guide.progress := Max(vars.leveltracker.guide.progress - 1, 0)), % vars.iniDir "\leveling guide" settings.leveltracker.profile ".ini", progress, pages
 			If !guide.progress && !Leveltracker("condition", 1)
 				LLK_ToolTip(Lang_Trans("lvltracker_endreached"),, vars.leveltracker.coords.x1 + vars.leveltracker.coords.w / 2, yTooltip,, "yellow",,,, 1)
 			Else Leveltracker_Progress(1)
@@ -515,8 +515,8 @@ Leveltracker(cHWND := "", hotkey := "")
 			}
 			If write
 			{
-				IniWrite, % settings.leveltracker.xCoord, % "ini" vars.poe_version "\leveling tracker.ini", Settings, x-coordinate
-				IniWrite, % settings.leveltracker.yCoord, % "ini" vars.poe_version "\leveling tracker.ini", Settings, y-coordinate
+				IniWrite, % settings.leveltracker.xCoord, % vars.iniDir "\leveling tracker.ini", Settings, x-coordinate
+				IniWrite, % settings.leveltracker.yCoord, % vars.iniDir "\leveling tracker.ini", Settings, y-coordinate
 			}
 		}
 		If (check = "reset")
@@ -702,11 +702,11 @@ Leveltracker_GemPickups(cHWND := "")
 					pick .= (IsNumber(A_LoopField) ? A_LoopField : "")
 				vars.leveltracker["PoB" profile].vendors[gem_name] := (IsNumber(pick) ? pick : 0)
 			}
-		IniWrite, % """" json.dump(vars.leveltracker["PoB" profile].vendors) """", % "ini" vars.poe_version "\leveling guide" profile ".ini", PoB, vendors
-		IniWrite, % """" json.dump(skillsets_provisional) """", % "ini" vars.poe_version "\leveling guide" profile ".ini", PoB, active skillsets
+		IniWrite, % """" json.dump(vars.leveltracker["PoB" profile].vendors) """", % vars.iniDir "\leveling guide" profile ".ini", PoB, vendors
+		IniWrite, % """" json.dump(skillsets_provisional) """", % vars.iniDir "\leveling guide" profile ".ini", PoB, active skillsets
 		For index, val in skillsets_provisional
 			vars.leveltracker["PoB" profile]["active skillsets"][index] := val
-		IniWrite, 0, % "ini" vars.poe_version "\leveling guide" profile ".ini", Progress, pages
+		IniWrite, 0, % vars.iniDir "\leveling guide" profile ".ini", Progress, pages
 		Leveltracker_Load()
 		If LLK_Overlay(vars.hwnd.leveltracker.main, "check")
 			Leveltracker_Progress()
@@ -716,11 +716,11 @@ Leveltracker_GemPickups(cHWND := "")
 	Else If (check = "reset")
 	{
 		wait := 1, vars.leveltracker["PoB" profile].vendors := {}, vars.leveltracker["PoB" profile]["active skillsets"] := []
-		IniDelete, % "ini" vars.poe_version "\leveling guide" profile ".ini", PoB, vendors
-		IniDelete, % "ini" vars.poe_version "\leveling guide" profile ".ini", PoB, active skillsets
+		IniDelete, % vars.iniDir "\leveling guide" profile ".ini", PoB, vendors
+		IniDelete, % vars.iniDir "\leveling guide" profile ".ini", PoB, active skillsets
 		For index in skillsets_provisional
 			skillsets_provisional[index] := vars.leveltracker["PoB" profile]["active skillsets"][index] := 1
-		IniWrite, 0, % "ini" vars.poe_version "\leveling guide" profile ".ini", Progress, pages
+		IniWrite, 0, % vars.iniDir "\leveling guide" profile ".ini", Progress, pages
 		Leveltracker_Load()
 		If LLK_Overlay(vars.hwnd.leveltracker.main, "check")
 			Leveltracker_Progress()
@@ -887,7 +887,7 @@ Leveltracker_GuideEditor(cHWND)
 		If (new_profile != profile)
 		{
 			vars.leveltracker_editor.act := 1, page := vars.leveltracker_editor.page := [1], vars.leveltracker_editor.guide := [], vars.leveltracker_editor.guide_last := []
-			ini := IniBatchRead("ini" vars.poe_version "\leveling guide" new_profile ".ini")
+			ini := IniBatchRead(vars.iniDir "\leveling guide" new_profile ".ini")
 			Loop, % vars.poe_version ? 6 : 10
 				vars.leveltracker_editor.guide.Push(json.Load(ini.guide["act" A_Index])), vars.leveltracker_editor.guide_last.Push(json.Load(ini.guide["act" A_Index]))
 			vars.leveltracker_editor.guide_last_json := json.dump(vars.leveltracker_editor.guide), profile := new_profile
@@ -896,14 +896,14 @@ Leveltracker_GuideEditor(cHWND)
 	Else If InStr(cHWND, "default#") || (check = "reset")
 	{
 		If (check = "reset") && LLK_Progress(vars.hwnd.leveltracker_editor.reset_bar, "LButton")
-			IniDelete, % "ini" vars.poe_version "\leveling guide" profile ".ini", Progress
+			IniDelete, % vars.iniDir "\leveling guide" profile ".ini", Progress
 		Else If (check = "reset")
 			Return
 		vars.leveltracker_editor.guide := json.Load(vars.leveltracker_editor.default_guide), vars.leveltracker_editor.guide_last := json.Load(vars.leveltracker_editor.default_guide)
 		vars.leveltracker_editor.guide_last_json := json.dump(vars.leveltracker_editor.guide), targetProfile := (check = "reset" ? profile : (IsNumber(SubStr(cHWND, 0)) ? SubStr(cHWND, 0) : ""))
 		Leveltracker_GuideEditor("save#" targetProfile)
-		If FileExist("ini" vars.poe_version "\leveling guide" targetProfile ".ini")
-			IniWrite, % (settings.leveltracker["guide" targetProfile].info.custom := 0), % "ini" vars.poe_version "\leveling guide" targetProfile ".ini", Info, custom
+		If FileExist(vars.iniDir "\leveling guide" targetProfile ".ini")
+			IniWrite, % (settings.leveltracker["guide" targetProfile].info.custom := 0), % vars.iniDir "\leveling guide" targetProfile ".ini", Info, custom
 		vars.leveltracker_editor.guide_updated := 1
 
 		If InStr(cHWND, "default")
@@ -974,7 +974,7 @@ Leveltracker_GuideEditor(cHWND)
 				settings.leveltracker["fSize_editor" type] -= 1
 			Else Return
 
-			IniWrite, % settings.leveltracker["fSize_editor" type], % "ini" vars.poe_version "\leveling tracker.ini", settings, % "font-size editor" . (type ? " text" : "")
+			IniWrite, % settings.leveltracker["fSize_editor" type], % vars.iniDir "\leveling tracker.ini", settings, % "font-size editor" . (type ? " text" : "")
 			If !type
 			{
 				LLK_FontDimensions(settings.leveltracker.fSize_editor, fHeight, fWidth), settings.leveltracker.fWidth_editor := fWidth, settings.leveltracker.fHeight_editor := fHeight
@@ -999,18 +999,18 @@ Leveltracker_GuideEditor(cHWND)
 				dump .= (!dump ? "" : "`n") "act" A_Index "=""" json.dump(guide[A_Index]) """"
 			}
 
-			If FileExist("ini" vars.poe_version "\leveling guide" targetProfile ".ini")
+			If FileExist(vars.iniDir "\leveling guide" targetProfile ".ini")
 			{
-				IniDelete, % "ini" vars.poe_version "\leveling guide" targetProfile ".ini", Guide
+				IniDelete, % vars.iniDir "\leveling guide" targetProfile ".ini", Guide
 				If !settings.general.dev
-					IniWrite, 0, % "ini" vars.poe_version "\leveling guide" targetProfile ".ini", Progress, pages
+					IniWrite, 0, % vars.iniDir "\leveling guide" targetProfile ".ini", Progress, pages
 			}
-			Else IniWrite, % "", % "ini" vars.poe_version "\leveling guide" targetProfile ".ini", Info
+			Else IniWrite, % "", % vars.iniDir "\leveling guide" targetProfile ".ini", Info
 
-			IniWrite, % dump, % "ini" vars.poe_version "\leveling guide" targetProfile ".ini", Guide
+			IniWrite, % dump, % vars.iniDir "\leveling guide" targetProfile ".ini", Guide
 			If InStr(cHWND, "#")
 				Return
-			IniWrite, % (settings.leveltracker["guide" profile].info.custom := (vars.leveltracker_editor.default_guide != json.dump(guide))), % "ini" vars.poe_version "\leveling guide" profile ".ini", Info, custom
+			IniWrite, % (settings.leveltracker["guide" profile].info.custom := (vars.leveltracker_editor.default_guide != json.dump(guide))), % vars.iniDir "\leveling guide" profile ".ini", Info, custom
 			vars.leveltracker_editor.guide_updated := 1
 
 			If (profile = settings.leveltracker.profile)
@@ -1541,13 +1541,13 @@ Leveltracker_Import(profile := "")
 		Loop, % vars.poe_version ? 6 : 10
 			dump .= (!dump ? "" : "`n") "act" A_Index "=""" json.dump(object[A_Index]) """"
 
-	If FileExist("ini" vars.poe_version "\leveling guide" profile ".ini")
+	If FileExist(vars.iniDir "\leveling guide" profile ".ini")
 	{
-		IniDelete, % "ini" vars.poe_version "\leveling guide" profile ".ini", Guide
-		IniWrite, 0, % "ini" vars.poe_version "\leveling guide" profile ".ini", Progress, pages
+		IniDelete, % vars.iniDir "\leveling guide" profile ".ini", Guide
+		IniWrite, 0, % vars.iniDir "\leveling guide" profile ".ini", Progress, pages
 	}
-	IniWrite, % (settings.leveltracker["guide" profile].info.custom := 1), % "ini" vars.poe_version "\leveling guide" profile ".ini", Info, custom
-	IniWrite, % dump, % "ini" vars.poe_version "\leveling guide" profile ".ini", Guide
+	IniWrite, % (settings.leveltracker["guide" profile].info.custom := 1), % vars.iniDir "\leveling guide" profile ".ini", Info, custom
+	IniWrite, % dump, % vars.iniDir "\leveling guide" profile ".ini", Guide
 	Init_leveltracker(), Settings_menu("leveling tracker")
 	If (profile = settings.leveltracker.profile)
 	{
@@ -1568,7 +1568,7 @@ Leveltracker_Load(profile := "")
 		vars.leveltracker.guide := {}
 
 	current_profile := settings.leveltracker.profile, gems := db.leveltracker.gems, class := vars.leveltracker["PoB" current_profile].class
-	import := [], ini := IniBatchRead("ini" vars.poe_version "\leveling guide" (profile ? profile : current_profile) ".ini")
+	import := [], ini := IniBatchRead(vars.iniDir "\leveling guide" (profile ? profile : current_profile) ".ini")
 	leaguestart := settings.leveltracker["guide" current_profile].info.leaguestart
 
 	If !profile
@@ -1761,8 +1761,8 @@ Leveltracker_ScreencapMenu()
 	files := 0
 	Loop, 99
 	{
-		If FileExist("img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[0" A_Index "]*")
-		|| FileExist("img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["A_Index "]*")
+		If FileExist(vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[0" A_Index "]*")
+		|| FileExist(vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["A_Index "]*")
 			files := (A_Index < 10 ? "0" : "") A_Index
 	}
 
@@ -1775,10 +1775,10 @@ Leveltracker_ScreencapMenu()
 	Loop, % files + 1
 	{
 		index := (A_Index < 10) ? "0" . A_Index : A_Index, wButtons := (A_Index = active) ? 0 : wButtons
-		color := (index = vars.leveltracker.screencap_active) ? " cFuchsia" : !FileExist("img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["index "]*") ? " cGray" : ""
-		Gui, %GUI_name%: Add, Text, % "Section xs" (!FileExist("img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["index "]*") ? "" : " Border gLeveltracker_ScreencapMenu2 ") "HWNDhwnd Center w"settings.general.fWidth*3 (A_Index = files + 1 ? " cLime" : color), % index
+		color := (index = vars.leveltracker.screencap_active) ? " cFuchsia" : !FileExist(vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["index "]*") ? " cGray" : ""
+		Gui, %GUI_name%: Add, Text, % "Section xs" (!FileExist(vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["index "]*") ? "" : " Border gLeveltracker_ScreencapMenu2 ") "HWNDhwnd Center w"settings.general.fWidth*3 (A_Index = files + 1 ? " cLime" : color), % index
 		vars.hwnd.leveltracker_screencap["select_"index] := hwnd
-		If FileExist("img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["index "]*")
+		If FileExist(vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["index "]*")
 			vars.hwnd.help_tooltips["leveltracker_skilltree-cap index"handle] := hwnd
 		Gui, %GUI_name%: Add, Text, % "ys x+"settings.general.fWidth/4 " Border gLeveltracker_ScreencapMenu2 HWNDhwnd"(A_Index = files + 1 ? " cLime" : ""), % " " Lang_Trans("global_paste") " "
 		vars.hwnd.leveltracker_screencap["paste_"index] := vars.hwnd.help_tooltips["leveltracker_skilltree-cap paste"handle] := hwnd
@@ -1793,7 +1793,7 @@ Leveltracker_ScreencapMenu()
 			vars.hwnd.leveltracker_screencap.delall := hwnd0, vars.hwnd.leveltracker_screencap.delbarall := vars.hwnd.help_tooltips["leveltracker_skilltree-cap delete-all"] := hwnd
 		}
 
-		If !FileExist("img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["index "]*")
+		If !FileExist(vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["index "]*")
 			Continue
 		Gui, %GUI_name%: Add, Text, % "ys x+"settings.general.fWidth/4 " Border gLeveltracker_ScreencapMenu2 HWNDhwnd", % " " Lang_Trans("global_show") " "
 		vars.hwnd.leveltracker_screencap["preview_"index] := vars.hwnd.help_tooltips["leveltracker_skilltree-cap show"handle] := hwnd
@@ -1805,7 +1805,7 @@ Leveltracker_ScreencapMenu()
 		If (active = index)
 		{
 			check := InStr(active, "-") ? "lab"StrReplace(active, "-") : active
-			Loop, Files, % "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["check "]*"
+			Loop, Files, % vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["check "]*"
 				caption := StrReplace(SubStr(A_LoopFileName, InStr(A_LoopFileName, "]") + (InStr(A_LoopFileName, check "] ") ? 2 : 1)), "."A_LoopFileExt)
 			Gui, %GUI_name%: Font, % "s"settings.general.fSize - 4
 			Gui, %GUI_name%: Add, Edit, % "xs Section r1 cBlack HWNDhwnd gLeveltracker_ScreencapMenu2 w"wButtons + settings.general.fWidth*4, % caption
@@ -1820,10 +1820,10 @@ Leveltracker_ScreencapMenu()
 	Gui, %GUI_name%: Font, norm
 	Loop 5
 	{
-		vars.hwnd.help_tooltips["leveltracker_skilltree-cap ascend"] := hwnd69, index := "0"A_Index, color := (active = -A_Index) ? " cFuchsia" : !FileExist("img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[lab"A_Index "]*") ? " cGray" : "", wButtons := (-A_Index = active) ? 0 : wButtons
-		Gui, %GUI_name%: Add, Text, % "Section xs" (!FileExist("img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[lab"A_Index "]*") ? " " : " Border gLeveltracker_ScreencapMenu2 ") "HWNDhwnd Center w"settings.general.fWidth*3 color, % index
+		vars.hwnd.help_tooltips["leveltracker_skilltree-cap ascend"] := hwnd69, index := "0"A_Index, color := (active = -A_Index) ? " cFuchsia" : !FileExist(vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[lab"A_Index "]*") ? " cGray" : "", wButtons := (-A_Index = active) ? 0 : wButtons
+		Gui, %GUI_name%: Add, Text, % "Section xs" (!FileExist(vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[lab"A_Index "]*") ? " " : " Border gLeveltracker_ScreencapMenu2 ") "HWNDhwnd Center w"settings.general.fWidth*3 color, % index
 		vars.hwnd.leveltracker_screencap["select_-"A_Index] := hwnd, handle .= "|"
-		If FileExist("img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[lab"A_Index "]*")
+		If FileExist(vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[lab"A_Index "]*")
 			vars.hwnd.help_tooltips["leveltracker_skilltree-cap index"handle] := hwnd
 		Gui, %GUI_name%: Add, Text, % "ys x+"settings.general.fWidth/4 " Border gLeveltracker_ScreencapMenu2 HWNDhwnd", % " " Lang_Trans("global_paste") " "
 		vars.hwnd.leveltracker_screencap["paste_-"A_Index] := vars.hwnd.help_tooltips["leveltracker_skilltree-cap paste"handle] := hwnd
@@ -1831,7 +1831,7 @@ Leveltracker_ScreencapMenu()
 		Gui, %GUI_name%: Add, Text, % "ys x+"settings.general.fWidth/4 " Border gLeveltracker_ScreencapMenu2 HWNDhwnd", % " " Lang_Trans("global_snip") " "
 		vars.hwnd.leveltracker_screencap["snip_-"A_Index] := vars.hwnd.help_tooltips["leveltracker_skilltree-cap snip"handle] := hwnd
 		wButtons += (-A_Index = active) ? LLK_ControlGetPos(hwnd, "w") : 0
-		If !FileExist("img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[lab"A_Index "]*")
+		If !FileExist(vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[lab"A_Index "]*")
 			Continue
 		Gui, %GUI_name%: Add, Text, % "ys x+"settings.general.fWidth/4 " Border gLeveltracker_ScreencapMenu2 HWNDhwnd", % " " Lang_Trans("global_show") " "
 		vars.hwnd.leveltracker_screencap["preview_-"A_Index] := vars.hwnd.help_tooltips["leveltracker_skilltree-cap show"handle] := hwnd
@@ -1843,7 +1843,7 @@ Leveltracker_ScreencapMenu()
 		If (active = -A_Index)
 		{
 			check := InStr(active, "-") ? "lab"StrReplace(active, "-") : active
-			Loop, Files, % "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["check "]*"
+			Loop, Files, % vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["check "]*"
 				caption := StrReplace(SubStr(A_LoopFileName, InStr(A_LoopFileName, "]") + (InStr(A_LoopFileName, check "] ") ? 2 : 1)), "."A_LoopFileExt)
 			Gui, %GUI_name%: Font, % "s"settings.general.fSize - 4
 			Gui, %GUI_name%: Add, Edit, % "xs Section r1 cBlack HWNDhwnd gLeveltracker_ScreencapMenu2 w"wButtons + settings.general.fWidth*4, % caption
@@ -1891,8 +1891,8 @@ Leveltracker_ScreencapMenu2(cHWND)
 		If (pBitmap <= 0)
 			Return
 		vars.leveltracker.screencap_active := control
-		FileDelete, % "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["(InStr(control, "-") ? "lab" : "") StrReplace(control, "-") "]*"
-		Gdip_SaveBitmapToFile(pBitmap, "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["(InStr(control, "-") ? "lab" : "") StrReplace(control, "-") "].png", 100)
+		FileDelete, % vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["(InStr(control, "-") ? "lab" : "") StrReplace(control, "-") "]*"
+		Gdip_SaveBitmapToFile(pBitmap, vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["(InStr(control, "-") ? "lab" : "") StrReplace(control, "-") "].png", 100)
 		Gdip_DisposeImage(pBitmap)
 		;SnipGuiClose()
 	}
@@ -1905,7 +1905,7 @@ Leveltracker_ScreencapMenu2(cHWND)
 	{
 		If LLK_Progress(vars.hwnd.leveltracker_screencap["delbar_"control], "LButton")
 		{
-			FileDelete, % "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["(InStr(control, "-") ? "lab" : "") StrReplace(control, "-") "]*"
+			FileDelete, % vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["(InStr(control, "-") ? "lab" : "") StrReplace(control, "-") "]*"
 			vars.leveltracker.screencap_active := (vars.leveltracker.screencap_active = control) ? "" : vars.leveltracker.screencap_active
 		}
 		Else Return
@@ -1914,7 +1914,7 @@ Leveltracker_ScreencapMenu2(cHWND)
 	{
 		If LLK_Progress(vars.hwnd.leveltracker_screencap.delbarall, "LButton")
 		{
-			Loop, Files, % "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[*"
+			Loop, Files, % vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[*"
 				If (SubStr(A_LoopFileName, 1, 1) = "[" && SubStr(A_LoopFileName, 4, 1) = "]" && IsNumber(SubStr(A_LoopFileName, 2, 2)))
 					FileDelete, % A_LoopFilePath
 			vars.leveltracker.screencap_active := !InStr(vars.leveltracker.screencap_active, "-") ? "" : vars.leveltracker.screencap_active
@@ -1943,7 +1943,7 @@ Leveltracker_ScreencapMenu2(cHWND)
 			}
 		GuiControl, +cBlack, % vars.hwnd.leveltracker_screencap.caption
 		GuiControl, movedraw, % vars.hwnd.leveltracker_screencap.caption
-		FileMove, % "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["(InStr(active, "-") ? "lab" : "") StrReplace(active, "-") "]*", % "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["(InStr(active, "-") ? "lab" : "") StrReplace(active, "-") "]"(Blank(caption) ? "" : " ") caption ".*", 1
+		FileMove, % vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["(InStr(active, "-") ? "lab" : "") StrReplace(active, "-") "]*", % vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["(InStr(active, "-") ? "lab" : "") StrReplace(active, "-") "]"(Blank(caption) ? "" : " ") caption ".*", 1
 	}
 	Else If (check = "winbar")
 	{
@@ -2217,7 +2217,7 @@ Leveltracker_PobGemCutting(cHWND := "")
 			settings.leveltracker_gemcutting.fSize := settings.leveltracker.fSize
 		Else settings.leveltracker_gemcutting.fSize += (control = "minus" && fSize > 6 ? -1 : (control = "plus" ? 1 : 0))
 
-		IniWrite, % settings.leveltracker_gemcutting.fSize, % "ini" vars.poe_version "\leveling tracker.ini", gemcutting, font-size
+		IniWrite, % settings.leveltracker_gemcutting.fSize, % vars.iniDir "\leveling tracker.ini", gemcutting, font-size
 	}
 	Else If check
 	{
@@ -2652,13 +2652,13 @@ Leveltracker_PobImport(b64, profile)
 		If !vars.poe_version
 		{
 			object := {"class": class, "ascendancies": ascendancies, "bandit": bandit, "gems": skillsets_final, "trees": trees, "active tree": 1, "vendors": ""}
-			IniWrite, % (settings.leveltracker["guide" profile].info.bandit := bandit), % "ini" vars.poe_version "\leveling guide" profile ".ini", Info, bandit
+			IniWrite, % (settings.leveltracker["guide" profile].info.bandit := bandit), % vars.iniDir "\leveling guide" profile ".ini", Info, bandit
 
 			For key in geartracker_gems
 				gem_dump .= (!gem_dump ? "" : "`n") key "=1"
 			If gem_dump
-				IniWrite, % gem_dump, % "ini" vars.poe_version "\leveling guide" profile ".ini", Tracker - Gems
-			Else IniDelete, % "ini" vars.poe_version "\leveling guide" profile ".ini", Tracker - Gems
+				IniWrite, % gem_dump, % vars.iniDir "\leveling guide" profile ".ini", Tracker - Gems
+			Else IniDelete, % vars.iniDir "\leveling guide" profile ".ini", Tracker - Gems
 
 			For index, array in searchstrings_gems
 				For index, oGems in array
@@ -2675,14 +2675,14 @@ Leveltracker_PobImport(b64, profile)
 				regex_dump .= (!regex_dump ? "" : " `;`;`; ") "^(" regex ")$", regex := ""
 			If regex_dump
 			{
-				IniWrite, % """" regex_dump """", % "ini\search-strings.ini", % "hideout lilly", % "00-PoB gems: slot " (!profile ? "1" : profile)
+				IniWrite, % """" regex_dump """", % vars.iniDir "\search-strings.ini", % "hideout lilly", % "00-PoB gems: slot " (!profile ? "1" : profile)
 				If !vars.searchstrings.list["hideout lilly"]
 				{
-					IniWrite, 0, % "ini\search-strings.ini", % "Searches", % "hideout lilly"
+					IniWrite, 0, % vars.iniDir "\search-strings.ini", % "Searches", % "hideout lilly"
 					vars.searchstrings.list["hideout lilly"] := {}
 				}
 			}
-			Else IniDelete, % "ini\search-strings.ini", % "hideout lilly", % "00-PoB gems: slot " (!profile ? "1" : profile)
+			Else IniDelete, % vars.iniDir "\search-strings.ini", % "hideout lilly", % "00-PoB gems: slot " (!profile ? "1" : profile)
 
 			If vars.searchstrings.list["hideout lilly"]
 				Init_searchstrings()
@@ -2690,8 +2690,8 @@ Leveltracker_PobImport(b64, profile)
 		Else object := {"class": class, "ascendancies": ascendancies, "gems": skillsets_final, "trees": trees, "active tree": 1}
 
 		For key, val in object
-			IniWrite, % """" (IsObject(val) ? json.dump(val) : val) """", % "ini" vars.poe_version "\leveling guide" profile ".ini", PoB, % key
-		IniDelete, % "ini" vars.poe_version "\leveling guide" profile ".ini", PoB, active skillsets
+			IniWrite, % """" (IsObject(val) ? json.dump(val) : val) """", % vars.iniDir "\leveling guide" profile ".ini", PoB, % key
+		IniDelete, % vars.iniDir "\leveling guide" profile ".ini", PoB, active skillsets
 		Return object
 	}
 }
@@ -2736,7 +2736,7 @@ Leveltracker_PobSkilltree(mode := "", ByRef failed_versions := "")
 		If Blank(color_pick)
 			Return
 		color_pick := (color_pick = "800080") ? "810081" : color_pick
-		IniWrite, % """" (settings.leveltracker["pobtree_color" control] := color_pick) """", % "ini" vars.poe_version "\leveling tracker.ini", settings, % "pob-tree color " (control = 1 ? "spec" : "unspec")
+		IniWrite, % """" (settings.leveltracker["pobtree_color" control] := color_pick) """", % vars.iniDir "\leveling tracker.ini", settings, % "pob-tree color " (control = 1 ? "spec" : "unspec")
 		For key, pBrush in brush
 			Gdip_DeleteBrush(pBrush)
 		For key, pPen in pen
@@ -2750,7 +2750,7 @@ Leveltracker_PobSkilltree(mode := "", ByRef failed_versions := "")
 		For key, pPen in pen
 			Gdip_DeletePen(pPen)
 		angles := ""
-		IniWrite, % (settings.leveltracker.pobtree_opacity := LLK_ControlGet(mode)), % "ini" vars.poe_version "\leveling tracker.ini", settings, % "pob-tree opacity"
+		IniWrite, % (settings.leveltracker.pobtree_opacity := LLK_ControlGet(mode)), % vars.iniDir "\leveling tracker.ini", settings, % "pob-tree opacity"
 	}
 	Else If !Blank(check)
 	{
@@ -2822,7 +2822,7 @@ Leveltracker_PobSkilltree(mode := "", ByRef failed_versions := "")
 	wait := 1
 	profile := settings.leveltracker.profile, active := vars.leveltracker["PoB" profile]["active tree"]
 	If (active > vars.leveltracker["PoB" profile].trees.Count())
-		IniWrite, % (active := vars.leveltracker["PoB" profile]["active tree"] := 1), % "ini" vars.poe_version "\leveling guide" profile ".ini", PoB, active tree
+		IniWrite, % (active := vars.leveltracker["PoB" profile]["active tree"] := 1), % vars.iniDir "\leveling guide" profile ".ini", PoB, active tree
 	version := vars.leveltracker["PoB" profile].trees[active].version
 	scale := "0." (StrLen(vars.client.h) < 4 ? "0" : "") vars.client.h
 
@@ -2839,9 +2839,9 @@ Leveltracker_PobSkilltree(mode := "", ByRef failed_versions := "")
 	Else If mode && InStr("prev, next", mode)
 	{
 		If (mode = "prev") && (active > 1)
-			IniWrite, % (active := vars.leveltracker["PoB" profile]["active tree"] -= 1), % "ini" vars.poe_version "\leveling guide" profile ".ini", PoB, active tree
+			IniWrite, % (active := vars.leveltracker["PoB" profile]["active tree"] -= 1), % vars.iniDir "\leveling guide" profile ".ini", PoB, active tree
 		Else If (mode = "next") && (vars.leveltracker["PoB" profile].trees.Count() > active)
-			IniWrite, % (active := vars.leveltracker["PoB" profile]["active tree"] += 1), % "ini" vars.poe_version "\leveling guide" profile ".ini", PoB, active tree
+			IniWrite, % (active := vars.leveltracker["PoB" profile]["active tree"] += 1), % vars.iniDir "\leveling guide" profile ".ini", PoB, active tree
 		Else LLK_ToolTip(Lang_Trans("lvltracker_endreached"), 1,,,, "Yellow")
 		reset_pos := 1
 	}
@@ -3329,7 +3329,7 @@ Leveltracker_ProgressReset(profile := "")
 	local
 	global vars, settings
 
-	IniWrite, 0, % "ini" vars.poe_version "\leveling guide" profile ".ini", Progress, pages
+	IniWrite, 0, % vars.iniDir "\leveling guide" profile ".ini", Progress, pages
 	If !(custom := settings.leveltracker["guide" profile].info.custom) ;if the guide is not custom, reload the default guide in case it has been updated since last used
 		Leveltracker_GuideEditor("default#" profile)
 
@@ -3369,7 +3369,7 @@ Leveltracker_ScreencapPaste(index)
 				Return
 		}
 		Loop, Parse, Clipboard, `n, `r
-			FileCopy, % A_LoopField, % "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["(index + A_Index - 1 < 10 ? "0" : "") index + A_Index - 1 "].*", 1
+			FileCopy, % A_LoopField, % vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["(index + A_Index - 1 < 10 ? "0" : "") index + A_Index - 1 "].*", 1
 	}
 	Else
 	{
@@ -3379,7 +3379,7 @@ Leveltracker_ScreencapPaste(index)
 			LLK_ToolTip(Lang_Trans("global_imageinvalid"), 1.5,,,, "red")
 			Return
 		}
-		Gdip_SaveBitmapToFile(pBitmap, "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["(InStr(index, "-") ? "lab" : "") StrReplace(index, "-") "].png", 100)
+		Gdip_SaveBitmapToFile(pBitmap, vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["(InStr(index, "-") ? "lab" : "") StrReplace(index, "-") "].png", 100)
 		Gdip_DisposeImage(pBitmap)
 	}
 	Return 1
@@ -3392,11 +3392,11 @@ Leveltracker_Skilltree(index := 0)
 	static toggle := 0
 
 	skilltree := vars.leveltracker.skilltree ;short-cut variable
-	If !IsNumber(skilltree.active) || !FileExist("img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["skilltree.active "]*")
+	If !IsNumber(skilltree.active) || !FileExist(vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["skilltree.active "]*")
 		skilltree.active := "00"
 	index := index ? index : skilltree.active, skilltree.files := [], skilltree.files_lab := []
 
-	Loop, Files, % "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[*]*"
+	Loop, Files, % vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[*]*"
 	{
 		If (SubStr(A_LoopFileName, 1, 4) = "[lab")
 			skilltree.files_lab.Push(SubStr(A_LoopFileName, 1, 5))
@@ -3416,7 +3416,7 @@ Leveltracker_Skilltree(index := 0)
 		hwnd_old := vars.hwnd.leveltracker_skilltree.main, hwnd_old1 := vars.hwnd.leveltracker_skilltree.labs
 		vars.hwnd.leveltracker_skilltree := {"main": leveltracker_skilltree}, count := 0
 
-		Loop, Files, % "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[*]*"
+		Loop, Files, % vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[*]*"
 		{
 			If InStr(A_LoopFileName, "[lab") && !InStr(index, "lab")
 				Continue
@@ -3448,7 +3448,7 @@ Leveltracker_Skilltree(index := 0)
 			Gui, %GUI_name_labs%: Margin, 0, 0
 			Gui, %GUI_name_labs%: Color, Black
 			vars.hwnd.leveltracker_skilltree.labs := leveltracker_skilltree_labs
-			Loop, Files, % "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[lab*]*"
+			Loop, Files, % vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[lab*]*"
 			{
 				parse := SubStr(A_LoopFileName, InStr(A_LoopFileName, "[lab") + 4, 1)
 				Gui, %GUI_name_labs%: Add, Picture, % (A_Index = 1 ? "Section" : "xs") " BackgroundTrans w"vars.monitor.h//25 " h-1 HWNDhwnd", % "img\GUI\lab"parse ".png"
@@ -3486,7 +3486,7 @@ Leveltracker_SkilltreeHover()
 		If !Blank(vars.leveltracker.skilltree.active1) && ((check := vars.leveltracker.skilltree.active1) != vars.leveltracker.skilltree.active)
 		{
 			check := (check < 10 ? "0" : "") . check
-			If !FileExist("img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["check "]*")
+			If !FileExist(vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\["check "]*")
 			{
 				WinGetPos, x, y, w, h, % "ahk_id "vars.hwnd.leveltracker_skilltree.main
 				LLK_ToolTip(Lang_Trans("lvltracker_endreached"),, x, y,, "yellow")
@@ -3510,7 +3510,7 @@ Leveltracker_SkilltreeHover()
 	LLK_Overlay(vars.hwnd.leveltracker_skilltree.lab, "destroy"), vars.leveltracker.skilltree.active1 := ""
 	If !Blank(check)
 	{
-		IniWrite, % (skilltree.active := check), % "ini" vars.poe_version "\leveling tracker.ini", settings, % "last skilltree-image" settings.leveltracker.profile
+		IniWrite, % (skilltree.active := check), % vars.iniDir "\leveling tracker.ini", settings, % "last skilltree-image" settings.leveltracker.profile
 		SetTimer, Leveltracker_Skilltree, -100
 		Return 0
 	}
@@ -3530,7 +3530,7 @@ Leveltracker_SkilltreeLab(file)
 	Gui, %GUI_name%: Font, % "s"settings.general.fSize " cWhite", % vars.system.font
 	hwnd_old := vars.hwnd.leveltracker_skilltree.lab, vars.hwnd.leveltracker_skilltree.lab := leveltracker_skilltree_lab
 
-	Loop, Files, % "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[lab*]*"
+	Loop, Files, % vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile (vars.poe_version ? "\PoE 2" : "") "\[lab*]*"
 		If (SubStr(A_LoopFileName, 2, 4) = file)
 			image := A_LoopFilePath, caption := SubStr(StrReplace(A_LoopFileName, "."A_LoopFileExt), InStr(A_LoopFileName, "]") + 1), caption := StrReplace(StrReplace(caption, " ",,, 1), "&", "&&")
 	Gui, %GUI_name%: Add, Picture, % "Section BackgroundTrans Border", % image
@@ -3617,10 +3617,10 @@ Leveltracker_Timer(mode := "")
 			If LLK_Progress(vars.hwnd.leveltracker.reset_bar, "RButton")
 			{
 				Leveltracker_ProgressReset(settings.leveltracker.profile)
-				IniWrite, % "", % "ini" vars.poe_version "\leveling tracker.ini", % "current run" settings.leveltracker.profile, name
-				IniWrite, 0, % "ini" vars.poe_version "\leveling tracker.ini", % "current run" settings.leveltracker.profile, time
+				IniWrite, % "", % vars.iniDir "\leveling tracker.ini", % "current run" settings.leveltracker.profile, name
+				IniWrite, 0, % vars.iniDir "\leveling tracker.ini", % "current run" settings.leveltracker.profile, time
 				Loop, % vars.poe_version ? 6 : 10
-					IniWrite, % "", % "ini" vars.poe_version "\leveling tracker.ini", % "current run" settings.leveltracker.profile, act %A_Index%
+					IniWrite, % "", % vars.iniDir "\leveling tracker.ini", % "current run" settings.leveltracker.profile, act %A_Index%
 				vars.leveltracker.Delete("timer")
 				Init_leveltracker(), Leveltracker_Progress(1)
 				Return
@@ -3634,7 +3634,7 @@ Leveltracker_Timer(mode := "")
 				FormatTime, date,, ShortDate
 				FormatTime, time,, Time
 				timer.name := date ", " time
-				IniWrite, % """" timer.name """", % "ini" vars.poe_version "\leveling tracker.ini", % "current run" settings.leveltracker.profile, name
+				IniWrite, % """" timer.name """", % vars.iniDir "\leveling tracker.ini", % "current run" settings.leveltracker.profile, name
 				new_run := 1
 			}
 			LLK_ToolTip(new_run ? Lang_Trans("lvltracker_timermessage", 1) : (timer.pause != 0) ? Lang_Trans("lvltracker_timermessage", 2) : Lang_Trans("lvltracker_timermessage", 3),, vars.leveltracker.coords.x1 + vars.leveltracker.coords.w / 2, yTooltip,, "lime",,,, 1)
@@ -3661,12 +3661,12 @@ Leveltracker_Timer(mode := "")
 		timer.current_split += (timer.current_act = 11) ? 0 : 1, timer.pause := (timer.current_act = 11) ? 1 : 0
 		If vars.log.act && (timer.current_act + 1 = vars.log.act) ;player enters the next act: save previous act's time, add it to total time, then reset it
 		{
-			IniWrite, % timer.current_split, % "ini" vars.poe_version "\leveling tracker.ini", % "current run" settings.leveltracker.profile, % "act "timer.current_act
+			IniWrite, % timer.current_split, % vars.iniDir "\leveling tracker.ini", % "current run" settings.leveltracker.profile, % "act "timer.current_act
 			If !InStr(timer.name, ",") && (timer.current_act = 1)
 			{
 				FormatTime, date,, ShortDate
 				FormatTime, time,, Time
-				IniWrite, % """" (timer.name := date ", " time) """", % "ini" vars.poe_version "\leveling tracker.ini", % "current run" settings.leveltracker.profile, name
+				IniWrite, % """" (timer.name := date ", " time) """", % vars.iniDir "\leveling tracker.ini", % "current run" settings.leveltracker.profile, name
 				timer.late_start := 1
 			}
 			If InStr(timer.name, ",")
@@ -3675,12 +3675,12 @@ Leveltracker_Timer(mode := "")
 			timer.current_split := (timer.current_act = 11) ? timer.current_split : 0
 			act := (timer.current_act = 11 ? (vars.poe_version ? 6 : 10) : timer.current_act), act := vars.leveltracker.acts[act]
 			GuiControl, Text, % vars.hwnd.leveltracker.timer_button, % act
-			IniWrite, % timer.current_split, % "ini" vars.poe_version "\leveling tracker.ini", % "current run" settings.leveltracker.profile, time
+			IniWrite, % timer.current_split, % vars.iniDir "\leveling tracker.ini", % "current run" settings.leveltracker.profile, time
 			If (timer.current_act = 11)
 				Leveltracker_Progress(1)
 		}
 		Else If timer.current_split && !Mod(timer.current_split, 60) && (timer.current_split != timer.current_split0) ;save current time every minute as backup for potential crashes
-			IniWrite, % (timer.current_split0 := timer.current_split), % "ini" vars.poe_version "\leveling tracker.ini", % "current run" settings.leveltracker.profile, time
+			IniWrite, % (timer.current_split0 := timer.current_split), % vars.iniDir "\leveling tracker.ini", % "current run" settings.leveltracker.profile, time
 		If !vars.leveltracker.wait ;update the timer every cycle
 		{
 			GuiControl, Text, % vars.hwnd.leveltracker.timer_total, % FormatSeconds(timer.total_time + (timer.current_act = 11 ? 0 : timer.current_split), 0)

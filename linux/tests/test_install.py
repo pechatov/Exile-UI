@@ -30,6 +30,10 @@ class RestoreTests(unittest.TestCase):
         self.assertIn("limit 3 cur=3", (app / "ini 2/stash-ninja.ini").read_text("utf-16"))
         hotkeys = Path("ini 2/hotkeys.ini")
         install.write_ini(app / hotkeys, "[hotkeys]\nomni-hotkey=F9\n")
+        profiles = Path("ini 2/profiles")
+        install.write_ini(app / profiles / "selection.ini", "[profiles]\nactive=p1\n")
+        install.write_ini(app / profiles / "p1/config.ini", "[features]\nenable map tracker=0\n")
+        install.write_ini(app / profiles / "p1/map tracker.ini", "[settings]\nx-coordinate=52\n")
         (app / "exports").mkdir()
         (app / "exports/custom.txt").write_text("keep")
         (app / "obsolete.ahk").touch()
@@ -38,6 +42,8 @@ class RestoreTests(unittest.TestCase):
         install.preserve(app, self.stage)
         install.presets(self.stage)
         self.assertEqual((app / hotkeys).read_bytes(), (self.stage / hotkeys).read_bytes())
+        for path in ("selection.ini", "p1/config.ini", "p1/map tracker.ini"):
+            self.assertEqual((app / profiles / path).read_bytes(), (self.stage / profiles / path).read_bytes())
         self.assertTrue((self.stage / "exports/custom.txt").exists())
         self.assertFalse((self.stage / "obsolete.ahk").exists())
 
@@ -55,8 +61,13 @@ class RestoreTests(unittest.TestCase):
             install.campaign(self.stage)
             self.assertEqual(guide.read_text("utf-16"), text)
         install.write_ini(guide, original)
+        profile = self.stage / "ini 2/profiles/p1"
+        install.write_ini(profile / "config.ini", "[ui profile]\nname=Campaign\n")
+        install.write_ini(profile / guide.name, original.replace("pages=11", "pages=4"))
         install.campaign(self.stage)
         self.assertEqual(guide.read_text("utf-16"), original.replace(install.guide_lines(old), install.guide_lines(new)))
+        self.assertEqual((profile / guide.name).read_text("utf-16"),
+                         guide.read_text("utf-16").replace("pages=11", "pages=4"))
 
     def test_incomplete_guide_aborts(self):
         path = self.stage / install.GUIDE

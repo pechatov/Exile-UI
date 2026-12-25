@@ -3,10 +3,10 @@
 	local
 	global vars, settings, json
 
-	If !FileExist("ini" vars.poe_version "\qol tools.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\qol tools.ini", settings
+	If !FileExist(vars.iniDir "\qol tools.ini")
+		IniWrite, % "", % vars.iniDir "\qol tools.ini", settings
 
-	ini := IniBatchRead("ini" vars.poe_version "\qol tools.ini")
+	ini := IniBatchRead(vars.iniDir "\qol tools.ini")
 	settings.qol := {"alarm": !Blank(check := ini.features.alarm) ? check : 0
 		, "notepad": !Blank(check1 := ini.features.notepad) ? check1 : 0
 		, "lab": (settings.general.lang_client = "unknown") ? 0 : !Blank(check2 := ini.features.lab) ? check2 : 0
@@ -22,9 +22,9 @@
 			dump := ""
 			For k, v in val
 				dump .= (dump ? "`n" : "") . StrReplace(k, "enable ") "=" (InStr(k, "-color") ? """" v """" : v)
-			IniWrite, % dump, % "ini" vars.poe_version "\notifications.ini", % key
+			IniWrite, % dump, % vars.iniDir "\notifications.ini", % key
 		}
-		IniDelete, % "ini" vars.poe_version "\qol tools.ini", mapevents
+		IniDelete, % vars.iniDir "\qol tools.ini", mapevents
 	}
 
 	settings.alarm := {"fSize": !Blank(check := ini.alarm["font-size"]) ? check : settings.general.fSize}
@@ -132,7 +132,7 @@ Alarm(hotkey := 1, cHWND := "", mode := "")
 			vars.alarm.timers.Delete(check)
 		vars.alarm.timers[time] := input1, x := y := w := h := ""
 		If !Blank(input1)
-			IniWrite, % """[" StrReplace(time, "|") ",""" (vars.alarm.defaults[input1] := (!input ? "" : input)) """]""", % "ini" vars.poe_version "\qol tools.ini", alarm - timers, % input1
+			IniWrite, % """[" StrReplace(time, "|") ",""" (vars.alarm.defaults[input1] := (!input ? "" : input)) """]""", % vars.iniDir "\qol tools.ini", alarm - timers, % input1
 		Gui, alarm_set: Destroy
 		vars.hwnd.alarm.alarm_set := ""
 		WinActivate, ahk_group poe_window
@@ -163,8 +163,8 @@ Alarm(hotkey := 1, cHWND := "", mode := "")
 			If transform
 			{
 				settings.alarm.xPos := (Blank(x) ? "center" : x), settings.alarm.yPos := (Blank(y) ? "center" : y)
-				IniWrite, % settings.alarm.xPos, % "ini" vars.poe_version "\qol tools.ini", alarm, x-coordinate
-				IniWrite, % settings.alarm.yPos, % "ini" vars.poe_version "\qol tools.ini", alarm, y-coordinate
+				IniWrite, % settings.alarm.xPos, % vars.iniDir "\qol tools.ini", alarm, x-coordinate
+				IniWrite, % settings.alarm.yPos, % vars.iniDir "\qol tools.ini", alarm, y-coordinate
 			}
 			vars.alarm.drag := 0
 			Return
@@ -223,7 +223,7 @@ Alarm(hotkey := 1, cHWND := "", mode := "")
 			{
 				pCheck := LLK_HasVal(vars.alarm.timers, control)
 				vars.alarm.timers.Delete(pCheck), vars.alarm.defaults.Delete(pCheck)
-				IniDelete, % "ini" vars.poe_version "\qol tools.ini", alarm - timers, % control
+				IniDelete, % vars.iniDir "\qol tools.ini", alarm - timers, % control
 				KeyWait, RButton
 			}
 			Else
@@ -243,7 +243,7 @@ Alarm(hotkey := 1, cHWND := "", mode := "")
 				{
 					vars.alarm.timers.Delete(pCheck)
 					vars.alarm.timers["xyz|" control] := control
-					IniWrite, % """[0,""" (vars.alarm.defaults[control] ? vars.alarm.defaults[control] : "") """]""", % "ini" vars.poe_version "\qol tools.ini", alarm - timers, % control
+					IniWrite, % """[0,""" (vars.alarm.defaults[control] ? vars.alarm.defaults[control] : "") """]""", % vars.iniDir "\qol tools.ini", alarm - timers, % control
 				}
 				Else vars.alarm.timers.Delete(control), vars.alarm.single_use.Delete(control)
 			}
@@ -267,7 +267,7 @@ Alarm(hotkey := 1, cHWND := "", mode := "")
 					If (SubStr(control, 0) != "|")
 					{
 						vars.alarm.timers[time] := control
-						IniWrite, % "", % "ini" vars.poe_version "\qol tools.ini", alarm - timers, % control
+						IniWrite, % "", % vars.iniDir "\qol tools.ini", alarm - timers, % control
 					}
 					Else vars.alarm.timers[time] := ""
 				}
@@ -284,7 +284,7 @@ Alarm(hotkey := 1, cHWND := "", mode := "")
 		Else If (check = "orientation")
 		{
 			settings.alarm.orientation := (settings.alarm.orientation = "horizontal") ? "vertical" : "horizontal"
-			IniWrite, % settings.alarm.orientation, % "ini" vars.poe_version "\qol tools.ini", alarm, orientation
+			IniWrite, % settings.alarm.orientation, % vars.iniDir "\qol tools.ini", alarm, orientation
 			Alarm()
 		}
 		Else LLK_ToolTip("no action")
@@ -693,9 +693,9 @@ Notepad(cHWND := "", hotkey := "", color := 0)
 		While !Blank(check_text) && InStr(" `n", SubStr(check_text, 0))
 			check_text := SubStr(check_text, 1, -1)
 		check_text := StrReplace(check_text, "`n", "(n)")
-		If (check_text != LLK_IniRead("ini" vars.poe_version "\qol tools.ini", "notepad", vars.notepad.selected_entry))
+		If (check_text != LLK_IniRead(vars.iniDir "\qol tools.ini", "notepad", vars.notepad.selected_entry))
 		{
-			IniWrite, % """" check_text """", % "ini" vars.poe_version "\qol tools.ini", notepad, % vars.notepad.selected_entry
+			IniWrite, % """" check_text """", % vars.iniDir "\qol tools.ini", notepad, % vars.notepad.selected_entry
 			vars.notepad.entries[vars.notepad.selected_entry] := StrReplace(check_text, "(n)", "`n")
 			If vars.hwnd.notepad_widgets.HasKey(vars.notepad.selected_entry)
 				Notepad_Widget(vars.notepad.selected_entry, 5, color)
@@ -761,7 +761,7 @@ Notepad(cHWND := "", hotkey := "", color := 0)
 		If (vars.system.click = 1) && Blank(rgb_picked)
 			Return
 		Else vars.notepad.settings[control][index] := (vars.system.click = 1) ? rgb_picked : ""
-		IniWrite, % (vars.notepad.settings[control].1 = settings.notepad.color ? "" : vars.notepad.settings[control].1) "|" (vars.notepad.settings[control].2 = settings.notepad.color1 ? "" : vars.notepad.settings[control].2), % "ini" vars.poe_version "\qol tools.ini", notepad tab settings, % control
+		IniWrite, % (vars.notepad.settings[control].1 = settings.notepad.color ? "" : vars.notepad.settings[control].1) "|" (vars.notepad.settings[control].2 = settings.notepad.color1 ? "" : vars.notepad.settings[control].2), % vars.iniDir "\qol tools.ini", notepad tab settings, % control
 		Notepad("save"), refresh_widget := vars.hwnd.notepad_widgets.HasKey(control) ? 1 : 0
 	}
 	Else If (A_Gui = "notepad_reminder")
@@ -804,7 +804,7 @@ Notepad(cHWND := "", hotkey := "", color := 0)
 	}
 	Else If (check = "add")
 	{
-		name := LLK_ControlGet(vars.hwnd.notepad.name), ini := LLK_IniRead("ini" vars.poe_version "\qol tools.ini", "notepad")
+		name := LLK_ControlGet(vars.hwnd.notepad.name), ini := LLK_IniRead(vars.iniDir "\qol tools.ini", "notepad")
 		While (SubStr(name, 1, 1) = " ")
 			name := SubStr(name, 2)
 		While (SubStr(name, 0) = " ")
@@ -820,7 +820,7 @@ Notepad(cHWND := "", hotkey := "", color := 0)
 			Return
 		}
 		Notepad("save"), vars.notepad.selected_entry := name
-		IniWrite, % "", % "ini" vars.poe_version "\qol tools.ini", notepad, % name
+		IniWrite, % "", % vars.iniDir "\qol tools.ini", notepad, % name
 	}
 	Else If InStr(check, "select_")
 	{
@@ -837,8 +837,8 @@ Notepad(cHWND := "", hotkey := "", color := 0)
 		{
 			If LLK_Progress(vars.hwnd.notepad["delbar_"control], "RButton")
 			{
-				IniDelete, % "ini" vars.poe_version "\qol tools.ini", notepad, % control
-				IniDelete, % "ini" vars.poe_version "\qol tools.ini", notepad tab settings, % control
+				IniDelete, % vars.iniDir "\qol tools.ini", notepad, % control
+				IniDelete, % vars.iniDir "\qol tools.ini", notepad tab settings, % control
 				vars.notepad.selected_entry := (control = vars.notepad.selected_entry) ? "" : vars.notepad.selected_entry
 				If vars.hwnd.notepad_widgets.HasKey(control)
 					LLK_Overlay(vars.hwnd.notepad_widgets[control], "destroy"), vars.hwnd.notepad_widgets.Delete(control)
@@ -951,7 +951,7 @@ Notepad_Reload()
 	static skip := ["font-color", "font-size", "button-offset", "x-coordinate button", "y-coordinate button", "transparency", "x-coordinate quicknote", "y-coordinate quicknote", "background color"]
 
 	vars.notepad.entries := {"notepad_reminder_feature": vars.notepad.entries.notepad_reminder_feature}, vars.notepad.settings := {}
-	ini := IniBatchRead("ini" vars.poe_version "\qol tools.ini", "notepad"), ini1 := IniBatchRead("ini" vars.poe_version "\qol tools.ini", "notepad tab settings")
+	ini := IniBatchRead(vars.iniDir "\qol tools.ini", "notepad"), ini1 := IniBatchRead(vars.iniDir "\qol tools.ini", "notepad tab settings")
 	For key, val in ini.notepad
 	{
 		val := StrReplace(val, "(n)", "`n")
@@ -1092,8 +1092,8 @@ Notepad_Widget(tab, mode := 0, color := 0)
 	If longpress && (tab = "notepad_reminder_feature") && !Blank(y)
 	{
 		settings.notepad.xQuickNote := x, settings.notepad.yQuickNote := y
-		IniWrite, % x, % "ini" vars.poe_version "\qol tools.ini", notepad, x-coordinate quicknote
-		IniWrite, % y, % "ini" vars.poe_version "\qol tools.ini", notepad, y-coordinate quicknote
+		IniWrite, % x, % vars.iniDir "\qol tools.ini", notepad, x-coordinate quicknote
+		IniWrite, % y, % vars.iniDir "\qol tools.ini", notepad, y-coordinate quicknote
 	}
 
 	If !vars.notepad.toggle && (tab != "notepad_reminder_feature")

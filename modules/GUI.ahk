@@ -334,7 +334,7 @@ Gui_HelpToolTip(HWND_key)
 	If (control = "leveltracker profile select")
 	{
 		profile := LLK_HasVal(vars.hwnd.settings, vars.general.cMouse), profile := SubStr(profile, 8, 1)
-		profile := (IsNumber(profile) ? profile : ""), ini := IniBatchRead("ini" vars.poe_version "\leveling guide" profile ".ini", "info")
+		profile := (IsNumber(profile) ? profile : ""), ini := IniBatchRead(vars.iniDir "\leveling guide" profile ".ini", "info")
 		If (name := ini.info.name) || (character := ini.info.character)
 			target_array.InsertAt(1, Trim(ini.info.character ":`n" name, "`n:") "(/underline)(/bold)")
 	}

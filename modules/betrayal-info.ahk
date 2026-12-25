@@ -6,7 +6,7 @@
 	If vars.poe_version
 		Return
 
-	ini := IniBatchRead("ini" vars.poe_version "\betrayal info.ini")
+	ini := IniBatchRead(vars.iniDir "\betrayal info.ini")
 	settings.betrayal := {}, file := FileExist("data\" settings.general.lang_client "\Betrayal.json") ? settings.general.lang_client : "english"
 	settings.betrayal.fSize := !Blank(check := ini.settings["font-size"]) ? check : settings.general.fSize
 	LLK_FontDimensions(settings.betrayal.fSize, font_height, font_width), settings.betrayal.fHeight := font_height, settings.betrayal.fWidth := font_width
@@ -31,15 +31,15 @@
 		vars.betrayal.divisions_localized[Lang_Trans("betrayal_" key, 2)] := key
 	vars.betrayal.divisions.list := ["transportation", "fortification", "research", "intervention"]
 
-	If !FileExist("ini" vars.poe_version "\betrayal info.ini")
+	If !FileExist(vars.iniDir "\betrayal info.ini")
 	{
-		IniWrite, % settings.general.fSize, % "ini" vars.poe_version "\betrayal info.ini", Settings, font-size
+		IniWrite, % settings.general.fSize, % vars.iniDir "\betrayal info.ini", Settings, font-size
 		For member in vars.betrayal.members
-			IniWrite, transportation=0`nfortification=0`nresearch=0`nintervention=0, % "ini" vars.poe_version "\betrayal info.ini", % member
+			IniWrite, transportation=0`nfortification=0`nresearch=0`nintervention=0, % vars.iniDir "\betrayal info.ini", % member
 	}
 	If !LLK_HasKey(ini, "- ruthless", 1,,, 1)
 		For member in vars.betrayal.members
-			IniWrite, transportation=0`nfortification=0`nresearch=0`nintervention=0, % "ini" vars.poe_version "\betrayal info.ini", % member " - ruthless"
+			IniWrite, transportation=0`nfortification=0`nresearch=0`nintervention=0, % vars.iniDir "\betrayal info.ini", % member " - ruthless"
 
 	For member in vars.betrayal.members
 	{
@@ -85,7 +85,7 @@ Betrayal_Calibrate(cHWND := "")
 		If vars.pics.betrayal_checks[selection]
 			DeleteObject(vars.pics.betrayal_checks[selection])
 		vars.pics.betrayal_checks[selection] := Gdip_CreateHBITMAPFromBitmap(pBetrayal, 0)
-		Gdip_SaveBitmapToFile(pBetrayal, "img\Recognition (" vars.client.h "p)\Betrayal\" selection ".bmp", 100)
+		Gdip_SaveBitmapToFile(pBetrayal, vars.profileRoot "img\Recognition (" vars.client.h "p)\Betrayal\" selection ".bmp", 100)
 	}
 	Else
 	{
@@ -284,7 +284,7 @@ Betrayal_Rank(hotkey)
 		GuiControl, movedraw, % vars.hwnd.betrayal_info[division "_"]
 
 		vars.betrayal.members[vars.hwnd.betrayal_info.active].ranks[division] := rank
-		IniWrite, % rank, ini\betrayal info.ini, % vars.hwnd.betrayal_info.active (settings.betrayal.ruthless ? " - ruthless" : ""), % division
+		IniWrite, % rank, % vars.iniDir "\betrayal info.ini", % vars.hwnd.betrayal_info.active (settings.betrayal.ruthless ? " - ruthless" : ""), % division
 		Betrayal_RefreshRanks()
 		If !WinActive("ahk_id " vars.hwnd.settings.main)
 			Betrayal_Prioview()
@@ -316,11 +316,11 @@ Betrayal_Search(hotkey)
 	global vars, settings
 
 	prioview := 1, removed := [], delay := ["", 0]
-	Loop, Files, % "img\Recognition ("vars.client.h "p)\Betrayal\*.bmp" ;delete any non-Betrayal or unintentionally saved files to prevent unnecessary scanning
+	Loop, Files, % vars.profileRoot "img\Recognition ("vars.client.h "p)\Betrayal\*.bmp" ;delete any non-Betrayal or unintentionally saved files to prevent unnecessary scanning
 	{
 		parse := SubStr(A_LoopFileName, 1, InStr(A_LoopFileName, ".") - 1)
 		If (parse = "") || !vars.betrayal.members.HasKey(parse) && !vars.betrayal.divisions.HasKey(parse)
-			FileDelete, % "img\Recognition (" vars.client.h "p)\Betrayal\"parse ".bmp"
+			FileDelete, % vars.profileRoot "img\Recognition (" vars.client.h "p)\Betrayal\"parse ".bmp"
 	}
 
 	Betrayal_Prioview(), vars.betrayal.rbutton := 0
@@ -329,7 +329,7 @@ Betrayal_Search(hotkey)
 	xPrev := vars.general.xMouse, yPrev := vars.general.yMouse ;mouse-position at the start of this loop
 	pHaystack := Gdip_BitmapFromHWND(vars.hwnd.poe_client, 1)
 
-	Loop, Files, % "img\Recognition ("vars.client.h "p)\Betrayal\*.bmp"
+	Loop, Files, % vars.profileRoot "img\Recognition ("vars.client.h "p)\Betrayal\*.bmp"
 	{
 		parse := SubStr(A_LoopFileName, 1, InStr(A_LoopFileName, ".") - 1)
 		If vars.betrayal.divisions.HasKey(parse) ;skip divisions and recently unassigned members
@@ -365,11 +365,11 @@ Betrayal_Search(hotkey)
 	{
 		For key, division in vars.betrayal.divisions.list ;scan the division
 		{
-			If !FileExist("img\Recognition ("vars.client.h "p)\Betrayal\"division ".bmp")
+			If !FileExist(vars.profileRoot "img\Recognition ("vars.client.h "p)\Betrayal\"division ".bmp")
 				continue
 
 			If !vars.pics.betrayal_checks[division]
-				vars.pics.betrayal_checks[division] := LLK_ImageCache("img\Recognition (" vars.client.h "p)\Betrayal\" division ".bmp")
+				vars.pics.betrayal_checks[division] := LLK_ImageCache(vars.profileRoot "img\Recognition (" vars.client.h "p)\Betrayal\" division ".bmp")
 			pNeedle := Gdip_CreateBitmapFromHBITMAP(vars.pics.betrayal_checks[division])
 			width := Gdip_GetImageWidth(pNeedle), result := Gdip_ImageSearch(pHaystack, pNeedle, LIST, x1, y1, x2, y2, vars.imagesearch.variation + 20,, 1, 1)
 			Gdip_DisposeImage(pNeedle)

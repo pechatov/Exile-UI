@@ -6,12 +6,12 @@
 	If !vars.poe_version
 		Return
 
-	If !FileExist("ini" vars.poe_version "\statlas.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\statlas.ini", settings
+	If !FileExist(vars.iniDir "\statlas.ini")
+		IniWrite, % "", % vars.iniDir "\statlas.ini", settings
 	If !IsObject(settings.statlas)
 		settings.statlas := {}
 
-	ini := IniBatchRead("ini" vars.poe_version "\statlas.ini")
+	ini := IniBatchRead(vars.iniDir "\statlas.ini")
 	settings.statlas.fSize := !Blank(check := ini.settings["font-size"]) ? check : settings.general.fSize
 	settings.statlas.tier := settings.statlas.tier0 := !Blank(check := ini.settings["filter tier"]) ? check : 15
 	settings.statlas.maptracker := !Blank(check := ini.settings["include map-tracker data"]) ? check : (settings.features.maptracker ? 1 : 0)

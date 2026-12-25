@@ -3,11 +3,11 @@
 	local
 	global vars, settings, json
 
-	If FileExist("ini" vars.poe_version "\exchange.ini") ;delete file with incorrect/placeholder name
-		FileDelete, % "ini" vars.poe_version "\exchange.ini"
+	If FileExist(vars.iniDir "\exchange.ini") ;delete file with incorrect/placeholder name
+		FileDelete, % vars.iniDir "\exchange.ini"
 
-	If !FileExist("ini" vars.poe_version "\vaal street.ini")
-		IniWrite, % "", % "ini" vars.poe_version "\vaal street.ini", settings
+	If !FileExist(vars.iniDir "\vaal street.ini")
+		IniWrite, % "", % vars.iniDir "\vaal street.ini", settings
 
 	If !IsObject(vars.exchange)
 		vars.exchange := {"date": 0, "inventory": 0, "multiplier": 1, "ratio_lock": 0, "transactions": {}}, vars.pics.exchange := {}, vars.pics.exchange_trades := {}
@@ -17,7 +17,7 @@
 	If !IsObject(settings.async)
 		settings.async := {}
 
-	ini := IniBatchRead("ini" vars.poe_version "\vaal street.ini")
+	ini := IniBatchRead(vars.iniDir "\vaal street.ini")
 	settings.exchange.fSize := !Blank(check := ini.settings["font-size"]) ? check : settings.general.fSize
 	LLK_FontDimensions(settings.exchange.fSize, font_height, font_width), settings.exchange.fWidth := font_width, settings.exchange.fHeight := font_height
 	settings.exchange.graphs := !Blank(check := ini.settings["show graphs"]) ? check : 0
@@ -41,9 +41,9 @@
 		vars.async := {"dIcon": settings.async.fHeight * 2 - 4}, vars.pics.async := {}
 	vars.async.currencies := {"chaos": "chaos", "exalted": "exalted", "transmut": "transmute", "aug": "aug", "regal": "regal"}
 
-	If FileExist("ini" vars.poe_version "\vaal street log.ini")
+	If FileExist(vars.iniDir "\vaal street log.ini")
 	{
-		ini2 := IniBatchRead("ini" vars.poe_version "\vaal street log.ini"), vars.exchange.transactions := {}
+		ini2 := IniBatchRead(vars.iniDir "\vaal street log.ini"), vars.exchange.transactions := {}
 		For key, val in ini2
 		{
 			date := SubStr(key, 1, InStr(key, ",") - 1), time := SubStr(key, InStr(key, ",") + 2)
@@ -55,9 +55,9 @@
 		}
 	}
 
-	If FileExist("ini" vars.poe_version "\async trade.ini")
+	If FileExist(vars.iniDir "\async trade.ini")
 	{
-		ini2 := IniBatchRead("ini" vars.poe_version "\async trade.ini")
+		ini2 := IniBatchRead(vars.iniDir "\async trade.ini")
 		For key, object in ini2
 		{
 			If !object.league
@@ -113,7 +113,7 @@ AsyncTrade(cHWND := "", hotkey := "")
 		If LLK_Progress(vars.hwnd.async.clear_list_bar, "LButton")
 		{
 			For key in vars.async[league][vars.async.mode]
-				IniDelete, % "ini" vars.poe_version "\async trade.ini", % key
+				IniDelete, % vars.iniDir "\async trade.ini", % key
 			vars.async[league][vars.async.mode] := {}
 		}
 		Else Return
@@ -123,7 +123,7 @@ AsyncTrade(cHWND := "", hotkey := "")
 		mode := vars.async.mode
 		input := (settings.async["sorting_" mode] = "price" && InStr(control, "price") ? "price_asc" : (settings.async["sorting_" mode] = "price_asc" && InStr(control, "price") ? "price" : StrReplace(control, "|")))
 		input := StrReplace(input, "agetotal")
-		IniWrite, % (settings.async["sorting_" mode] := input), % "ini" vars.poe_version "\vaal street.ini", settings async trade, % "sorting (" mode ")"
+		IniWrite, % (settings.async["sorting_" mode] := input), % vars.iniDir "\vaal street.ini", settings async trade, % "sorting (" mode ")"
 	}
 	Else If InStr(check, "listing_")
 	{
@@ -131,7 +131,7 @@ AsyncTrade(cHWND := "", hotkey := "")
 		{
 			target := listings[control].timestamp " " listings[control].name
 			vars.async[league][vars.async.mode].Delete(target)
-			IniDelete, % "ini" vars.poe_version "\async trade.ini", % target
+			IniDelete, % vars.iniDir "\async trade.ini", % target
 		}
 		Else If (vars.system.click = 2) || (vars.system.click = 1 && vars.async.mode = "buy")
 			Return
@@ -141,7 +141,7 @@ AsyncTrade(cHWND := "", hotkey := "")
 			If LLK_Progress(vars.hwnd.async[check "_bar"], "LButton")
 			{
 				target := listings[control].timestamp " " listings[control].name
-				IniWrite, % (target_key := A_NowUTC), % "ini" vars.poe_version "\async trade.ini", % target, sold
+				IniWrite, % (target_key := A_NowUTC), % vars.iniDir "\async trade.ini", % target, sold
 				vars.async[league].sold[target_key " " listings[control].name] := LLK_CloneObject(vars.async[league].sell[target])
 				vars.async[league].sold[target_key " " listings[control].name].sold := target_key, clip := vars.async[league].sold[target_key " " listings[control].name].clipboard
 				vars.async[league].sold[target_key " " listings[control].name].clipboard := LLK_StringReplace(clip, [["--------", "|"], ["(r)(n)(r)(n)", "(r)(n)"], ["(r)", "`r"], ["(n)", "`n"]])
@@ -188,7 +188,7 @@ AsyncTrade(cHWND := "", hotkey := "")
 	Else If InStr(check, "filter_")
 	{
 		KeyWait, LButton
-		IniWrite, % (settings.async["filter_" vars.async.mode] := control), % "ini" vars.poe_version "\vaal street.ini", settings async trade, % "filter (" vars.async.mode ")"
+		IniWrite, % (settings.async["filter_" vars.async.mode] := control), % vars.iniDir "\vaal street.ini", settings async trade, % "filter (" vars.async.mode ")"
 	}
 	Else If InStr(check, "font_")
 	{
@@ -200,7 +200,7 @@ AsyncTrade(cHWND := "", hotkey := "")
 			GuiControl, Text, % vars.hwnd.async.font_reset, % settings.async.fSize
 			Sleep 150
 		}
-		IniWrite, % settings.async.fSize, % "ini" vars.poe_version "\vaal street.ini", settings async trade, font-size
+		IniWrite, % settings.async.fSize, % vars.iniDir "\vaal street.ini", settings async trade, font-size
 		LLK_FontDimensions(settings.async.fSize, font_height, font_width), settings.async.fWidth := font_width, settings.async.fHeight := font_height, vars.async.dIcon := 2*font_height - 4
 		LLK_FontDimensions((settings.async.fSize2 := settings.async.fSize - 2), font_height, font_width), settings.async.fWidth2 := font_width, settings.async.fHeight2 := font_height
 	}
@@ -791,7 +791,7 @@ AsyncTradeReprice(mode := "", tooltip := "")
 			If existing_item_prev
 			{
 				vars.async[league].sell[existing_item_prev].prices.Push([timestamp, control, currency])
-				IniWrite, % """" control " " currency """", % "ini" vars.poe_version "\async trade.ini", % existing_item_prev, % "price " timestamp
+				IniWrite, % """" control " " currency """", % vars.iniDir "\async trade.ini", % existing_item_prev, % "price " timestamp
 				AsyncTrade("sell")
 			}
 		}
@@ -848,7 +848,7 @@ AsyncTradeReprice(mode := "", tooltip := "")
 					, "name": LLK_StringCase(item.name), "clipboard": clip, "league": league}
 				vars.async[league][mode][key] := object
 				IniWrite, % "itembase=""" LLK_StringCase(item.itembase) """`nilvl=""" item.ilvl """`nrarity=""" LLK_StringCase(item.rarity) """`ntype=""" mode """`nclipboard="""
-					. LLK_StringReplace(item_text, [["`r", "(r)"], ["`n", "(n)"]]) """`nleague=""" league """`nprice " timestamp "=""" price """", % "ini" vars.poe_version "\async trade.ini", % key
+					. LLK_StringReplace(item_text, [["`r", "(r)"], ["`n", "(n)"]]) """`nleague=""" league """`nprice " timestamp "=""" price """", % vars.iniDir "\async trade.ini", % key
 				AsyncTrade(), LLK_ToolTip(Lang_Trans("async_listing"),,,,, "Lime")
 				Return
 			}
@@ -1133,8 +1133,8 @@ Exchange(cHWND := "", hotkey := "")
 			For index0, object in vars.exchange.transactions[date]
 			{
 				timestamp := date ", " object.time, DeleteObject(vars.pics.exchange_trades[timestamp]), vars.pics.exchange_trades.Delete(timestamp)
-				IniDelete, % "ini" vars.poe_version "\vaal street log.ini", % timestamp
-				FileDelete, % "img\GUI\vaal street" vars.poe_version "\" timestamp ".jpg"
+				IniDelete, % vars.iniDir "\vaal street log.ini", % timestamp
+				FileDelete, % vars.profileRoot "img\GUI\vaal street" vars.poe_version "\" timestamp ".jpg"
 			}
 			vars.exchange.transactions.Delete(date), vars.exchange.date := (vars.exchange.date = index ? "" : vars.exchange.date)
 
@@ -1153,13 +1153,13 @@ Exchange(cHWND := "", hotkey := "")
 		ControlFocus,, % "ahk_id " vars.hwnd.exchange.ratio_text
 		If LLK_Progress(vars.hwnd.exchange[check "_bar"], "RButton")
 		{
-			FileDelete, % "img\GUI\vaal street" vars.poe_version "\" control ".jpg"
+			FileDelete, % vars.profileRoot "img\GUI\vaal street" vars.poe_version "\" control ".jpg"
 			date := SubStr(control, 1, InStr(control, ",") - 1), time := SubStr(control, InStr(control, ",") + 2)
 			DeleteObject(vars.pics.exchange_trades[control]), vars.pics.exchange_trades.Delete(control)
 			vars.exchange.transactions[date].RemoveAt(LLK_HasVal(vars.exchange.transactions[date], time,,,, 1))
 			If !vars.exchange.transactions[date].Count()
 				vars.exchange.transactions.Delete(date)
-			IniDelete, % "ini" vars.poe_version "\vaal street log.ini", % control
+			IniDelete, % vars.iniDir "\vaal street log.ini", % control
 
 			If vars.pics.exchange_trades.graph_day
 				DeleteObject(vars.pics.exchange_trades.graph_day), vars.pics.exchange_trades.graph_day := ""
@@ -1170,7 +1170,7 @@ Exchange(cHWND := "", hotkey := "")
 	}
 	Else If RegexMatch(check, "i)(chaos|exalt)_div")
 	{
-		IniWrite, % (input := settings.exchange[check] := LLK_ControlGet(cHWND)), % "ini" vars.poe_version "\vaal street.ini", settings, % StrReplace(check, "_", "-") " ratio"
+		IniWrite, % (input := settings.exchange[check] := LLK_ControlGet(cHWND)), % vars.iniDir "\vaal street.ini", settings, % StrReplace(check, "_", "-") " ratio"
 		If !input && InStr(check, SubStr(vars.exchange.selected_currency, 1, -1))
 		{
 			GuiControl,, % vars.hwnd.exchange[vars.exchange.selected_currency "_bar"], 0
@@ -1312,7 +1312,7 @@ Exchange(cHWND := "", hotkey := "")
 			}
 
 			For iTrades, timestamp in trades
-				If FileExist(file := "img\GUI\vaal street" vars.poe_version "\" timestamp ".jpg")
+				If FileExist(file := vars.profileRoot "img\GUI\vaal street" vars.poe_version "\" timestamp ".jpg")
 				{
 					If !vars.pics.exchange_trades[timestamp]
 						vars.pics.exchange_trades[timestamp] := LLK_ImageCache(file, wUI2 - 2)
@@ -1476,13 +1476,13 @@ Exchange2(hotkey)
 				vars.exchange.transactions[date] := []
 			vars.exchange.transactions[date].Push({"amount": amount, "time": time, "type": (selection := StrReplace(selection, "chaos", "divine"))})
 			vars.exchange.selected_currency := ""
-			IniWrite, % """" json.dump({"amount": amount, "type": selection}) """", % "ini" vars.poe_version "\vaal street log.ini", % date ", " time, transaction
+			IniWrite, % """" json.dump({"amount": amount, "type": selection}) """", % vars.iniDir "\vaal street log.ini", % date ", " time, transaction
 
 			pBitmap := Gdip_BitmapFromHWND(vars.hwnd.poe_client, 1), screenshot := vars.exchange.coords.screenshot
 			If settings.general.blackbars
 				pBitmap_copy := Gdip_CloneBitmapArea(pBitmap, vars.client.x - vars.monitor.x, 0, vars.client.w, vars.client.h,, 1), Gdip_DisposeImage(pBitmap), pBitmap := pBitmap_copy
 			pCrop := Gdip_CloneBitmapArea(pBitmap, screenshot.1, screenshot.2, screenshot.3, screenshot.4,, 1)
-			If !FileExist((folder := "img\GUI\vaal street" vars.poe_version))
+			If !FileExist((folder := vars.profileRoot "img\GUI\vaal street" vars.poe_version))
 				FileCreateDir, % folder
 			Gdip_SaveBitmapToFile(pCrop, folder . "\" date ", " time ".jpg", 85)
 			Gdip_DisposeBitmap(pBitmap), Gdip_DisposeBitmap(pCrop)

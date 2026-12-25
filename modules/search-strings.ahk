@@ -3,23 +3,23 @@
 	local
 	global vars, settings
 
-	If !vars.poe_version && !FileExist("ini\search-strings.ini")
+	If !vars.poe_version && !FileExist(vars.iniDir "\search-strings.ini")
 	{
-		IniWrite, 0, ini\search-strings.ini, searches, beast crafting
-		IniWrite, % "", ini\search-strings.ini, beast crafting, last coordinates
-		IniWrite, "warding", ini\search-strings.ini, beast crafting, 00-flasks: curse
-		IniWrite, "sealing|lizard", ini\search-strings.ini, beast crafting, 00-flasks: bleed
-		IniWrite, "earthing|conger", ini\search-strings.ini, beast crafting, 00-flasks: shock
-		IniWrite, "convection|deer", ini\search-strings.ini, beast crafting, 00-flasks: freeze
-		IniWrite, "damping|urchin", ini\search-strings.ini, beast crafting, 00-flasks: ignite
-		IniWrite, "antitoxin|skunk", ini\search-strings.ini, beast crafting, 00-flasks: poison
+		IniWrite, 0, % vars.iniDir "\search-strings.ini", searches, beast crafting
+		IniWrite, % "", % vars.iniDir "\search-strings.ini", beast crafting, last coordinates
+		IniWrite, "warding", % vars.iniDir "\search-strings.ini", beast crafting, 00-flasks: curse
+		IniWrite, "sealing|lizard", % vars.iniDir "\search-strings.ini", beast crafting, 00-flasks: bleed
+		IniWrite, "earthing|conger", % vars.iniDir "\search-strings.ini", beast crafting, 00-flasks: shock
+		IniWrite, "convection|deer", % vars.iniDir "\search-strings.ini", beast crafting, 00-flasks: freeze
+		IniWrite, "damping|urchin", % vars.iniDir "\search-strings.ini", beast crafting, 00-flasks: ignite
+		IniWrite, "antitoxin|skunk", % vars.iniDir "\search-strings.ini", beast crafting, 00-flasks: poison
 	}
-	Else If vars.poe_version && !FileExist("ini 2\search-strings.ini")
-		IniWrite, % "", ini 2\search-strings.ini, searches
+	Else If vars.poe_version && !FileExist(vars.iniDir "\search-strings.ini")
+		IniWrite, % "", % vars.iniDir "\search-strings.ini", searches
 
 	If !IsObject(vars.searchstrings)
 		vars.searchstrings := {}
-	vars.searchstrings.list := {}, vars.searchstrings.enabled := 0, ini := IniBatchRead("ini" vars.poe_version "\search-strings.ini"), remove := []
+	vars.searchstrings.list := {}, vars.searchstrings.enabled := 0, ini := IniBatchRead(vars.iniDir "\search-strings.ini"), remove := []
 
 	settings.searchstrings := {"universal_hotkey": ini["universal_search-strings"].hotkey_}
 	Hotkey, IfWinActive, ahk_group poe_ahk_window
@@ -30,7 +30,7 @@
 	For key in ini["hideout lilly"]
 		If InStr(key, "exile leveling")
 		{
-			IniDelete, % "ini" vars.poe_version "\search-strings.ini", hideout lilly, % key
+			IniDelete, % vars.iniDir "\search-strings.ini", hideout lilly, % key
 			remove.Push(key)
 		}
 
@@ -225,7 +225,7 @@ String_Menu2(cHWND)
 	{
 		If LLK_Progress(vars.hwnd.searchstrings_menu["delbar_"control], "LButton")
 		{
-			IniDelete, % "ini" vars.poe_version "\search-strings.ini", % active.1, % control
+			IniDelete, % vars.iniDir "\search-strings.ini", % active.1, % control
 			Init_searchstrings()
 			If (active.2 = control)
 				active.2 := ""
@@ -252,7 +252,7 @@ String_Menu2(cHWND)
 			LLK_ToolTip(error.1, error.2, x, y + h,, "red")
 			Return
 		}
-		IniWrite, % "", % "ini" vars.poe_version "\search-strings.ini", % active.1, % name
+		IniWrite, % "", % vars.iniDir "\search-strings.ini", % active.1, % name
 		active.2 := name
 		Init_searchstrings()
 	}
@@ -300,7 +300,7 @@ String_MenuSave()
 		edit := SubStr(edit, 1, -1)
 	If (edit != vars.searchstrings.list[active.1].strings[active.2].0)
 	{
-		IniWrite, % """" StrReplace(edit, "`n", " `;`;`; ") """", % "ini" vars.poe_version "\search-strings.ini", % active.1, % active.2
+		IniWrite, % """" StrReplace(edit, "`n", " `;`;`; ") """", % vars.iniDir "\search-strings.ini", % active.1, % active.2
 		Init_searchstrings()
 	}
 }
@@ -355,7 +355,7 @@ String_Search(name)
 	global vars, settings
 
 	var := vars.searchstrings.list[name]
-	If !FileExist("img\Recognition ("vars.client.h "p)\GUI\[search-strings" vars.poe_version "] "name ".bmp") ;return 0 if reference img-file is missing
+	If !FileExist(vars.profileRoot "img\Recognition ("vars.client.h "p)\GUI\[search-strings" vars.poe_version "] "name ".bmp") ;return 0 if reference img-file is missing
 	{
 		If InStr(A_Gui, "settings_menu")
 			LLK_ToolTip(Lang_Trans("global_calibrate", 2),,,,, "yellow")
@@ -371,7 +371,7 @@ String_Search(name)
 	Else	x1 := var.x1, y1 := var.y1, x2 := var.x2, y2 := var.y2
 
 	If !vars.pics.search_strings[name]
-		vars.pics.search_strings[name] := LLK_ImageCache("img\Recognition (" vars.client.h "p)\GUI\[search-strings" vars.poe_version "] " name ".bmp")
+		vars.pics.search_strings[name] := LLK_ImageCache(vars.profileRoot "img\Recognition (" vars.client.h "p)\GUI\[search-strings" vars.poe_version "] " name ".bmp")
 	pNeedle_searchstrings := Gdip_CreateBitmapFromHBITMAP(vars.pics.search_strings[name]) ;load reference img-file that will be searched for in the screenshot
 	If InStr(A_Gui, "settings_menu") && (pNeedle_searchstrings <= 0)
 	{
@@ -385,7 +385,7 @@ String_Search(name)
 		If InStr(A_Gui, "settings_menu") ;if search was initiated from settings menu, save positive coordinates
 		{
 			Gdip_GetImageDimension(pNeedle_searchstrings, width, height) ;get dimensions of the reference img-file
-			IniWrite, % LIST "," Format("{:0.0f}", width) "," Format("{:0.0f}", height), % "ini" vars.poe_version "\search-strings.ini", % name, last coordinates ;write coordinates to ini-file
+			IniWrite, % LIST "," Format("{:0.0f}", width) "," Format("{:0.0f}", height), % vars.iniDir "\search-strings.ini", % name, last coordinates ;write coordinates to ini-file
 		}
 		Gdip_DisposeImage(pNeedle_searchstrings) ;clear reference-img file from memory
 		If InStr(A_Gui, "settings_menu")

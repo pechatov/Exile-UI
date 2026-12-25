@@ -91,11 +91,11 @@
 				text := StrReplace(LLK_ControlGet(vars.hwnd.notepad.note), "`n", "(n)"), text .= (Blank(text) ? "" : "(n)") vars.omnikey.item.name_copy
 				While (SubStr(text, 1, 1) = " ") || (SubStr(text, 1, 3) = "(n)")
 					text := (SubStr(text, 1, 1) = " ") ? SubStr(text, 2) : SubStr(text, 4)
-				If InStr(LLK_IniRead("ini\qol tools.ini", "notepad", "gems"), vars.omnikey.item.name_copy)
+				If InStr(LLK_IniRead(vars.iniDir "\qol tools.ini", "notepad", "gems"), vars.omnikey.item.name_copy)
 					LLK_ToolTip(Lang_Trans("notepad_addgems", 2),,,,, "red")
 				Else
 				{
-					IniWrite, % LLK_StringCase(text), ini\qol tools.ini, notepad, gems
+					IniWrite, % LLK_StringCase(text), % vars.iniDir "\qol tools.ini", notepad, gems
 					Notepad(), LLK_ToolTip(Lang_Trans("notepad_addgems"),,,,, "lime")
 				}
 			Case "gemnotes":
@@ -205,9 +205,9 @@ Omnikey2()
 		Gui, ocr_comms: Destroy
 		LLK_Overlay(vars.hwnd.statlas.main, "destroy"), vars.hwnd.statlas.main := ""
 		If (settings.statlas.tier0 != settings.statlas.tier)
-			IniWrite, % (settings.statlas.tier0 := settings.statlas.tier), % "ini" vars.poe_version "\statlas.ini", settings, filter tier
+			IniWrite, % (settings.statlas.tier0 := settings.statlas.tier), % vars.iniDir "\statlas.ini", settings, filter tier
 		If (settings.statlas.zoom0 != settings.statlas.zoom)
-			IniWrite, % (settings.statlas.zoom0 := settings.statlas.zoom), % "ini" vars.poe_version "\statlas.ini", settings, zoom
+			IniWrite, % (settings.statlas.zoom0 := settings.statlas.zoom), % vars.iniDir "\statlas.ini", settings, zoom
 	}
 	Else If settings.features.runeshaping && vars.imagesearch["runeshaping" (settings.general.input_method = 2 ? "2" : "")].check
 	{

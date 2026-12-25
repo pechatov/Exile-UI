@@ -118,7 +118,7 @@ Settings_actdecoder2(cHWND := "")
 		KeyWait, LButton
 	If (check = "enable")
 	{
-		IniWrite, % (settings.features.actdecoder := !settings.features.actdecoder), % "ini" vars.poe_version "\config.ini", Features, enable act-decoder
+		IniWrite, % (settings.features.actdecoder := !settings.features.actdecoder), % vars.iniDir "\config.ini", Features, enable act-decoder
 		Hotkey, If, vars.actdecoder.zones[vars.log.areaID] && WinActive("ahk_group poe_ahk_window")
 		If !settings.features.actdecoder
 		{
@@ -205,7 +205,7 @@ Settings_actdecoder2(cHWND := "")
 			Hotkey, % Hotkeys_Convert(settings.actdecoder.hotkey), Actdecoder_Hotkey, Off
 		If !Blank(input)
 			Hotkey, % Hotkeys_Convert(input), Actdecoder_Hotkey, On
-		IniWrite, % """" (settings.actdecoder.hotkey := input) """", % "ini" vars.poe_version "\act-decoder.ini", settings, alternative hotkey
+		IniWrite, % """" (settings.actdecoder.hotkey := input) """", % vars.iniDir "\act-decoder.ini", settings, alternative hotkey
 		GuiControl, +cBlack, % vars.hwnd.settings.hotkey
 		GuiControl, movedraw, % vars.hwnd.settings.hotkey
 		GuiControl, +Hidden, % vars.hwnd.settings.hotkey_save
@@ -217,7 +217,7 @@ Settings_actdecoder2(cHWND := "")
 		If (settings.actdecoder.trans_zones = 1) && (control = "minus") || (settings.actdecoder.trans_zones = 10) && (control = "plus")
 			Return
 
-		IniWrite, % (settings.actdecoder.trans_zones += (control = "plus") ? 1 : -1), % "ini" vars.poe_version "\act-decoder.ini", settings, zone transparency
+		IniWrite, % (settings.actdecoder.trans_zones += (control = "plus") ? 1 : -1), % vars.iniDir "\act-decoder.ini", settings, zone transparency
 		If WinExist("ahk_id " vars.hwnd.actdecoder.main)
 			WinSet, TransColor, % "Green " (settings.actdecoder.trans_zones * 25), % "ahk_id " vars.hwnd.actdecoder.main
 
@@ -229,7 +229,7 @@ Settings_actdecoder2(cHWND := "")
 		If (settings.actdecoder.sLayouts1 = 0) && (control = "minus") || (settings.actdecoder.sLayouts1 = 5) && (control = "plus")
 			Return
 
-		IniWrite, % (settings.actdecoder.sLayouts1 += (control = "plus") ? 1 : -1), % "ini" vars.poe_version "\act-decoder.ini", settings, zone-layouts locked size
+		IniWrite, % (settings.actdecoder.sLayouts1 += (control = "plus") ? 1 : -1), % vars.iniDir "\act-decoder.ini", settings, zone-layouts locked size
 		If WinExist("ahk_id " vars.hwnd.actdecoder.main)
 			Actdecoder_ZoneLayouts(2)
 
@@ -240,8 +240,8 @@ Settings_actdecoder2(cHWND := "")
 	{
 		If (vars.system.click = 1) && LLK_Progress(vars.hwnd.settings.reset_position_bar, "LButton")
 		{
-			IniWrite, % (settings.actdecoder.xLayouts := ""), % "ini" vars.poe_version "\act-decoder.ini", settings, zone-layouts x
-			IniWrite, % (settings.actdecoder.yLayouts := ""), % "ini" vars.poe_version "\act-decoder.ini", settings, zone-layouts y
+			IniWrite, % (settings.actdecoder.xLayouts := ""), % vars.iniDir "\act-decoder.ini", settings, zone-layouts x
+			IniWrite, % (settings.actdecoder.yLayouts := ""), % vars.iniDir "\act-decoder.ini", settings, zone-layouts y
 			If WinExist("ahk_id " vars.hwnd.actdecoder.main)
 				Actdecoder_ZoneLayouts()
 		}
@@ -355,13 +355,13 @@ Settings_addons2(cHWND)
 			If Gui_MsgBox("addons disable",, [Lang_Trans("m_addons_disable"), Lang_Trans("msg_proceed")],, ["yes", "no"], "Center")
 			{
 				FileDelete, % "add-ons\loader" vars.poe_version
-				IniWrite, % (settings.features.addons := !settings.features.addons), % "ini" vars.poe_version "\config.ini", features, enable add-ons
-				IniWrite, addons, % "ini" vars.poe_version "\config.ini", versions, reload settings
+				IniWrite, % (settings.features.addons := !settings.features.addons), % vars.iniDir "\config.ini", features, enable add-ons
+				IniWrite, addons, % vars.iniDir "\config.ini", versions, reload settings
 				LLK_Restart()
 			}
 			Else Return
 		}
-		IniWrite, % (settings.features.addons := !settings.features.addons), % "ini" vars.poe_version "\config.ini", features, enable add-ons
+		IniWrite, % (settings.features.addons := !settings.features.addons), % vars.iniDir "\config.ini", features, enable add-ons
 		Settings_menu()
 		;######################################################
 		Case (check = "restart"):
@@ -377,7 +377,7 @@ Settings_addons2(cHWND)
 			file := FileOpen("add-ons\loader" vars.poe_version, "w", "UTF-8-RAW"), file.Write(dump), file.Close()
 		If delete
 			file := FileOpen("add-ons\delete", "w", "UTF-8-RAW"), file.Write(delete), file.Close()
-		IniWrite, addons, % "ini" vars.poe_version "\config.ini", versions, reload settings
+		IniWrite, addons, % vars.iniDir "\config.ini", versions, reload settings
 		LLK_Restart()
 		;######################################################
 		Case (check = "import"):
@@ -561,7 +561,7 @@ Settings_anoints2(cHWND)
 
 	If (check = "enable")
 	{
-		IniWrite, % (settings.features.anoints := !settings.features.anoints), % "ini" vars.poe_version "\config.ini", features, enable enchant finder
+		IniWrite, % (settings.features.anoints := !settings.features.anoints), % vars.iniDir "\config.ini", features, enable enchant finder
 		Settings_menu("anoints")
 	}
 	Else If (check = "update")
@@ -595,7 +595,7 @@ Settings_anoints2(cHWND)
 			GuiControl, Text, % vars.hwnd.settings.font_reset, % settings.anoints.fSize
 			Sleep 150
 		}
-		IniWrite, % settings.anoints.fSize, % "ini" vars.poe_version "\anoints.ini", settings, font-size
+		IniWrite, % settings.anoints.fSize, % vars.iniDir "\anoints.ini", settings, font-size
 		LLK_FontDimensions(settings.anoints.fSize, height, width), settings.anoints.fWidth := width, settings.anoints.fHeight := height
 		If WinExist("ahk_id " vars.hwnd.anoints.main)
 			Anoints()
@@ -687,18 +687,18 @@ Settings_betrayal2(cHWND := "")
 
 	If (check = "enable")
 	{
-		IniWrite, % (settings.features.betrayal := !settings.features.betrayal), ini\config.ini, Features, enable betrayal-info
+		IniWrite, % (settings.features.betrayal := !settings.features.betrayal), % vars.iniDir "\config.ini", Features, enable betrayal-info
 		Settings_menu("betrayal-info")
 	}
 	Else If InStr(check, "ruthless")
 	{
-		IniWrite, % (settings.betrayal.ruthless := SubStr(check, 0)), ini\betrayal info.ini, settings, ruthless
+		IniWrite, % (settings.betrayal.ruthless := SubStr(check, 0)), % vars.iniDir "\betrayal info.ini", settings, ruthless
 		Init_betrayal(), Settings_menu("betrayal-info")
 	}
 	Else If (check = "folder")
 	{
-		If FileExist("img\Recognition ("vars.client.h "p)\Betrayal\")
-			Run, % "explore img\Recognition ("vars.client.h "p)\Betrayal\"
+		If FileExist(vars.profileRoot "img\Recognition ("vars.client.h "p)\Betrayal\")
+			Run, % "explore " vars.profileRoot "img\Recognition ("vars.client.h "p)\Betrayal\"
 		Else LLK_ToolTip(Lang_Trans("cheat_filemissing"))
 	}
 	Else If InStr(check, "font")
@@ -714,7 +714,7 @@ Settings_betrayal2(cHWND := "")
 			GuiControl, text, % vars.hwnd.settings.rFont, % settings.betrayal.fSize
 			Sleep 150
 		}
-		IniWrite, % settings.betrayal.fSize, ini\betrayal info.ini, settings, font-size
+		IniWrite, % settings.betrayal.fSize, % vars.iniDir "\betrayal info.ini", settings, font-size
 		LLK_FontDimensions(settings.betrayal.fSize, height, width), settings.betrayal.fWidth := width, settings.betrayal.fHeight := height
 	}
 	Else If InStr(check, "tier")
@@ -726,7 +726,7 @@ Settings_betrayal2(cHWND := "")
 		Else color := (vars.system.click = 2) ? settings.betrayal.dColors[StrReplace(check, "tier")] : picked_rgb
 		GuiControl, +c%color%, % cHWND
 		GuiControl, movedraw, % cHWND
-		IniWrite, % color, ini\betrayal info.ini, settings, % "rank "StrReplace(check, "tier") " color"
+		IniWrite, % color, % vars.iniDir "\betrayal info.ini", settings, % "rank "StrReplace(check, "tier") " color"
 		settings.betrayal.colors[StrReplace(check, "tier")] := color
 	}
 	Else If vars.betrayal.members.HasKey(check)
@@ -865,9 +865,9 @@ Settings_cheatsheets()
 		Gui_Label(GUI, "Section xs w" wList " gSettings_cheatsheets2", " " cheatsheet, "settings_cheatsheets toggle" handle, "hwnd.settings.enable_" cheatsheet, [slop, 0, slop, 0],,, cButtons, val.enable)
 
 		If !IsNumber(val.enable)
-			vars.cheatsheets.list[cheatsheet].enable := LLK_IniRead("cheat-sheets" vars.poe_version "\" cheatsheet "\info.ini", "general", "enable", 1), val := vars.cheatsheets.list[cheatsheet]
+			vars.cheatsheets.list[cheatsheet].enable := LLK_IniRead(vars.sheetsDir "\" cheatsheet "\info.ini", "general", "enable", 1), val := vars.cheatsheets.list[cheatsheet]
 
-		color := (!vars.cheatsheets.list[cheatsheet].enable ? " c" settings.general.cDisabled : (!FileExist("cheat-sheets" vars.poe_version "\" cheatsheet "\[check].*") ? " cRed" : ""))
+		color := (!vars.cheatsheets.list[cheatsheet].enable ? " c" settings.general.cDisabled : (!FileExist(vars.sheetsDir "\" cheatsheet "\[check].*") ? " cRed" : ""))
 		Gui_Label(GUI, "ys x+0 gSettings_cheatsheets2" color, " " Lang_Trans("global_calibrate") " ", (val.enable ? "settings_cheatsheets calibrate" handle : ""), "hwnd.settings.calibrate_" cheatsheet,,,, cButtons)
 
 		color := (!vars.cheatsheets.list[cheatsheet].enable ? " c" settings.general.cDisabled : (!vars.cheatsheets.list[cheatsheet].x1 ? " cRed" : ""))
@@ -894,7 +894,7 @@ Settings_cheatsheets2(cHWND)
 
 	If (check = "enable") ;toggling the feature on/off
 	{
-		IniWrite, % (settings.features.cheatsheets :=  !settings.features.cheatsheets), % "ini" vars.poe_version "\config.ini", features, enable cheat-sheets
+		IniWrite, % (settings.features.cheatsheets :=  !settings.features.cheatsheets), % vars.iniDir "\config.ini", features, enable cheat-sheets
 		If !settings.features.cheatsheets
 			LLK_Overlay(vars.hwnd.cheatsheet.main, "destroy"), LLK_Overlay(vars.hwnd.cheatsheet_menu.main, "destroy")
 		Settings_menu("cheat-sheets")
@@ -910,14 +910,14 @@ Settings_cheatsheets2(cHWND)
 	Else If (check = "quick") ;toggling the quick-access feature
 	{
 		settings.cheatsheets.quick := LLK_ControlGet(cHWND)
-		IniWrite, % settings.cheatsheets.quick, % "ini" vars.poe_version "\cheat-sheets.ini", settings, quick access
+		IniWrite, % settings.cheatsheets.quick, % vars.iniDir "\cheat-sheets.ini", settings, quick access
 	}
 	Else If InStr(check, "modifier_") ;setting the omni-key modifier
 	{
 		If (settings.cheatsheets.modifier = control)
 			Return
 		settings.cheatsheets.modifier := control
-		IniWrite, % control, % "ini" vars.poe_version "\cheat-sheets.ini", settings, modifier-key
+		IniWrite, % control, % vars.iniDir "\cheat-sheets.ini", settings, modifier-key
 		GuiControl, % "+cLime", % cHWND
 		GuiControl, % "movedraw", % cHWND
 		GuiControl, % "+cWhite", % vars.hwnd.settings["modifier_" (control = "alt" ? "ctrl" : "alt")]
@@ -933,7 +933,7 @@ Settings_cheatsheets2(cHWND)
 		Else color := (vars.system.click = 2) ? settings.cheatsheets.dColors[control] : picked_rgb
 		GuiControl, +c%color%, % cHWND
 		GuiControl, movedraw, % cHWND
-		IniWrite, % color, % "ini" vars.poe_version "\cheat-sheets.ini", UI, % "rank "control " color"
+		IniWrite, % color, % vars.iniDir "\cheat-sheets.ini", UI, % "rank "control " color"
 		settings.cheatsheets.colors[control] := color
 	}
 	Else If InStr(check, "font_") ;resizing the font
@@ -949,7 +949,7 @@ Settings_cheatsheets2(cHWND)
 			GuiControl, text, % vars.hwnd.settings.font_reset, % settings.cheatsheets.fSize
 			Sleep 150
 		}
-		IniWrite, % settings.cheatsheets.fSize, % "ini" vars.poe_version "\cheat-sheets.ini", settings, font-size
+		IniWrite, % settings.cheatsheets.fSize, % vars.iniDir "\cheat-sheets.ini", settings, font-size
 		LLK_FontDimensions(settings.cheatsheets.fSize, font_width, font_height), settings.cheatsheets.fWidth := font_width, settings.cheatsheets.fHeight := font_height
 		LLK_ToolTip("sample text:`nle toucan has arrived", 2, vars.general.xMouse, vars.general.yMouse,,, settings.cheatsheets.fSize, "center")
 	}
@@ -958,14 +958,14 @@ Settings_cheatsheets2(cHWND)
 		KeyWait, LButton
 		folder := vars.cheatsheets.samples[control].folder, name := SubStr(folder, InStr(folder, "]") + 2)
 		If !vars.cheatsheets.list[name]
-			FileCopyDir, % folder, % "cheat-sheets" vars.poe_version "\" name
+			FileCopyDir, % folder, % vars.sheetsDir "\" name
 		Else
 		{
 			Loop, Files, % folder "\*"
 				If (A_LoopFileName != "info.ini")
-					FileCopy, % A_LoopFilePath, % "cheat-sheets" vars.poe_version "\" name "\", 1
+					FileCopy, % A_LoopFilePath, % vars.sheetsDir "\" name "\", 1
 			ini := IniBatchRead(folder "\info.ini"), vars.cheatsheets.list[name].version := ini.general.version
-			IniWrite, % ini.general.version, % "cheat-sheets" vars.poe_version "\" name "\info.ini", general, version
+			IniWrite, % ini.general.version, % vars.sheetsDir "\" name "\info.ini", general, version
 		}
 		Settings_menu("cheat-sheets")
 	}
@@ -977,9 +977,9 @@ Settings_cheatsheets2(cHWND)
 			If vars.pics.cheatsheets_checks[control " [check].bmp"]
 				DeleteObject(vars.pics.cheatsheets_checks[control " [check].bmp"])
 			vars.pics.cheatsheets_checks[control " [check].bmp"] := Gdip_CreateHBITMAPFromBitmap(pBitmap, 0)
-			Gdip_SaveBitmapToFile(pBitmap, "cheat-sheets" vars.poe_version "\" control "\[check].bmp", 100)
+			Gdip_SaveBitmapToFile(pBitmap, vars.sheetsDir "\" control "\[check].bmp", 100)
 			Gdip_DisposeImage(pBitmap)
-			IniDelete, % "cheat-sheets" vars.poe_version "\" control "\info.ini", image search
+			IniDelete, % vars.sheetsDir "\" control "\info.ini", image search
 			Settings_menu("cheat-sheets")
 		}
 	}
@@ -1002,7 +1002,7 @@ Settings_cheatsheets2(cHWND)
 	{
 		If (vars.system.click = 1) && LLK_Progress(vars.hwnd.settings["delbar_"control], "LButton", cHWND,, 500, "Red", vars.settings.cButtons)
 		{
-			FileRemoveDir, % "cheat-sheets" vars.poe_version "\" control "\", 1
+			FileRemoveDir, % vars.sheetsDir "\" control "\", 1
 			For key, hbm in vars.pics.cheatsheets_checks
 				If InStr(key, control " [")
 					DeleteObject(hbm), vars.pics.cheatsheets_checks.Delete(key)
@@ -1012,7 +1012,7 @@ Settings_cheatsheets2(cHWND)
 	}
 	Else If InStr(check, "enable_")
 	{
-		IniWrite, % (vars.cheatsheets.list[control].enable := !vars.cheatsheets.list[control].enable), % "cheat-sheets" vars.poe_version "\" control "\info.ini", general, enable
+		IniWrite, % (vars.cheatsheets.list[control].enable := !vars.cheatsheets.list[control].enable), % vars.sheetsDir "\" control "\info.ini", general, enable
 		Settings_menu("cheat-sheets")
 	}
 	Else LLK_ToolTip("no action")
@@ -1169,7 +1169,7 @@ Settings_client()
 
 	If (vars.client.h0 / vars.client.w0 < (5/12))
 	{
-		settings.general.blackbars := LLK_IniRead("ini" vars.poe_version "\config.ini", "Settings", "black-bar compensation", 0)
+		settings.general.blackbars := LLK_IniRead(vars.iniDir "\config.ini", "Settings", "black-bar compensation", 0)
 		Gui_Label(GUI, "Section xs Center gSettings_client2", " " Lang_Trans("m_general_ultrawidebars") " ", "settings_black bars", "hwnd.settings.blackbars", slop,,, cButtons, vars.settings.blackbars_provisional)
 	}
 }
@@ -1190,7 +1190,7 @@ Settings_client2(cHWND := "")
 		Run, % "explore " SubStr(vars.log.file_location, 1, InStr(vars.log.file_location, "\",, 0) - 1)
 
 		Case InStr(check, "inputmethod_"):
-		IniWrite, % (settings.general.input_method := control), % "ini" vars.poe_version "\config.ini", settings, input method
+		IniWrite, % (settings.general.input_method := control), % vars.iniDir "\config.ini", settings, input method
 		GuiControl, +cLime, % cHWND
 		GuiControl, movedraw, % cHWND
 		GuiControl, +cWhite, % vars.hwnd.settings["inputmethod_" (control = 1 ? 2 : 1)]
@@ -1218,13 +1218,13 @@ Settings_client2(cHWND := "")
 		For index, val in ["top", "center", "bottom", "taskbar"]
 			vertical.Push(Lang_Trans("m_general_pos" val))
 		horizontal := LLK_HasVal(horizontal, LLK_ControlGet(vars.hwnd.settings.dock)), vertical := LLK_HasVal(vertical, LLK_ControlGet(vars.hwnd.settings.dock2))
-		IniWrite, % (IsNumber(horizontal) ? horizontal : 2), % "ini" vars.poe_version "\config.ini", Settings, window-position
-		IniWrite, % (IsNumber(vertical) ? vertical : 1), % "ini" vars.poe_version "\config.ini", Settings, window-position vertical
-		IniWrite, % height, % "ini" vars.poe_version "\config.ini", Settings, custom-resolution
-		IniWrite, % width, % "ini" vars.poe_version "\config.ini", Settings, custom-width
-		IniWrite, % vars.settings.borderless_provisional, % "ini" vars.poe_version "\config.ini", settings, remove window-borders
-		IniWrite, % vars.settings.blackbars_provisional, % "ini" vars.poe_version "\config.ini", Settings, black-bar compensation
-		IniWrite, % vars.settings.active, % "ini" vars.poe_version "\config.ini", Versions, reload settings
+		IniWrite, % (IsNumber(horizontal) ? horizontal : 2), % vars.iniDir "\config.ini", Settings, window-position
+		IniWrite, % (IsNumber(vertical) ? vertical : 1), % vars.iniDir "\config.ini", Settings, window-position vertical
+		IniWrite, % height, % vars.iniDir "\config.ini", Settings, custom-resolution
+		IniWrite, % width, % vars.iniDir "\config.ini", Settings, custom-width
+		IniWrite, % vars.settings.borderless_provisional, % vars.iniDir "\config.ini", settings, remove window-borders
+		IniWrite, % vars.settings.blackbars_provisional, % vars.iniDir "\config.ini", Settings, black-bar compensation
+		IniWrite, % vars.settings.active, % vars.iniDir "\config.ini", Versions, reload settings
 		Reload
 		ExitApp
 
@@ -1245,9 +1245,9 @@ Settings_client2(cHWND := "")
 		Case (check = "reset_resolution"):
 		If (vars.system.click = 1) && LLK_Progress(vars.hwnd.settings.reset_resolution_bar, "LButton")
 		{
-			IniWrite, % vars.monitor.h, % "ini" vars.poe_version "\config.ini", Settings, custom-resolution
-			IniWrite, % vars.monitor.w, % "ini" vars.poe_version "\config.ini", Settings, custom-width
-			IniWrite, % vars.settings.active, % "ini" vars.poe_version "\config.ini", Versions, reload settings
+			IniWrite, % vars.monitor.h, % vars.iniDir "\config.ini", Settings, custom-resolution
+			IniWrite, % vars.monitor.w, % vars.iniDir "\config.ini", Settings, custom-width
+			IniWrite, % vars.settings.active, % vars.iniDir "\config.ini", Versions, reload settings
 			Reload
 			ExitApp
 		}
@@ -1267,12 +1267,12 @@ Settings_client2(cHWND := "")
 		GuiControl, % "movedraw", % cHWND
 
 		Case (check = "ClientFiller"):
-		IniWrite, % (settings.general.ClientFiller := !settings.general.ClientFiller), % "ini" vars.poe_version "\config.ini", Settings, client background filler
+		IniWrite, % (settings.general.ClientFiller := !settings.general.ClientFiller), % vars.iniDir "\config.ini", Settings, client background filler
 		If !settings.general.ClientFiller
 		{
 			Gui, ClientFiller: Destroy
-			IniWrite, % (settings.general.ClientFillerTaskbar := 0), % "ini" vars.poe_version "\config.ini", Settings, cover taskbar
-			IniWrite, % (settings.general.ClientFillerSplit := 0), % "ini" vars.poe_version "\config.ini", Settings, split-screen mode
+			IniWrite, % (settings.general.ClientFillerTaskbar := 0), % vars.iniDir "\config.ini", Settings, cover taskbar
+			IniWrite, % (settings.general.ClientFillerSplit := 0), % vars.iniDir "\config.ini", Settings, split-screen mode
 		}
 		Else
 		{
@@ -1282,15 +1282,15 @@ Settings_client2(cHWND := "")
 		Settings_menu("client")
 
 		Case (check = "ClientFillerTaskbar"):
-		IniWrite, % (settings.general.ClientFillerTaskbar := !settings.general.ClientFillerTaskbar), % "ini" vars.poe_version "\config.ini", Settings, cover taskbar
+		IniWrite, % (settings.general.ClientFillerTaskbar := !settings.general.ClientFillerTaskbar), % vars.iniDir "\config.ini", Settings, cover taskbar
 		If !settings.general.ClientFillerTaskbar
-			IniWrite, % (settings.general.ClientFillerSplit := 0), % "ini" vars.poe_version "\config.ini", Settings, split-screen mode
+			IniWrite, % (settings.general.ClientFillerSplit := 0), % vars.iniDir "\config.ini", Settings, split-screen mode
 		Gui_ClientFiller()
 		WinActivate, % "ahk_id " vars.hwnd.poe_client
 		Settings_menu("client")
 
 		Case (check = "ClientFillerSplit"):
-		IniWrite, % (settings.general.ClientFillerSplit := !settings.general.ClientFillersplit), % "ini" vars.poe_version "\config.ini", Settings, split-screen mode
+		IniWrite, % (settings.general.ClientFillerSplit := !settings.general.ClientFillersplit), % vars.iniDir "\config.ini", Settings, split-screen mode
 		GuiControl, % "+c" (settings.general.ClientFillerSplit ? "Lime" : settings.general.cDisabled), % cHWND
 		GuiControl, % "movedraw", % cHWND
 		Gui_ClientFiller()
@@ -1492,7 +1492,7 @@ Settings_cloneframes2(cHWND)
 
 	If InStr(check, "performance_")
 	{
-		IniWrite, % (settings.cloneframes.speed := speed := control), % "ini" vars.poe_version "\clone frames.ini", settings, performance
+		IniWrite, % (settings.cloneframes.speed := speed := control), % vars.iniDir "\clone frames.ini", settings, performance
 		Loop 4
 		{
 			GuiControl, % "+c" (A_Index = speed ? "Lime" : "White"), % vars.hwnd.settings["performance_" A_Index]
@@ -1518,14 +1518,14 @@ Settings_cloneframes2(cHWND)
 		}
 		If (vars.system.click = 1) && LLK_Progress(vars.hwnd.settings["delbar_"control], "LButton", cHWND,, 500, "Red", vars.settings.cButtons)
 		{
-			IniDelete, % "ini" vars.poe_version "\clone frames.ini", % control
+			IniDelete, % vars.iniDir "\clone frames.ini", % control
 			Settings_menu("clone-frames"), Cloneframes_Thread() ;, Settings_ScreenChecksValid()
 		}
 		Else Return
 	}
 	Else If InStr(check, "group_")
 	{
-		IniWrite, % (vars.cloneframes.list[control].group := LLK_ControlGet(cHWND)), % "ini" vars.poe_version "\clone frames.ini", % control, group
+		IniWrite, % (vars.cloneframes.list[control].group := LLK_ControlGet(cHWND)), % vars.iniDir "\clone frames.ini", % control, group
 		Cloneframes_Thread()
 	}
 	Else If InStr(check, "enable_")
@@ -1536,7 +1536,7 @@ Settings_cloneframes2(cHWND)
 			GuiControl,, % cHWND, % vars.cloneframes.list[control].enable
 			Return
 		}
-		IniWrite, % (vars.cloneframes.list[control].enable := !vars.cloneframes.list[control].enable), % "ini" vars.poe_version "\clone frames.ini", % control, enable
+		IniWrite, % (vars.cloneframes.list[control].enable := !vars.cloneframes.list[control].enable), % vars.iniDir "\clone frames.ini", % control, enable
 		GuiControl, % "+c" (vars.cloneframes.list[control].enable ? "Lime" : settings.general.cDisabled), % cHWND
 		GuiControl, movedraw, % cHWND
 		Init_cloneframes(), Cloneframes_Thread() ;, Settings_ScreenChecksValid()
@@ -1545,7 +1545,7 @@ Settings_cloneframes2(cHWND)
 	}
 	Else If (check = "toggle")
 	{
-		IniWrite, % (settings.cloneframes.toggle := (settings.cloneframes.toggle = 1 ? 2 : 1)), % "ini" vars.poe_version "\clone frames.ini", settings, toggle
+		IniWrite, % (settings.cloneframes.toggle := (settings.cloneframes.toggle = 1 ? 2 : 1)), % vars.iniDir "\clone frames.ini", settings, toggle
 		Settings_menu("clone-frames"), Cloneframes_Thread() ;, Settings_ScreenChecksValid()
 	}
 	Else If RegexMatch(check, "i)inventory_|gamescreen_")
@@ -1555,12 +1555,12 @@ Settings_cloneframes2(cHWND)
 
 		vars.ddl[check].current := input.1
 		If (control = "global")
-			IniWrite, % input.2 - 1, % "ini" vars.poe_version "\clone frames.ini", settings, % (InStr(check, "inventory") ? "inventory" : "gamescreen") " toggle"
-		Else IniWrite, % input.2 - 1, % "ini" vars.poe_version "\clone frames.ini", % control, % (InStr(check, "inventory") ? "inventory" : "gamescreen") " toggle"
+			IniWrite, % input.2 - 1, % vars.iniDir "\clone frames.ini", settings, % (InStr(check, "inventory") ? "inventory" : "gamescreen") " toggle"
+		Else IniWrite, % input.2 - 1, % vars.iniDir "\clone frames.ini", % control, % (InStr(check, "inventory") ? "inventory" : "gamescreen") " toggle"
 	}
 	Else If (check = "closebutton_toggle")
 	{
-		IniWrite, % (settings.cloneframes.closebutton_toggle := !settings.cloneframes.closebutton_toggle), % "ini" vars.poe_version "\clone frames.ini", settings, close button toggle
+		IniWrite, % (settings.cloneframes.closebutton_toggle := !settings.cloneframes.closebutton_toggle), % vars.iniDir "\clone frames.ini", settings, close button toggle
 		Cloneframes_SettingsRefresh()
 	}
 	Else If (check = "save")
@@ -1711,14 +1711,14 @@ Settings_exchange2(cHWND)
 
 	If (check = "enable")
 	{
-		IniWrite, % (settings.features.exchange := !settings.features.exchange), % "ini" vars.poe_version "\config.ini", features, enable vaal street
+		IniWrite, % (settings.features.exchange := !settings.features.exchange), % vars.iniDir "\config.ini", features, enable vaal street
 		If WinExist("ahk_id " vars.hwnd.exchange.main)
 			Exchange("close")
 		Settings_menu("exchange")
 	}
 	Else If (check = "graphs")
 	{
-		IniWrite, % (settings.exchange.graphs := !settings.exchange.graphs), % "ini" vars.poe_version "\vaal street.ini", settings, % "show graphs"
+		IniWrite, % (settings.exchange.graphs := !settings.exchange.graphs), % vars.iniDir "\vaal street.ini", settings, % "show graphs"
 		If vars.pics.exchange_trades.graph_day
 			DeleteObject(vars.pics.exchange_trades.graph_day), vars.pics.exchange_trades.graph_day := ""
 		If vars.pics.exchange_trades.graph_week
@@ -1734,9 +1734,9 @@ Settings_exchange2(cHWND)
 		{
 			For key, hbm in vars.pics.exchange_trades
 				DeleteObject(hbm)
-			FileRemoveDir, % "img\GUI\vaal street" vars.poe_version, 1
+			FileRemoveDir, % vars.profileRoot "img\GUI\vaal street" vars.poe_version, 1
 			vars.pics.exchange_trades := {}, vars.exchange.transactions := {}, vars.exchange.date := 0
-			FileDelete, % "ini" vars.poe_version "\vaal street log.ini"
+			FileDelete, % vars.iniDir "\vaal street log.ini"
 			If WinExist("ahk_id " vars.hwnd.exchange.main)
 				Exchange()
 			Settings_menu("exchange")
@@ -1758,7 +1758,7 @@ Settings_exchange2(cHWND)
 			GuiControl, Text, % vars.hwnd.settings.font_reset, % settings.exchange.fSize
 			Sleep 150
 		}
-		IniWrite, % settings.exchange.fSize, % "ini" vars.poe_version "\vaal street.ini", settings, font-size
+		IniWrite, % settings.exchange.fSize, % vars.iniDir "\vaal street.ini", settings, font-size
 		LLK_FontDimensions(settings.exchange.fSize, height, width), settings.exchange.fWidth := width, settings.exchange.fHeight := height
 
 		If WinExist("ahk_id " vars.hwnd.exchange.main)
@@ -1766,7 +1766,7 @@ Settings_exchange2(cHWND)
 	}
 	Else If (check = "async_enable")
 	{
-		IniWrite, % (settings.features.async := !settings.features.async), % "ini" vars.poe_version "\config.ini", features, enable async trade
+		IniWrite, % (settings.features.async := !settings.features.async), % vars.iniDir "\config.ini", features, enable async trade
 		If WinExist("ahk_id " vars.hwnd.async.main)
 			AsyncTrade("close")
 		If WinExist("ahk_id " vars.hwnd.async_logs.main)
@@ -1775,7 +1775,7 @@ Settings_exchange2(cHWND)
 	}
 	Else If (check = "async_name")
 	{
-		IniWrite, % (settings.async.show_name := !settings.async.show_name), % "ini" vars.poe_version "\vaal street.ini", settings async trade, show full name
+		IniWrite, % (settings.async.show_name := !settings.async.show_name), % vars.iniDir "\vaal street.ini", settings async trade, show full name
 		If WinExist("ahk_id " vars.hwnd.async.main)
 			AsyncTrade()
 		If WinExist("ahk_id " vars.hwnd.async_logs.main)
@@ -1786,7 +1786,7 @@ Settings_exchange2(cHWND)
 	Else If (check = "minchange")
 	{
 		input := Gui_Slider(cHWND, [5, settings.async.minchange, 50], 20, ["", "%"], 5)
-		IniWrite, % (settings.async.minchange := input), % "ini" vars.poe_version "\vaal street.ini", settings async trade, minimum price change
+		IniWrite, % (settings.async.minchange := input), % vars.iniDir "\vaal street.ini", settings async trade, minimum price change
 	}
 	Else LLK_ToolTip("no action")
 }
@@ -1928,7 +1928,7 @@ Settings_general2(cHWND := "")
 				Return
 			}
 		Case "dev_env":
-			IniWrite, % (settings.general.dev_env := !settings.general.dev_env), % "ini" vars.poe_version "\config.ini", Settings, dev env
+			IniWrite, % (settings.general.dev_env := !settings.general.dev_env), % vars.iniDir "\config.ini", Settings, dev env
 			GuiControl, % "+c" (settings.general.dev_env ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 		Case "kill_timeout":
@@ -1939,35 +1939,35 @@ Settings_general2(cHWND := "")
 			GuiControl, % "movedraw", % cHWND
 		Case "browser":
 			settings.features.browser := !settings.features.browser
-			IniWrite, % settings.features.browser, % "ini" vars.poe_version "\config.ini", settings, enable browser features
+			IniWrite, % settings.features.browser, % vars.iniDir "\config.ini", settings, enable browser features
 			GuiControl, % "+c" (settings.features.browser ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 		Case "capslock":
-			IniWrite, % !settings.general.capslock, % "ini" vars.poe_version "\config.ini", settings, enable capslock-toggling
-			IniWrite, general, % "ini" vars.poe_version "\config.ini", versions, reload settings
+			IniWrite, % !settings.general.capslock, % vars.iniDir "\config.ini", settings, enable capslock-toggling
+			IniWrite, general, % vars.iniDir "\config.ini", versions, reload settings
 			Reload
 			ExitApp
 		Case "animations":
-			IniWrite, % (settings.general.animations.enable := !settings.general.animations.enable), % "ini\config.ini", settings, animations
+			IniWrite, % (settings.general.animations.enable := !settings.general.animations.enable), % vars.uiConfig, settings, animations
 			GuiControl, % "+c" (settings.general.animations.enable ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 		Case "language":
 			If Blank(input := Gui_DropDownList(vars.ddl.lang_select, LLK_WinGetPos(cHWND, "array"), "Center",, "Center"))
 				Return
-			IniWrite, % """" input """", % "ini" vars.poe_version "\config.ini", settings, language
-			IniWrite, % vars.settings.active, % "ini" vars.poe_version "\config.ini", Versions, reload settings
+			IniWrite, % """" input """", % vars.iniDir "\config.ini", settings, language
+			IniWrite, % vars.settings.active, % vars.iniDir "\config.ini", Versions, reload settings
 			Reload
 			ExitApp
 		Case "fill":
-			IniWrite, % (settings.general.fill := !settings.general.fill), % "ini\config.ini", settings, fill panels
+			IniWrite, % (settings.general.fill := !settings.general.fill), % vars.uiConfig, settings, fill panels
 			Settings_menu()
 		Case "contrast":
-			IniWrite, % (settings.general.contrast := !settings.general.contrast), % "ini\config.ini", settings, high contrast
+			IniWrite, % (settings.general.contrast := !settings.general.contrast), % vars.uiConfig, settings, high contrast
 			Settings_menu(), refresh_guide := 1
 		Default:
 			If InStr(check, "slop")
 			{
-				IniWrite, % (settings.general.slop := SubStr(check, 0)), % "ini\config.ini", settings, rounded corners ;store it globally, for both games
+				IniWrite, % (settings.general.slop := SubStr(check, 0)), % vars.uiConfig, settings, rounded corners
 				Settings_menu()
 			}
 			Else If InStr(check, "threads_")
@@ -1975,7 +1975,7 @@ Settings_general2(cHWND := "")
 				If (settings.general.multithread_off = control)
 					Return
 				IniWrite, % control, % "ini\config.ini", Settings, disable multi-threading
-				IniWrite, % "general", % "ini" vars.poe_version "\config.ini", Versions, reload settings
+				IniWrite, % "general", % vars.iniDir "\config.ini", Versions, reload settings
 				Reload
 				ExitApp
 			}
@@ -1993,7 +1993,7 @@ Settings_general2(cHWND := "")
 				}
 				LLK_FontDimensions(settings.general.fSize, font_height, font_width), settings.general.fheight := font_height, settings.general.fwidth := font_width, settings.general.radius := Ceil((font_height - 2)/3)
 				LLK_FontDimensions(settings.general.fSize - 4, font_height, font_width), settings.general.fheight2 := font_height, settings.general.fwidth2 := font_width, settings.general.radius2 := Ceil((font_height - 2)/3)
-				IniWrite, % settings.general.fSize, % "ini" vars.poe_version "\config.ini", Settings, font-size
+				IniWrite, % settings.general.fSize, % vars.iniDir "\config.ini", Settings, font-size
 				For key, hbm in vars.pics.settings_lootfilter
 					DeleteObject(hbm)
 				vars.pics.settings_lootfilter := {}
@@ -2011,7 +2011,7 @@ Settings_general2(cHWND := "")
 					GuiControl, text, % vars.hwnd.settings.toolbar_reset, % settings.general.sMenu
 					Sleep 150
 				}
-				IniWrite, % settings.general.sMenu, % "ini" vars.poe_version "\config.ini", Settings, menu-widget size
+				IniWrite, % settings.general.sMenu, % vars.iniDir "\config.ini", Settings, menu-widget size
 				LLK_FontDimensions(settings.general.sMenu, height, width), settings.general.wMenu := width
 				For key, hbm in vars.pics.radial.menu
 					DeleteObject(hbm)
@@ -2021,10 +2021,10 @@ Settings_general2(cHWND := "")
 			{
 				If (vars.system.click = 2)
 				{
-					IniWrite, % (settings.general["themecustom1"] := settings.general.themes.custom.1 :=  settings.general.themes[control].1), % "ini\config.ini", settings, custom color 1
-					IniWrite, % (settings.general["themecustom2"] := settings.general.themes.custom.2 :=  settings.general.themes[control].2), % "ini\config.ini", settings, custom color 2
+					IniWrite, % (settings.general["themecustom1"] := settings.general.themes.custom.1 :=  settings.general.themes[control].1), % vars.uiConfig, settings, custom color 1
+					IniWrite, % (settings.general["themecustom2"] := settings.general.themes.custom.2 :=  settings.general.themes[control].2), % vars.uiConfig, settings, custom color 2
 				}
-				Else IniWrite, % (settings.general.theme := theme := control), % "ini\config.ini", settings, theme
+				Else IniWrite, % (settings.general.theme := theme := control), % vars.uiConfig, settings, theme
 			}
 			Else If InStr(check, "themecolor_")
 			{
@@ -2032,8 +2032,8 @@ Settings_general2(cHWND := "")
 					rgb := settings.general["themecustom" control "_default"]
 				Else If Blank(rgb := RGB_Picker(settings.general["themecustom" control]))
 					Return
-				IniWrite, % (settings.general.theme := "custom"), % "ini\config.ini", settings, theme
-				IniWrite, % """" (settings.general["themecustom" control] := settings.general.themes.custom[control] := rgb) """", % "ini\config.ini", settings, % "custom color " control
+				IniWrite, % (settings.general.theme := "custom"), % vars.uiConfig, settings, theme
+				IniWrite, % """" (settings.general["themecustom" control] := settings.general.themes.custom[control] := rgb) """", % vars.uiConfig, settings, % "custom color " control
 			}
 			Else LLK_ToolTip("no action")
 
@@ -2207,24 +2207,24 @@ Settings_hotkeys2(cHWND)
 				If !Blank(hotkey)
 					keycheck[(LLK_ControlGet(vars.hwnd.settings[val "_ctrl"]) ? "^" : "") . (LLK_ControlGet(vars.hwnd.settings[val "_alt"]) ? "!" : "") . hotkey] := 1
 			}
-			IniWrite, % """" settings.hotkeys.rebound_c """", % "ini" vars.poe_version "\hotkeys.ini", settings, c-key rebound
+			IniWrite, % """" settings.hotkeys.rebound_c """", % vars.iniDir "\hotkeys.ini", settings, c-key rebound
 
-			IniWrite, % """" LLK_ControlGet(vars.hwnd.settings.omnikey) """", % "ini" vars.poe_version "\hotkeys.ini", hotkeys, omni-hotkey
-			IniWrite, % """" LLK_ControlGet(vars.hwnd.settings.omnikey2) """", % "ini" vars.poe_version "\hotkeys.ini", hotkeys, omni-hotkey2
+			IniWrite, % """" LLK_ControlGet(vars.hwnd.settings.omnikey) """", % vars.iniDir "\hotkeys.ini", hotkeys, omni-hotkey
+			IniWrite, % """" LLK_ControlGet(vars.hwnd.settings.omnikey2) """", % vars.iniDir "\hotkeys.ini", hotkeys, omni-hotkey2
 
-			IniWrite, % """" LLK_ControlGet(vars.hwnd.settings.tab) """", % "ini" vars.poe_version "\hotkeys.ini", hotkeys, tab replacement
-			IniWrite, % """" vars.settings.tabblock_provisional """", % "ini" vars.poe_version "\hotkeys.ini", hotkeys, block tab-key's native function
+			IniWrite, % """" LLK_ControlGet(vars.hwnd.settings.tab) """", % vars.iniDir "\hotkeys.ini", hotkeys, tab replacement
+			IniWrite, % """" vars.settings.tabblock_provisional """", % vars.iniDir "\hotkeys.ini", hotkeys, block tab-key's native function
 
 			If vars.hwnd.settings.movekey
-				IniWrite, % """" LLK_ControlGet(vars.hwnd.settings.movekey) """", % "ini" vars.poe_version "\hotkeys.ini", hotkeys, move-key
+				IniWrite, % """" LLK_ControlGet(vars.hwnd.settings.movekey) """", % vars.iniDir "\hotkeys.ini", hotkeys, move-key
 
-			IniWrite, % """" LLK_ControlGet(vars.hwnd.settings.emergencykey) """", % "ini" vars.poe_version "\hotkeys.ini", hotkeys, emergency hotkey
-			IniWrite, % """" vars.settings.emergencykey_ctrl_provisional """", % "ini" vars.poe_version "\hotkeys.ini", hotkeys, emergency key ctrl
-			IniWrite, % """" vars.settings.emergencykey_alt_provisional """", % "ini" vars.poe_version "\hotkeys.ini", hotkeys, emergency key alt
+			IniWrite, % """" LLK_ControlGet(vars.hwnd.settings.emergencykey) """", % vars.iniDir "\hotkeys.ini", hotkeys, emergency hotkey
+			IniWrite, % """" vars.settings.emergencykey_ctrl_provisional """", % vars.iniDir "\hotkeys.ini", hotkeys, emergency key ctrl
+			IniWrite, % """" vars.settings.emergencykey_alt_provisional """", % vars.iniDir "\hotkeys.ini", hotkeys, emergency key alt
 
-			IniWrite, % """" ((menuwidget := LLK_ControlGet(vars.hwnd.settings.menuwidget)) = "" ? "blank" : menuwidget) """", % "ini" vars.poe_version "\hotkeys.ini", hotkeys, menu-widget alternative
+			IniWrite, % """" ((menuwidget := LLK_ControlGet(vars.hwnd.settings.menuwidget)) = "" ? "blank" : menuwidget) """", % vars.iniDir "\hotkeys.ini", hotkeys, menu-widget alternative
 
-			IniWrite, hotkeys, % "ini" vars.poe_version "\config.ini", versions, reload settings
+			IniWrite, hotkeys, % vars.iniDir "\config.ini", versions, reload settings
 			KeyWait, LButton
 			Reload
 			ExitApp
@@ -2402,7 +2402,7 @@ Settings_iteminfo2(cHWND)
 
 	If (check = "enable")
 	{
-		IniWrite, % (settings.features.iteminfo := !settings.features.iteminfo), % "ini" vars.poe_version "\config.ini", Features, enable item-info
+		IniWrite, % (settings.features.iteminfo := !settings.features.iteminfo), % vars.iniDir "\config.ini", Features, enable item-info
 		If WinExist("ahk_id " vars.hwnd.iteminfo.main)
 			LLK_Overlay(vars.hwnd.iteminfo.main, "destroy")
 		Settings_menu("item-info")
@@ -2419,7 +2419,7 @@ Settings_iteminfo2(cHWND)
 	Else If (check = "ok_button")
 	{
 		profile := settings.iteminfo.profile
-		IniWrite, % """" (settings.iteminfo["profile_name" profile] := LLK_ControlGet(vars.hwnd.settings.profile_name)) """", % "ini" vars.poe_version "\item-checker.ini", settings, % "profile " profile " name"
+		IniWrite, % """" (settings.iteminfo["profile_name" profile] := LLK_ControlGet(vars.hwnd.settings.profile_name)) """", % vars.iniDir "\item-checker.ini", settings, % "profile " profile " name"
 		GuiControl, % "+cBlack", % vars.hwnd.settings.profile_name
 		GuiControl, % "movedraw", % vars.hwnd.settings.profile_name
 	}
@@ -2429,7 +2429,7 @@ Settings_iteminfo2(cHWND)
 		GuiControl, movedraw, % vars.hwnd.settings["profile_"settings.iteminfo.profile]
 		GuiControl, +cLime, % vars.hwnd.settings[check]
 		GuiControl, movedraw, % vars.hwnd.settings[check]
-		IniWrite, % (settings.iteminfo.profile := control), % "ini" vars.poe_version "\item-checker.ini", settings, current profile
+		IniWrite, % (settings.iteminfo.profile := control), % vars.iniDir "\item-checker.ini", settings, current profile
 		Init_iteminfo()
 		GuiControl,, % vars.hwnd.settings.profile_name, % settings.iteminfo["profile_name" settings.iteminfo.profile]
 	}
@@ -2437,12 +2437,12 @@ Settings_iteminfo2(cHWND)
 	{
 		If (vars.system.click = 1) && LLK_Progress(vars.hwnd.settings.delbar_desired, "LButton", cHWND,, 500, "Red", vars.settings.cButtons)
 		{
-			IniRead, parse, % "ini" vars.poe_version "\item-checker.ini", % "highlighting "settings.iteminfo.profile
+			IniRead, parse, % vars.iniDir "\item-checker.ini", % "highlighting "settings.iteminfo.profile
 			Loop, Parse, parse, `n
 			{
 				key := SubStr(A_LoopField, 1, InStr(A_LoopField, "=") - 1)
 				If InStr(key, "highlight")
-					IniWrite, % "", % "ini" vars.poe_version "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % key
+					IniWrite, % "", % vars.iniDir "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % key
 			}
 			Init_iteminfo()
 		}
@@ -2452,12 +2452,12 @@ Settings_iteminfo2(cHWND)
 	{
 		If (vars.system.click = 1) && LLK_Progress(vars.hwnd.settings.delbar_undesired, "LButton", cHWND,, 500, "Red", vars.settings.cButtons)
 		{
-			IniRead, parse, % "ini" vars.poe_version "\item-checker.ini", % "highlighting "settings.iteminfo.profile
+			IniRead, parse, % vars.iniDir "\item-checker.ini", % "highlighting "settings.iteminfo.profile
 			Loop, Parse, parse, `n
 			{
 				key := SubStr(A_LoopField, 1, InStr(A_LoopField, "=") - 1)
 				If InStr(key, "blacklist")
-					IniWrite, % "", % "ini" vars.poe_version "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % key
+					IniWrite, % "", % vars.iniDir "\item-checker.ini", % "highlighting "settings.iteminfo.profile, % key
 			}
 			Init_iteminfo()
 		}
@@ -2465,7 +2465,7 @@ Settings_iteminfo2(cHWND)
 	}
 	Else If InStr(check, "activation_")
 	{
-		IniWrite, % (settings.iteminfo.activation := control), % "ini" vars.poe_version "\item-checker.ini", Settings, activation
+		IniWrite, % (settings.iteminfo.activation := control), % vars.iniDir "\item-checker.ini", Settings, activation
 		GuiControl, % "+cLime", % cHWND
 		GuiControl, % "movedraw", % cHWND
 		GuiControl, % "+cWhite", % vars.hwnd.settings["activation_" (control = "toggle" ? "hold" : "toggle")]
@@ -2484,30 +2484,30 @@ Settings_iteminfo2(cHWND)
 			Sleep 150
 		}
 		LLK_FontDimensions(settings.iteminfo.fSize, height, width), settings.iteminfo.fWidth := width, settings.iteminfo.fHeight := height, vars.iteminfo.UI := {}
-		IniWrite, % settings.iteminfo.fSize, % "ini" vars.poe_version "\item-checker.ini", settings, font-size
+		IniWrite, % settings.iteminfo.fSize, % vars.iniDir "\item-checker.ini", settings, font-size
 	}
 	Else If (check = "trigger")
 	{
-		IniWrite, % (settings.iteminfo.trigger := !settings.iteminfo.trigger), % "ini" vars.poe_version "\item-checker.ini", settings, enable wisdom-scroll trigger
+		IniWrite, % (settings.iteminfo.trigger := !settings.iteminfo.trigger), % vars.iniDir "\item-checker.ini", settings, enable wisdom-scroll trigger
 		Settings_ScreenChecksValid()
 		GuiControl, % "+c" (settings.iteminfo.trigger ? "Lime" : settings.general.cDisabled), % cHWND
 		GuiControl, % "movedraw", % cHWND
 	}
 	Else If (check = "modrolls")
 	{
-		IniWrite, % (settings.iteminfo.modrolls := !settings.iteminfo.modrolls), % "ini" vars.poe_version "\item-checker.ini", settings, hide roll-ranges
+		IniWrite, % (settings.iteminfo.modrolls := !settings.iteminfo.modrolls), % vars.iniDir "\item-checker.ini", settings, hide roll-ranges
 		GuiControl, % "+c" (settings.iteminfo.modrolls ? "Lime": settings.general.cDisabled), % cHWND
 		GuiControl, % "movedraw", % cHWND
 	}
 	Else If (check = "qual_scaling")
 	{
-		IniWrite, % (settings.iteminfo.qual_scaling := !settings.iteminfo.qual_scaling), % "ini" vars.poe_version "\item-checker.ini", settings, quality scaling
+		IniWrite, % (settings.iteminfo.qual_scaling := !settings.iteminfo.qual_scaling), % vars.iniDir "\item-checker.ini", settings, quality scaling
 		GuiControl, % "+c" (settings.iteminfo.qual_scaling ? "Lime" : settings.general.cDisabled), % cHWND
 		GuiControl, % "movedraw", % cHWND
 	}
 	Else If InStr(check, "roll_range")
 	{
-		IniWrite, % (settings.iteminfo.roll_range := SubStr(check, 0)), % "ini" vars.poe_version "\item-checker.ini", settings, roll range
+		IniWrite, % (settings.iteminfo.roll_range := SubStr(check, 0)), % vars.iniDir "\item-checker.ini", settings, roll range
 		Loop 3
 		{
 			GuiControl, % "+c" (A_Index = SubStr(check, 0) ? "Lime" : "White"), % vars.hwnd.settings["roll_range" A_Index]
@@ -2518,7 +2518,7 @@ Settings_iteminfo2(cHWND)
 	{
 		If (settings.general.lang_client != "english")
 			Return
-		IniWrite, % (settings.iteminfo.compare := !settings.iteminfo.compare), % "ini" vars.poe_version "\item-checker.ini", settings, enable gear-tracking
+		IniWrite, % (settings.iteminfo.compare := !settings.iteminfo.compare), % vars.iniDir "\item-checker.ini", settings, enable gear-tracking
 		Init_iteminfo()
 		If vars.general.MultiThreading
 			StringSend("iteminfo-compare=" settings.iteminfo.compare)
@@ -2526,14 +2526,14 @@ Settings_iteminfo2(cHWND)
 	}
 	Else If (check = "itembase")
 	{
-		IniWrite, % (settings.iteminfo.itembase := !settings.iteminfo.itembase), % "ini" vars.poe_version "\item-checker.ini", settings, enable base-info
+		IniWrite, % (settings.iteminfo.itembase := !settings.iteminfo.itembase), % vars.iniDir "\item-checker.ini", settings, enable base-info
 		GuiControl, % "+c" (settings.iteminfo.itembase ? "Lime" : settings.general.cDisabled), % cHWND
 		GuiControl, % "movedraw", % cHWND
 	}
 	Else If InStr(check, "affixinfo_")
 	{
 		previous := settings.iteminfo.affixinfo
-		IniWrite, % (settings.iteminfo.affixinfo := control), % "ini" vars.poe_version "\item-checker.ini", settings, affix-info
+		IniWrite, % (settings.iteminfo.affixinfo := control), % vars.iniDir "\item-checker.ini", settings, affix-info
 		If InStr(previous . control, 2)
 			Settings_menu("item-info")
 		Else For index, val in (vars.poe_version ? [0, 1, 2, 3] : [0, 1])
@@ -2551,7 +2551,7 @@ Settings_iteminfo2(cHWND)
 
 		If Blank(picked_rgb)
 			Return
-		IniWrite, % """" (settings.iteminfo.colors_marking[type] := picked_rgb) """", % "ini" vars.poe_version "\item-checker.ini", UI, % StrReplace(control, "_", " ") " highlighting"
+		IniWrite, % """" (settings.iteminfo.colors_marking[type] := picked_rgb) """", % vars.iniDir "\item-checker.ini", UI, % StrReplace(control, "_", " ") " highlighting"
 		Settings_menu("item-info")
 	}
 	Else If InStr(check, "tier_")
@@ -2577,7 +2577,7 @@ Settings_iteminfo2(cHWND)
 			}
 		}
 		*/
-		IniWrite, % """" (settings.iteminfo.colors_tier[control] := color) """", % "ini" vars.poe_version "\item-checker.ini", UI, % (control = 7) ? "fractured" : "tier " control
+		IniWrite, % """" (settings.iteminfo.colors_tier[control] := color) """", % vars.iniDir "\item-checker.ini", UI, % (control = 7) ? "fractured" : "tier " control
 		Settings_menu("item-info")
 	}
 	Else If InStr(check, "ilvl_")
@@ -2588,12 +2588,12 @@ Settings_iteminfo2(cHWND)
 			Return
 		Else color := (vars.system.click = 2) ? settings.iteminfo.dColors_ilvl[control] : picked_rgb
 
-		IniWrite, % """" (settings.iteminfo.colors_ilvl[control] := color) """", % "ini" vars.poe_version "\item-checker.ini", UI, % "ilvl tier "control
+		IniWrite, % """" (settings.iteminfo.colors_ilvl[control] := color) """", % vars.iniDir "\item-checker.ini", UI, % "ilvl tier "control
 		Settings_menu("item-info")
 	}
 	Else If (check = "override")
 	{
-		IniWrite, % (settings.iteminfo.override := !settings.iteminfo.override), % "ini" vars.poe_version "\item-checker.ini", settings, enable blacklist-override
+		IniWrite, % (settings.iteminfo.override := !settings.iteminfo.override), % vars.iniDir "\item-checker.ini", settings, enable blacklist-override
 		GuiControl, % "+c" (settings.iteminfo.override ? "Lime" : settings.general.cDisabled), % cHWND
 	}
 	Else If InStr(check, "rule_")
@@ -2605,7 +2605,7 @@ Settings_iteminfo2(cHWND)
 		}
 		settings.iteminfo.rules[control] := LLK_ControlGet(cHWND)
 		parse := (control = "res_weapons") ? "weapon res" : (control = "hitgain") ? "lifemana gain" : control
-		IniWrite, % settings.iteminfo.rules[control], % "ini" vars.poe_version "\item-checker.ini", settings, % parse " override"
+		IniWrite, % settings.iteminfo.rules[control], % vars.iniDir "\item-checker.ini", settings, % parse " override"
 	}
 	Else LLK_ToolTip("no action")
 
@@ -2703,7 +2703,7 @@ Settings_leveltracker()
 
 
 	files := [0, 0, 0, 0, 0, 0, 0, 0, 0], handle := ""
-	Loop, Files, % "ini" vars.poe_version "\leveling guide*.ini"
+	Loop, Files, % vars.iniDir "\leveling guide*.ini"
 		index := SubStr(StrReplace(A_LoopFileName, ".ini"), 0), index := IsNumber(index) ? index : 1, files[index] := 1, max_index := (index > max_index ? index : max_index)
 
 	If max_index
@@ -2834,9 +2834,9 @@ Settings_leveltracker2(cHWND := "")
 	If (check = "enable")
 	{
 		timer := vars.leveltracker.timer
-		IniWrite, % (settings.features.leveltracker := !settings.features.leveltracker), % "ini" vars.poe_version "\config.ini", features, enable leveling guide
+		IniWrite, % (settings.features.leveltracker := !settings.features.leveltracker), % vars.iniDir "\config.ini", features, enable leveling guide
 		If !settings.features.leveltracker && IsNumber(timer.current_split) && (timer.current_split != timer.current_split0) ;save current timer state
-			IniWrite, % (timer.current_split0 := timer.current_split), % "ini" vars.poe_version "\leveling tracker.ini", % "current run" settings.leveltracker.profile, time
+			IniWrite, % (timer.current_split0 := timer.current_split), % vars.iniDir "\leveling tracker.ini", % "current run" settings.leveltracker.profile, time
 		Leveltracker_Toggle("destroy"), LLK_Overlay(vars.hwnd.geartracker.main, "destroy")
 		vars.leveltracker := "", vars.hwnd.Delete("leveltracker"), vars.hwnd.Delete("geartracker")
 		If settings.features.leveltracker
@@ -2850,7 +2850,7 @@ Settings_leveltracker2(cHWND := "")
 	{
 		If (settings.leveltracker.slop = (input := SubStr(check, 0)))
 			Return
-		IniWrite, % (settings.leveltracker.slop := input), % "ini" vars.poe_version "\leveling tracker.ini", settings, rounded corners
+		IniWrite, % (settings.leveltracker.slop := input), % vars.iniDir "\leveling tracker.ini", settings, rounded corners
 		GuiControl, % "+c" (settings.leveltracker.slop ? "Lime" : "White"), % vars.hwnd.settings.slop1
 		GuiControl, % "movedraw", % vars.hwnd.settings.slop1
 		GuiControl, % "+c" (settings.leveltracker.slop ? "White" : "Lime"), % vars.hwnd.settings.slop0
@@ -2861,9 +2861,9 @@ Settings_leveltracker2(cHWND := "")
 	Else If (check = "timer")
 	{
 		timer := vars.leveltracker.timer
-		IniWrite, % (settings.leveltracker.timer := !settings.leveltracker.timer), % "ini" vars.poe_version "\leveling tracker.ini", settings, enable timer
+		IniWrite, % (settings.leveltracker.timer := !settings.leveltracker.timer), % vars.iniDir "\leveling tracker.ini", settings, enable timer
 		If !settings.leveltracker.timer && IsNumber(timer.current_split) && (timer.current_split != timer.current_split0)
-			IniWrite, % (timer.current_split0 := timer.current_split), % "ini" vars.poe_version "\leveling tracker.ini", % "current run" settings.leveltracker.profile, time
+			IniWrite, % (timer.current_split0 := timer.current_split), % vars.iniDir "\leveling tracker.ini", % "current run" settings.leveltracker.profile, time
 		If LLK_Overlay(vars.hwnd.leveltracker.main, "check")
 			Leveltracker_Progress(1)
 		vars.leveltracker.timer.pause := -1
@@ -2871,13 +2871,13 @@ Settings_leveltracker2(cHWND := "")
 	}
 	Else If (check = "timer_flash")
 	{
-		IniWrite, % (settings.leveltracker.timer_flash := !settings.leveltracker.timer_flash), % "ini" vars.poe_version "\leveling tracker.ini", settings, enable timer flashing
+		IniWrite, % (settings.leveltracker.timer_flash := !settings.leveltracker.timer_flash), % vars.iniDir "\leveling tracker.ini", settings, enable timer flashing
 		GuiControl, % "+c" (settings.leveltracker.timer_flash ? "Lime" : settings.general.cDisabled), % cHWND
 		GuiControl, % "movedraw", % cHWND
 	}
 	Else If (check = "fade")
 	{
-		IniWrite, % (settings.leveltracker.fade := !settings.leveltracker.fade), % "ini" vars.poe_version "\leveling tracker.ini", settings, enable fading
+		IniWrite, % (settings.leveltracker.fade := !settings.leveltracker.fade), % vars.iniDir "\leveling tracker.ini", settings, enable fading
 		If !settings.leveltracker.fade && LLK_Overlay(vars.hwnd.leveltracker.main, "check")
 			Leveltracker_Progress(1)
 		Settings_menu("leveling tracker")
@@ -2885,17 +2885,17 @@ Settings_leveltracker2(cHWND := "")
 	Else If (check = "fadetime")
 	{
 		input := LLK_ControlGet(cHWND)
-		IniWrite, % (settings.leveltracker.fadetime := (!input ? 0 : Round(input * 1000))), % "ini" vars.poe_version "\leveling tracker.ini", settings, fade-time
+		IniWrite, % (settings.leveltracker.fadetime := (!input ? 0 : Round(input * 1000))), % vars.iniDir "\leveling tracker.ini", settings, fade-time
 	}
 	Else If (check = "fade_hover")
 	{
-		IniWrite, % (settings.leveltracker.fade_hover := !settings.leveltracker.fade_hover), % "ini" vars.poe_version "\leveling tracker.ini", settings, show on hover
+		IniWrite, % (settings.leveltracker.fade_hover := !settings.leveltracker.fade_hover), % vars.iniDir "\leveling tracker.ini", settings, show on hover
 		GuiControl, % "+c" (settings.leveltracker.fade_hover ? "Lime" : settings.general.cDisabled), % cHWND
 		GuiControl, % "movedraw", % cHWND
 	}
 	Else If (check = "geartracker")
 	{
-		IniWrite, % (settings.leveltracker.geartracker := !settings.leveltracker.geartracker), % "ini" vars.poe_version "\leveling tracker.ini", settings, enable geartracker
+		IniWrite, % (settings.leveltracker.geartracker := !settings.leveltracker.geartracker), % vars.iniDir "\leveling tracker.ini", settings, enable geartracker
 		If settings.leveltracker.geartracker
 			Geartracker_GUI("refresh")
 		If WinExist("ahk_id " vars.hwnd.leveltracker.main)
@@ -2905,7 +2905,7 @@ Settings_leveltracker2(cHWND := "")
 	}
 	Else If (check = "recommend")
 	{
-		IniWrite, % (settings.leveltracker.recommend := !settings.leveltracker.recommend), % "ini" vars.poe_version "\leveling tracker.ini", settings, enable level recommendations
+		IniWrite, % (settings.leveltracker.recommend := !settings.leveltracker.recommend), % vars.iniDir "\leveling tracker.ini", settings, enable level recommendations
 		If LLK_Overlay(vars.hwnd.leveltracker.main, "check")
 			Leveltracker_Progress(1)
 		GuiControl, % "+c" (settings.leveltracker.recommend ? "Lime" : settings.general.cDisabled), % cHWND
@@ -2913,7 +2913,7 @@ Settings_leveltracker2(cHWND := "")
 	}
 	Else If (check = "hotkeys_enable")
 	{
-		IniWrite, % (settings.leveltracker.hotkeys := !settings.leveltracker.hotkeys), % "ini" vars.poe_version "\leveling tracker.ini", settings, enable page hotkeys
+		IniWrite, % (settings.leveltracker.hotkeys := !settings.leveltracker.hotkeys), % vars.iniDir "\leveling tracker.ini", settings, enable page hotkeys
 		settings.leveltracker.hotkey_01 := settings.leveltracker.hotkey_1, settings.leveltracker.hotkey_02 := settings.leveltracker.hotkey_2
 		Leveltracker_Hotkeys("refresh"), Settings_menu("leveling tracker")
 	}
@@ -2948,13 +2948,13 @@ Settings_leveltracker2(cHWND := "")
 			Hotkey, % "~" Hotkeys_Convert(settings.leveltracker.tree_hotkey), Hotkeys_ESC, Off
 		If !Blank(input)
 			Hotkey, % "~" Hotkeys_Convert(input), Hotkeys_ESC, On
-		IniWrite, % """" (settings.leveltracker.tree_hotkey := input) """", % "ini" vars.poe_version "\leveling tracker.ini", settings, tree hotkey
+		IniWrite, % """" (settings.leveltracker.tree_hotkey := input) """", % vars.iniDir "\leveling tracker.ini", settings, tree hotkey
 		GuiControl, % "+Hidden", % vars.hwnd.settings.tree_hotkey_save
 		GuiControl, % "movedraw", % vars.hwnd.settings.tree_hotkey_save
 	}
 	Else If (check = "autotrack")
 	{
-		IniWrite, % (settings.leveltracker.autotrack := !settings.leveltracker.autotrack), % "ini" vars.poe_version "\leveling tracker.ini", Settings, autotrack
+		IniWrite, % (settings.leveltracker.autotrack := !settings.leveltracker.autotrack), % vars.iniDir "\leveling tracker.ini", Settings, autotrack
 		GuiControl, % "+c" (settings.leveltracker.autotrack ? "Lime" : settings.general.cDisabled), % cHWND
 		GuiControl, % "movedraw", % cHWND
 	}
@@ -2985,7 +2985,7 @@ Settings_leveltracker2(cHWND := "")
 		
 		settings.leveltracker.hotkey_01 := settings.leveltracker.hotkey_1, settings.leveltracker.hotkey_02 := settings.leveltracker.hotkey_2
 		Loop 2
-			IniWrite, % (settings.leveltracker["hotkey_" A_Index] := input%A_Index%), % "ini" vars.poe_version "\leveling tracker.ini", settings, % "hotkey " A_Index
+			IniWrite, % (settings.leveltracker["hotkey_" A_Index] := input%A_Index%), % vars.iniDir "\leveling tracker.ini", settings, % "hotkey " A_Index
 		Leveltracker_Hotkeys("refresh")
 
 		GuiControl, +cBlack, % vars.hwnd.settings.hotkey_1
@@ -3011,35 +3011,35 @@ Settings_leveltracker2(cHWND := "")
 	}
 	Else If (check = "pobgems")
 	{
-		IniWrite, % (settings.leveltracker.gemlinksToggle := !settings.leveltracker.gemlinksToggle), % "ini" vars.poe_version "\leveling tracker.ini", settings, toggle gem-links
+		IniWrite, % (settings.leveltracker.gemlinksToggle := !settings.leveltracker.gemlinksToggle), % vars.iniDir "\leveling tracker.ini", settings, toggle gem-links
 		GuiControl, % "+c" settings.general["c" (settings.leveltracker.gemlinksToggle ? "Enabled" : "Disabled")], % cHWND
 		GuiControl, % "movedraw", % cHWND
 	}
 	Else If (check = "pobmanual")
 	{
-		IniWrite, % (settings.leveltracker.pobmanual := !settings.leveltracker.pobmanual), % "ini" vars.poe_version "\leveling tracker.ini", settings, manual pob-screencap
+		IniWrite, % (settings.leveltracker.pobmanual := !settings.leveltracker.pobmanual), % vars.iniDir "\leveling tracker.ini", settings, manual pob-screencap
 		Settings_menu("leveling tracker")
 	}
 	Else If (check = "pob")
 	{
-		IniWrite, % (settings.leveltracker.pob := !settings.leveltracker.pob), % "ini" vars.poe_version "\leveling tracker.ini", settings, enable pob-screencap
+		IniWrite, % (settings.leveltracker.pob := !settings.leveltracker.pob), % vars.iniDir "\leveling tracker.ini", settings, enable pob-screencap
 		GuiControl, % "+c" settings.general["c" (settings.leveltracker.pob ? "Enabled" : "Disabled")], % cHWND
 		GuiControl, % "movedraw", % cHWND
 	}
 	Else If (check = "screencap")
 		LLK_Overlay(vars.hwnd.settings.main, "hide"), Leveltracker_ScreencapMenu()
 	Else If (check = "folder")
-		Run, % "explore img\GUI\skill-tree" settings.leveltracker.profile "\"
+		Run, % "explore " vars.profileRoot "img\GUI\skill-tree" settings.leveltracker.profile "\"
 	Else If InStr(check, "editprofile")
 		Leveltracker_GuideEditor("profile#" settings.leveltracker.profile), LLK_Overlay(vars.hwnd.settings.main, "hide")
 	Else If InStr(check, "profile")
 	{
 		target_profile := IsNumber(SubStr(check, 0)) ? SubStr(check, 0) : ""
-		If (vars.system.click = 2) && FileExist("ini" vars.poe_version "\leveling guide" target_profile ".ini") && LLK_Progress(vars.hwnd.settings["profile" target_profile "_bar"], "RButton",,, 500, "Red", vars.settings.cButtons)
+		If (vars.system.click = 2) && FileExist(vars.iniDir "\leveling guide" target_profile ".ini") && LLK_Progress(vars.hwnd.settings["profile" target_profile "_bar"], "RButton",,, 500, "Red", vars.settings.cButtons)
 		{
-			FileDelete, % "ini" vars.poe_version "\leveling guide" target_profile ".ini"
-			IniDelete, % "ini" vars.poe_version "\search-strings.ini", hideout lilly, % "00-PoB gems: slot " (!target_profile ? "1" : target_profile)
-			IniDelete, % "ini" vars.poe_version "\leveling tracker.ini", % "current run" target_profile
+			FileDelete, % vars.iniDir "\leveling guide" target_profile ".ini"
+			IniDelete, % vars.iniDir "\search-strings.ini", hideout lilly, % "00-PoB gems: slot " (!target_profile ? "1" : target_profile)
+			IniDelete, % vars.iniDir "\leveling tracker.ini", % "current run" target_profile
 			If vars.searchstrings.list["hideout lilly"]
 				Init_searchstrings()
 
@@ -3047,12 +3047,12 @@ Settings_leveltracker2(cHWND := "")
 			{
 				Leveltracker_Toggle("destroy"), vars.hwnd.leveltracker.main := ""
 				vars.leveltracker.timer := {}
-				Loop, Files, % "ini" vars.poe_version "\leveling guide*.ini"
+				Loop, Files, % vars.iniDir "\leveling guide*.ini"
 				{
 					new_file := SubStr(StrReplace(A_LoopFileName, ".ini"), 0), new_file := IsNumber(new_file) ? new_file : ""
 					Break
 				}
-				IniWrite, % (settings.leveltracker.profile := new_file), % "ini" vars.poe_version "\leveling tracker.ini", Settings, profile
+				IniWrite, % (settings.leveltracker.profile := new_file), % vars.iniDir "\leveling tracker.ini", Settings, profile
 				Init_leveltracker(), Leveltracker_Load()
 			}
 			Else vars.leveltracker.characters.Delete((target_profile ? target_profile : 1))
@@ -3063,9 +3063,9 @@ Settings_leveltracker2(cHWND := "")
 			Return
 		KeyWait, LButton
 		KeyWait, RButton
-		If (settings.leveltracker.profile = target_profile) && FileExist("ini" vars.poe_version "\leveling guide" target_profile ".ini")
+		If (settings.leveltracker.profile = target_profile) && FileExist(vars.iniDir "\leveling guide" target_profile ".ini")
 			Return
-		If !FileExist("ini" vars.poe_version "\leveling guide" target_profile ".ini")
+		If !FileExist(vars.iniDir "\leveling guide" target_profile ".ini")
 		{
 			Leveltracker_GuideEditor("default#" target_profile)
 			Return
@@ -3074,9 +3074,9 @@ Settings_leveltracker2(cHWND := "")
 		GuiControl, movedraw, % vars.hwnd.settings["profile" settings.leveltracker.profile]
 		timer := vars.leveltracker.timer
 		If IsNumber(timer.current_split) && (timer.current_split != timer.current_split0)
-			IniWrite, % (timer.current_split0 := timer.current_split), % "ini" vars.poe_version "\leveling tracker.ini", % "current run" settings.leveltracker.profile, time
+			IniWrite, % (timer.current_split0 := timer.current_split), % vars.iniDir "\leveling tracker.ini", % "current run" settings.leveltracker.profile, time
 		settings.leveltracker.profile := target_profile, vars.leveltracker.timer.pause := -1
-		IniWrite, % settings.leveltracker.profile, % "ini" vars.poe_version "\leveling tracker.ini", Settings, profile
+		IniWrite, % settings.leveltracker.profile, % vars.iniDir "\leveling tracker.ini", Settings, profile
 
 		If vars.leveltracker.skilltree_schematics.GUI
 			Leveltracker_PobSkilltree("close")
@@ -3111,11 +3111,11 @@ Settings_leveltracker2(cHWND := "")
 		{
 			If vars.leveltracker.skilltree_schematics.GUI
 				Leveltracker_PobSkilltree("close")
-			IniDelete, % "ini" vars.poe_version "\leveling guide" profile ".ini", PoB
-			IniDelete, % "ini" vars.poe_version "\leveling guide" profile ".ini", Info, gems
-			IniWrite, 0, % "ini" vars.poe_version "\leveling guide" profile ".ini", Progress, pages
+			IniDelete, % vars.iniDir "\leveling guide" profile ".ini", PoB
+			IniDelete, % vars.iniDir "\leveling guide" profile ".ini", Info, gems
+			IniWrite, 0, % vars.iniDir "\leveling guide" profile ".ini", Progress, pages
 			Init_leveltracker(), Leveltracker_Load()
-			IniDelete, % "ini" vars.poe_version "\search-strings.ini", hideout lilly, % "00-PoB gems: slot " (!profile ? "1" : profile)
+			IniDelete, % vars.iniDir "\search-strings.ini", hideout lilly, % "00-PoB gems: slot " (!profile ? "1" : profile)
 			Init_searchstrings()
 			If LLK_Overlay(vars.hwnd.leveltracker.main, "check")
 				Leveltracker_Progress(1)
@@ -3134,11 +3134,11 @@ Settings_leveltracker2(cHWND := "")
 	Else If (check = "leaguestart")
 	{
 		profile := settings.leveltracker.profile
-		IniWrite, % (input := settings.leveltracker["guide" profile].info.leaguestart := !settings.leveltracker["guide" profile].info.leaguestart), % "ini" vars.poe_version "\leveling guide" profile ".ini", Info, leaguestart
-		IniWrite, 0, % "ini" vars.poe_version "\leveling guide" profile ".ini", Progress, pages
+		IniWrite, % (input := settings.leveltracker["guide" profile].info.leaguestart := !settings.leveltracker["guide" profile].info.leaguestart), % vars.iniDir "\leveling guide" profile ".ini", Info, leaguestart
+		IniWrite, 0, % vars.iniDir "\leveling guide" profile ".ini", Progress, pages
 
 		If input
-			IniWrite, % (settings.leveltracker["guide" profile].info.gems := 1), % "ini" vars.poe_version "\leveling guide" profile ".ini", Info, gems
+			IniWrite, % (settings.leveltracker["guide" profile].info.gems := 1), % vars.iniDir "\leveling guide" profile ".ini", Info, gems
 		Settings_menu("leveling tracker")
 		Leveltracker_Load()
 		If LLK_Overlay(vars.hwnd.leveltracker.main, "check")
@@ -3147,7 +3147,7 @@ Settings_leveltracker2(cHWND := "")
 	Else If (check = "optionals")
 	{
 		profile := settings.leveltracker.profile
-		IniWrite, % (input := settings.leveltracker["guide" profile].info.optionals := !settings.leveltracker["guide" profile].info.optionals), % "ini" vars.poe_version "\leveling guide" profile ".ini", Info, optionals
+		IniWrite, % (input := settings.leveltracker["guide" profile].info.optionals := !settings.leveltracker["guide" profile].info.optionals), % vars.iniDir "\leveling guide" profile ".ini", Info, optionals
 		If LLK_Overlay(vars.hwnd.leveltracker.main, "check")
 			Leveltracker_Progress(1)
 		GuiControl, % "+c" (input ? "Lime" : settings.general.cDisabled), % cHWND
@@ -3166,10 +3166,10 @@ Settings_leveltracker2(cHWND := "")
 		}
 		If settings.leveltracker["guide" profile].info.leaguestart
 			Return
-		IniWrite, % (input := settings.leveltracker["guide" profile].info.gems := !settings.leveltracker["guide" profile].info.gems), % "ini" vars.poe_version "\leveling guide" profile ".ini", Info, gems
+		IniWrite, % (input := settings.leveltracker["guide" profile].info.gems := !settings.leveltracker["guide" profile].info.gems), % vars.iniDir "\leveling guide" profile ".ini", Info, gems
 		If !input
-			IniWrite, % (settings.leveltracker["guide" profile].info.gems_all := 0), % "ini" vars.poe_version "\leveling guide" profile ".ini", Info, gems_all
-		IniWrite, 0, % "ini" vars.poe_version "\leveling guide" profile ".ini", Progress, pages
+			IniWrite, % (settings.leveltracker["guide" profile].info.gems_all := 0), % vars.iniDir "\leveling guide" profile ".ini", Info, gems_all
+		IniWrite, 0, % vars.iniDir "\leveling guide" profile ".ini", Progress, pages
 		Leveltracker_Load()
 		If LLK_Overlay(vars.hwnd.leveltracker.main, "check")
 			Leveltracker_Progress(1)
@@ -3178,8 +3178,8 @@ Settings_leveltracker2(cHWND := "")
 	Else If (check = "gems_all")
 	{
 		profile := settings.leveltracker.profile
-		IniWrite, % (input := settings.leveltracker["guide" profile].info.gems_all := !settings.leveltracker["guide" profile].info.gems_all), % "ini" vars.poe_version "\leveling guide" profile ".ini", Info, gems_all
-		IniWrite, 0, % "ini" vars.poe_version "\leveling guide" profile ".ini", Progress, pages
+		IniWrite, % (input := settings.leveltracker["guide" profile].info.gems_all := !settings.leveltracker["guide" profile].info.gems_all), % vars.iniDir "\leveling guide" profile ".ini", Info, gems_all
+		IniWrite, 0, % vars.iniDir "\leveling guide" profile ".ini", Progress, pages
 		Leveltracker_Load()
 		If LLK_Overlay(vars.hwnd.leveltracker.main, "check")
 			Leveltracker_Progress(1)
@@ -3191,8 +3191,8 @@ Settings_leveltracker2(cHWND := "")
 		bandits := ["none", "alira", "kraityn", "oak"], profile := settings.leveltracker.profile
 		If Blank(input := Gui_DropDownList(vars.ddl.bandit, LLK_WinGetPos(cHWND, "array"), "Center", 1, "Center")) || IsObject(input) && Blank(input.1 . input.2)
 			Return
-		IniWrite, % (settings.leveltracker["guide" profile].info.bandit := bandits[input.2]), % "ini" vars.poe_version "\leveling guide" profile ".ini", Info, bandit
-		IniWrite, 0, % "ini" vars.poe_version "\leveling guide" profile ".ini", Progress, pages
+		IniWrite, % (settings.leveltracker["guide" profile].info.bandit := bandits[input.2]), % vars.iniDir "\leveling guide" profile ".ini", Info, bandit
+		IniWrite, 0, % vars.iniDir "\leveling guide" profile ".ini", Progress, pages
 		Leveltracker_Load(), vars.ddl.bandit.current := input.1
 		If LLK_Overlay(vars.hwnd.leveltracker.main, "check")
 			Leveltracker_Progress(1)
@@ -3210,7 +3210,7 @@ Settings_leveltracker2(cHWND := "")
 			GuiControl, text, % vars.hwnd.settings.font_reset, % settings.leveltracker.fSize
 			Sleep 150
 		}
-		IniWrite, % settings.leveltracker.fSize, % "ini" vars.poe_version "\leveling tracker.ini", settings, font-size
+		IniWrite, % settings.leveltracker.fSize, % vars.iniDir "\leveling tracker.ini", settings, font-size
 		LLK_FontDimensions(settings.leveltracker.fSize, height, width), settings.leveltracker.fHeight := height, settings.leveltracker.fWidth := width, settings.leveltracker.radius := Ceil((height - 2)/3)
 		LLK_FontDimensions(settings.leveltracker.fSize - 2, height, width), settings.leveltracker.fHeight2 := height, settings.leveltracker.fWidth2 := width, settings.leveltracker.radius2 := Ceil((height - 2)/3)
 		If LLK_Overlay(vars.hwnd.leveltracker.main, "check")
@@ -3225,7 +3225,7 @@ Settings_leveltracker2(cHWND := "")
 		settings.leveltracker.trans := control
 		If LLK_Overlay(vars.hwnd.leveltracker.main, "check")
 			Leveltracker()
-		IniWrite, % settings.leveltracker.trans, % "ini" vars.poe_version "\leveling tracker.ini", settings, transparency
+		IniWrite, % settings.leveltracker.trans, % vars.iniDir "\leveling tracker.ini", settings, transparency
 		GuiControl, +cLime, % vars.hwnd.settings["opac_" control]
 		GuiControl, movedraw, % vars.hwnd.settings["opac_" control]
 	}
@@ -3369,7 +3369,7 @@ Settings_lootfilter2(cHWND := "")
 	Switch
 	{
 		Case (check = "enable"):
-		IniWrite, % (settings.features.lootfilter := !settings.features.lootfilter), % "ini" vars.poe_version "\config.ini", features, enable filterspoon
+		IniWrite, % (settings.features.lootfilter := !settings.features.lootfilter), % vars.iniDir "\config.ini", features, enable filterspoon
 		If !settings.features.lootfilter && WinExist("ahk_id " vars.hwnd.lootfilter.main)
 			Lootfilter_Editor("close")
 		Settings_menu("filterspoon")
@@ -3380,15 +3380,15 @@ Settings_lootfilter2(cHWND := "")
 			Settings_menu("notifications")
 			Return
 		}
-		IniWrite, % (settings.lootfilter.notify := (settings.lootfilter.notify ? 0 : 8)), % "ini" vars.poe_version "\lootfilter.ini", settings, sync notification
+		IniWrite, % (settings.lootfilter.notify := (settings.lootfilter.notify ? 0 : 8)), % vars.iniDir "\lootfilter.ini", settings, sync notification
 		Settings_menu("filterspoon")
 		;######################################################
 		Case (check = "notify_hours"):
 		input := Gui_Slider(cHWND, [4, settings.lootfilter.notify, 48], 10)
-		IniWrite, % (settings.lootfilter.notify := input), % "ini" vars.poe_version "\lootfilter.ini", settings, sync notification
+		IniWrite, % (settings.lootfilter.notify := input), % vars.iniDir "\lootfilter.ini", settings, sync notification
 		;######################################################
 		Case InStr(check, "modifierkey_"):
-		IniWrite, % (settings.lootfilter.modifier_key := control), % "ini" vars.poe_version "\lootfilter.ini", settings, modifier key
+		IniWrite, % (settings.lootfilter.modifier_key := control), % vars.iniDir "\lootfilter.ini", settings, modifier key
 		GuiControl, +cLime, % cHWND
 		GuiControl, movedraw, % cHWND
 		GuiControl, +cWhite, % vars.hwnd.settings["modifierkey_" (control = "ctrl" ? "alt" : "ctrl")]
@@ -3403,7 +3403,7 @@ Settings_lootfilter2(cHWND := "")
 			GuiControl, text, % vars.hwnd.settings.font_reset, % settings.lootfilter.fSize
 			Sleep 150
 		}
-		IniWrite, % settings.lootfilter.fSize, % "ini" vars.poe_version "\lootfilter.ini", settings, font-size
+		IniWrite, % settings.lootfilter.fSize, % vars.iniDir "\lootfilter.ini", settings, font-size
 		LLK_FontDimensions(settings.lootfilter.fSize, height, width), settings.lootfilter.fWidth := width, settings.lootfilter.fHeight := height
 		LLK_FontDimensions(settings.lootfilter.fSize - 2, height, width), settings.lootfilter.fWidth2 := width, settings.lootfilter.fHeight2 := height
 		If WinExist("ahk_id " vars.hwnd.lootfilter.main)
@@ -3417,7 +3417,7 @@ Settings_lootfilter2(cHWND := "")
 		If Blank(RGB)
 			Return
 		settings.lootfilter["color_" control] := RGB
-		IniWrite, % """" (vars.system.click = 2 ? "" : RGB) """", % "ini" vars.poe_version "\lootfilter.ini", UI, % control " color"
+		IniWrite, % """" (vars.system.click = 2 ? "" : RGB) """", % vars.iniDir "\lootfilter.ini", UI, % control " color"
 		Settings_menu("filterspoon")
 		If WinExist("ahk_id " vars.hwnd.lootfilter.main)
 			Lootfilter_Editor()
@@ -3439,14 +3439,14 @@ Settings_lootfilter2(cHWND := "")
 		input := Gui_Slider(cHWND, ranges[type], (type = "size" ? 10 : 15),, increments[type])
 		If (input = settings.lootfilter[type "_" vars.lootfilter_tester[type]])
 			Return
-		IniWrite, % (settings.lootfilter[type "_" vars.lootfilter_tester[type]] := input), % "ini" vars.poe_version "\lootfilter.ini", UI, % vars.lootfilter_tester[type] " " type
+		IniWrite, % (settings.lootfilter[type "_" vars.lootfilter_tester[type]] := input), % vars.iniDir "\lootfilter.ini", UI, % vars.lootfilter_tester[type] " " type
 		If WinExist("ahk_id " vars.hwnd.lootfilter.main)
 			Lootfilter_Editor()
 		ControlFocus,, % "ahk_id " vars.hwnd.settings.enable
 		;######################################################
 		Case InStr(check, "reset_"):
 		For index, val in ["minimum", "medium", "maximum"]
-			IniWrite, % (settings.lootfilter[control "_" val] := settings.lootfilter.defaults[control][val]), % "ini" vars.poe_version "\lootfilter.ini", UI, % val " " control
+			IniWrite, % (settings.lootfilter[control "_" val] := settings.lootfilter.defaults[control][val]), % vars.iniDir "\lootfilter.ini", UI, % val " " control
 		Settings_menu("filterspoon")
 		;######################################################
 		Case (check = "sound_tag"):
@@ -3466,7 +3466,7 @@ Settings_lootfilter2(cHWND := "")
 		}
 		input := (Blank(input) ? vars.lootfilter_tester.sound_index : input)
 		settings.lootfilter.sound_tags.Delete(vars.lootfilter_tester.sound), settings.lootfilter.sound_tags[input] := vars.lootfilter_tester.sound_index
-		IniWrite, % """" input """", % "ini" vars.poe_version "\lootfilter.ini", sounds, % vars.lootfilter_tester.sound_index
+		IniWrite, % """" input """", % vars.iniDir "\lootfilter.ini", sounds, % vars.lootfilter_tester.sound_index
 		vars.lootfilter_tester.sound := input, Settings_menu("filterspoon")
 		If vars.hwnd.lootfilter.main && WinExist("ahk_id " vars.hwnd.lootfilter.main)
 			Lootfilter_Editor()
@@ -3619,14 +3619,14 @@ Settings_macros2(cHWND)
 				GuiControl, Text, % vars.hwnd.settings.widget_reset, % settings.macros.sMenu
 				Sleep 150
 			}
-			IniWrite, % settings.macros.sMenu, % "ini" vars.poe_version "\chat macros.ini", settings, menu-widget size
+			IniWrite, % settings.macros.sMenu, % vars.iniDir "\chat macros.ini", settings, menu-widget size
 			LLK_FontDimensions(settings.macros.sMenu, height, width), settings.macros.wMenu := width
 			For key, hbm in vars.pics.radial.macros
 				DeleteObject(hbm)
 			vars.pics.radial.macros := {}, Settings_menu("macros")
 
 		Case InStr(check, "fasttravel_"):
-			IniWrite, % (settings.macros[control] := !settings.macros[control]), % "ini" vars.poe_version "\chat macros.ini", settings, % "enable " control
+			IniWrite, % (settings.macros[control] := !settings.macros[control]), % vars.iniDir "\chat macros.ini", settings, % "enable " control
 			GuiControl, % (settings.macros[control] ? "-" : "+") "Hidden", % vars.hwnd.settings["fasttravel_" control "_bar"]
 
 		Case InStr(check, "hotkey_"):
@@ -3643,7 +3643,7 @@ Settings_macros2(cHWND)
 					Hotkey, % Hotkeys_Convert(settings.macros["hotkey_" control]), % "Macro_" control, Off
 				If !Blank(input)
 					Hotkey, % Hotkeys_Convert(input), % "Macro_" control, On
-				IniWrite, % """" (settings.macros["hotkey_" control] := input) """", % "ini" vars.poe_version "\chat macros.ini", settings, % control " hotkey"
+				IniWrite, % """" (settings.macros["hotkey_" control] := input) """", % vars.iniDir "\chat macros.ini", settings, % control " hotkey"
 				Settings_menu("macros")
 			}
 			Else LLK_ToolTip(Lang_Trans("m_hotkeys_error"), 1.5,,,, "Red")
@@ -3651,7 +3651,7 @@ Settings_macros2(cHWND)
 		Case InStr(check, "enable_"):
 			If Blank(LLK_ControlGet(vars.hwnd.settings["label_" control])) && (control != 0) || Blank(LLK_ControlGet(vars.hwnd.settings["command_" control]))
 				Return
-			IniWrite, % (settings.macros["enable_" control] := !settings.macros["enable_" control]), % "ini" vars.poe_version "\chat macros.ini", macros, % "enable " control
+			IniWrite, % (settings.macros["enable_" control] := !settings.macros["enable_" control]), % vars.iniDir "\chat macros.ini", macros, % "enable " control
 			GuiControl, % (settings.macros["enable_" control] ? "-" : "+") "Hidden", % vars.hwnd.settings["enable_" control "_bar"]
 
 		Case InStr(check, "command_"):
@@ -3675,9 +3675,9 @@ Settings_macros2(cHWND)
 					Return
 				}
 				If (label != settings.macros["label_" A_Index - 1])
-					IniWrite, % """" (settings.macros["label_" A_Index - 1] := label) . (Blank(label) ? "blank" : "") """", % "ini" vars.poe_version "\chat macros.ini", macros, % "label " A_Index - 1
+					IniWrite, % """" (settings.macros["label_" A_Index - 1] := label) . (Blank(label) ? "blank" : "") """", % vars.iniDir "\chat macros.ini", macros, % "label " A_Index - 1
 				If (command != settings.macros["command_" A_Index - 1])
-					IniWrite, % """" (settings.macros["command_" A_Index - 1] := command) . (Blank(command) ? "blank" : "") """", % "ini" vars.poe_version "\chat macros.ini", macros, % "command " A_Index - 1
+					IniWrite, % """" (settings.macros["command_" A_Index - 1] := command) . (Blank(command) ? "blank" : "") """", % vars.iniDir "\chat macros.ini", macros, % "command " A_Index - 1
 			}
 			Settings_menu("macros")
 	}
@@ -3875,34 +3875,34 @@ Settings_mapinfo2(cHWND)
 	Switch check
 	{
 		Case "enable":
-			IniWrite, % (settings.features.mapinfo := !settings.features.mapinfo), % "ini" vars.poe_version "\config.ini", features, enable map-info panel
+			IniWrite, % (settings.features.mapinfo := !settings.features.mapinfo), % vars.iniDir "\config.ini", features, enable map-info panel
 			Settings_menu("map-info")
 			LLK_Overlay(vars.hwnd.mapinfo.main, "destroy")
 		Case "activation_toggle":
-			IniWrite, % (settings.mapinfo.activation := "toggle"), % "ini" vars.poe_version "\map info.ini", settings, activation
+			IniWrite, % (settings.mapinfo.activation := "toggle"), % vars.iniDir "\map info.ini", settings, activation
 			GuiControl, % "+cLime", % cHWND
 			GuiControl, % "movedraw", % cHWND
 			GuiControl, % "+cWhite", % vars.hwnd.settings.activation_hold
 			GuiControl, % "movedraw", % vars.hwnd.settings.activation_hold
 		Case "activation_hold":
-			IniWrite, % (settings.mapinfo.activation := "hold"), % "ini" vars.poe_version "\map info.ini", settings, activation
+			IniWrite, % (settings.mapinfo.activation := "hold"), % vars.iniDir "\map info.ini", settings, activation
 			GuiControl, % "+cLime", % cHWND
 			GuiControl, % "movedraw", % cHWND
 			GuiControl, % "+cWhite", % vars.hwnd.settings.activation_toggle
 			GuiControl, % "movedraw", % vars.hwnd.settings.activation_toggle
 		Case "shiftclick":
 			settings.mapinfo.trigger := !settings.mapinfo.trigger, Settings_ScreenChecksValid()
-			IniWrite, % settings.mapinfo.trigger, % "ini" vars.poe_version "\map info.ini", settings, enable shift-clicking
+			IniWrite, % settings.mapinfo.trigger, % vars.iniDir "\map info.ini", settings, enable shift-clicking
 			GuiControl, % "+c" (settings.mapinfo.trigger ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 		Case "position":
 			input := Gui_DropDownList(vars.ddl.mapinfo_position, LLK_WinGetPos(cHWND, "array"), "Center", 1)
 			If Blank(input) || IsObject(input) && Blank(input.1 . input.2)
 				Return
-			IniWrite, % (settings.mapinfo.position := input.2), % "ini" vars.poe_version "\map info.ini", settings, position
+			IniWrite, % (settings.mapinfo.position := input.2), % vars.iniDir "\map info.ini", settings, position
 			vars.ddl.mapinfo_position.current := input.1
 		Case "tabtoggle":
-			IniWrite, % (settings.mapinfo.tabtoggle := !settings.mapinfo.tabtoggle), % "ini" vars.poe_version "\map info.ini", settings, show panel while holding tab
+			IniWrite, % (settings.mapinfo.tabtoggle := !settings.mapinfo.tabtoggle), % vars.iniDir "\map info.ini", settings, show panel while holding tab
 			GuiControl, % "+c" (settings.mapinfo.tabtoggle ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 		Case "modsearch":
@@ -3913,13 +3913,13 @@ Settings_mapinfo2(cHWND)
 		Case "reset_tiers":
 			If (vars.system.click = 1) && LLK_Progress(vars.hwnd.settings.reset_tiers_bar, "LButton",,, 500, "Red", vars.settings.cButtons)
 			{
-				For key, val in IniBatchRead("ini" vars.poe_version "\map info.ini")
+				For key, val in IniBatchRead(vars.iniDir "\map info.ini")
 					If !IsNumber(key)
 						Continue
 					Else
 					{
 						key := (key < 100 ? "0" : "") . (key < 10 ? "0" : "") . key
-						IniDelete, % "ini" vars.poe_version "\map info.ini", % key
+						IniDelete, % vars.iniDir "\map info.ini", % key
 					}
 				Init_mapinfo(), Settings_menu("map-info")
 			}
@@ -3935,17 +3935,17 @@ Settings_mapinfo2(cHWND)
 					GuiControl, text, % vars.hwnd.settings.font_reset, % settings.mapinfo.fSize
 					Sleep 150
 				}
-				IniWrite, % settings.mapinfo.fSize, % "ini" vars.poe_version "\map info.ini", settings, font-size
+				IniWrite, % settings.mapinfo.fSize, % vars.iniDir "\map info.ini", settings, font-size
 				LLK_FontDimensions(settings.mapinfo.fSize, height, width), settings.mapinfo.fWidth := width, settings.mapinfo.fHeight := height
 			}
 			Else If (check = "roll_highlight")
 			{
-				IniWrite, % (settings.mapinfo.roll_highlight := !settings.mapinfo.roll_highlight), % "ini" vars.poe_version "\map info.ini", settings, highlight map rolls
+				IniWrite, % (settings.mapinfo.roll_highlight := !settings.mapinfo.roll_highlight), % vars.iniDir "\map info.ini", settings, highlight map rolls
 				Settings_menu("map-info")
 			}
 			Else If InStr(check, "thresh_")
 			{
-				IniWrite, % (settings.mapinfo.roll_requirements[control] := LLK_ControlGet(cHWND)), % "ini" vars.poe_version "\map info.ini", UI, % control " requirement"
+				IniWrite, % (settings.mapinfo.roll_requirements[control] := LLK_ControlGet(cHWND)), % vars.iniDir "\map info.ini", UI, % control " requirement"
 				Return
 			}
 			Else If InStr(check, "rollcolor")
@@ -3955,7 +3955,7 @@ Settings_mapinfo2(cHWND)
 				color := (vars.system.click = 1) ? RGB_Picker(settings.mapinfo.roll_colors[control]) : (control = 1 ? "000000" : "FFFF00")
 				If Blank(color)
 					Return
-				IniWrite, % """" (settings.mapinfo.roll_colors[control] := color) """", % "ini"vars.poe_version "\map info.ini", UI, % "map rolls " (control = 1 ? "text" : "back") " color"
+				IniWrite, % """" (settings.mapinfo.roll_colors[control] := color) """", % vars.iniDir "\map info.ini", UI, % "map rolls " (control = 1 ? "text" : "back") " color"
 				Settings_menu("map-info")
 			}
 			Else If InStr(check, "color")
@@ -3967,7 +3967,7 @@ Settings_mapinfo2(cHWND)
 					Return
 				Else settings.mapinfo[key][control] := (vars.system.click = 1) ? picked_rgb : settings.mapinfo[InStr(check, "color_") ? "dColor" : "eColor_default"][control]
 
-				IniWrite, % settings.mapinfo[key][control], % "ini" vars.poe_version "\map info.ini", UI, % InStr(check, "color_") ? (control = 5 ? "header" : "difficulty " control) " color" : "logbook " control " color"
+				IniWrite, % settings.mapinfo[key][control], % vars.iniDir "\map info.ini", UI, % InStr(check, "color_") ? (control = 5 ? "header" : "difficulty " control) " color" : "logbook " control " color"
 				Settings_menu()
 			}
 			Else If InStr(check, "pin_")
@@ -3976,9 +3976,9 @@ Settings_mapinfo2(cHWND)
 				If InStr(check, "unpin_")
 				{
 					settings.mapinfo.pinned.Delete(control)
-					IniDelete, % "ini" vars.poe_version "\map info.ini", pinned, % control
+					IniDelete, % vars.iniDir "\map info.ini", pinned, % control
 				}
-				Else IniWrite, % (settings.mapinfo.pinned[control] := 1), % "ini" vars.poe_version "\map info.ini", pinned, % control
+				Else IniWrite, % (settings.mapinfo.pinned[control] := 1), % vars.iniDir "\map info.ini", pinned, % control
 				Settings_menu("map-info",, 0)
 				Return
 			}
@@ -4128,7 +4128,7 @@ Settings_maptracker()
 		{
 			If (type != 2)
 				Continue
-			added += 1, color := !FileExist("img\Recognition ("vars.client.h "p)\Mapping Tracker\"mechanic . vars.poe_version ".bmp") ? " cRed" : settings.maptracker[mechanic] ? " cLime" : " c" settings.general.cDisabled
+			added += 1, color := !FileExist(vars.profileRoot "img\Recognition ("vars.client.h "p)\Mapping Tracker\"mechanic . vars.poe_version ".bmp") ? " cRed" : settings.maptracker[mechanic] ? " cLime" : " c" settings.general.cDisabled
 			hwnd := Gui_Label(GUI, (RegexMatch(added, "^(1|5|9)$") ? "Section xs y+0" : "ys x+0") " w" wColumns[column] " Center gSettings_maptracker2" color, Lang_Trans("mechanic_" mechanic), "settings_maptracker screenmechanic" handle, "hwnd.settings.screenmechanic_" mechanic, [0, 0, (slop && !screens[added + 4] && RegexMatch(added, "^(1|5|9)$")), (slop && !Mod(added, 4) && added = screens[screens.MaxIndex()])],,, cButtons)
 			handle .= "|", column := (column != 4 ? column + 1 : 1)
 		}
@@ -4163,7 +4163,7 @@ Settings_maptracker2(cHWND)
 	Switch check
 	{
 		Case "enable":
-			IniWrite, % (settings.features.maptracker := !settings.features.maptracker), % "ini" vars.poe_version "\config.ini", features, enable map tracker
+			IniWrite, % (settings.features.maptracker := !settings.features.maptracker), % vars.iniDir "\config.ini", features, enable map tracker
 			If !settings.features.maptracker
 				vars.maptracker.Delete("map"), LLK_Overlay(vars.hwnd.maptracker.main, "destroy")
 			Settings_menu("mapping tracker")
@@ -4171,60 +4171,60 @@ Settings_maptracker2(cHWND)
 			If WinExist("ahk_id " vars.hwnd.radial.main)
 				LLK_Overlay(vars.hwnd.radial.main, "destroy"), vars.hwnd.radial.main := ""
 		Case "hide":
-			IniWrite, % (settings.maptracker.hide := ! settings.maptracker.hide), % "ini" vars.poe_version "\map tracker.ini", settings, hide panel when paused
+			IniWrite, % (settings.maptracker.hide := ! settings.maptracker.hide), % vars.iniDir "\map tracker.ini", settings, hide panel when paused
 			If LLK_Overlay(vars.hwnd.maptracker.main, "check")
 				Maptracker_GUI()
 			GuiControl, % "+c" (settings.maptracker.hide ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 		Case "loot":
 			settings.maptracker.loot := !settings.maptracker.loot, Settings_ScreenChecksValid()
-			IniWrite, % settings.maptracker.loot, % "ini" vars.poe_version "\map tracker.ini", settings, enable loot tracker
+			IniWrite, % settings.maptracker.loot, % vars.iniDir "\map tracker.ini", settings, enable loot tracker
 			GuiControl, % "+c" (settings.maptracker.loot ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 		Case "kills":
 			vars.maptracker.refresh_kills := ""
-			IniWrite, % (settings.maptracker.kills := !settings.maptracker.kills), % "ini" vars.poe_version "\map tracker.ini", settings, enable kill tracker
+			IniWrite, % (settings.maptracker.kills := !settings.maptracker.kills), % vars.iniDir "\map tracker.ini", settings, enable kill tracker
 			GuiControl, % "+c" (settings.maptracker.kills ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 			Settings_menu()
 		Case "kills_omnikey":
-			IniWrite, % (settings.maptracker.kills_omnikey := !settings.maptracker.kills_omnikey), % "ini" vars.poe_version "\map tracker.ini", settings, omni-key refreshes kills
+			IniWrite, % (settings.maptracker.kills_omnikey := !settings.maptracker.kills_omnikey), % vars.iniDir "\map tracker.ini", settings, omni-key refreshes kills
 			GuiControl, % "+c" (settings.maptracker.kills_omnikey ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 		Case "mapinfo":
 			If !settings.features.mapinfo
 				Return
-			IniWrite, % (settings.maptracker.mapinfo := !settings.maptracker.mapinfo), % "ini" vars.poe_version "\map tracker.ini", settings, log mods from map-info panel
+			IniWrite, % (settings.maptracker.mapinfo := !settings.maptracker.mapinfo), % vars.iniDir "\map tracker.ini", settings, log mods from map-info panel
 			GuiControl, % "+c" (settings.maptracker.mapinfo ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 		Case "notes":
-			IniWrite, % (settings.maptracker.notes := !settings.maptracker.notes), % "ini" vars.poe_version "\map tracker.ini", settings, enable notes
+			IniWrite, % (settings.maptracker.notes := !settings.maptracker.notes), % vars.iniDir "\map tracker.ini", settings, enable notes
 			GuiControl, % "+c" (settings.maptracker.notes ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 			Maptracker_GUI()
 		Case "sidecontent":
-			IniWrite, % (settings.maptracker.sidecontent := !settings.maptracker.sidecontent), % "ini" vars.poe_version "\map tracker.ini", settings, track side-areas
+			IniWrite, % (settings.maptracker.sidecontent := !settings.maptracker.sidecontent), % vars.iniDir "\map tracker.ini", settings, track side-areas
 			GuiControl, % "+c" (settings.maptracker.sidecontent ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 		Case "rename":
-			IniWrite, % (settings.maptracker.rename := !settings.maptracker.rename), % "ini" vars.poe_version "\map tracker.ini", settings, rename boss maps
+			IniWrite, % (settings.maptracker.rename := !settings.maptracker.rename), % vars.iniDir "\map tracker.ini", settings, rename boss maps
 			GuiControl, % "+c" (settings.maptracker.rename ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 		Case "character":
-			IniWrite, % (settings.maptracker.character := !settings.maptracker.character), % "ini" vars.poe_version "\map tracker.ini", settings, log character info
+			IniWrite, % (settings.maptracker.character := !settings.maptracker.character), % vars.iniDir "\map tracker.ini", settings, log character info
 			GuiControl, % "+c" (settings.maptracker.character ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 			Maptracker_GUI()
 		Case "league":
-			IniWrite, % (settings.maptracker.league := !settings.maptracker.league), % "ini" vars.poe_version "\map tracker.ini", settings, log league info
+			IniWrite, % (settings.maptracker.league := !settings.maptracker.league), % vars.iniDir "\map tracker.ini", settings, log league info
 			GuiControl, % "+c" (settings.maptracker.league ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 			Maptracker_GUI()
 		Case "mechanics":
-			IniWrite, % (settings.maptracker.mechanics := !settings.maptracker.mechanics), % "ini" vars.poe_version "\map tracker.ini", settings, track league mechanics
+			IniWrite, % (settings.maptracker.mechanics := !settings.maptracker.mechanics), % vars.iniDir "\map tracker.ini", settings, track league mechanics
 			Settings_menu("mapping tracker")
 		Case "portal_reminder":
-			IniWrite, % (settings.maptracker.portal_reminder := !settings.maptracker.portal_reminder), % "ini" vars.poe_version "\map tracker.ini", settings, portal-scroll reminder
+			IniWrite, % (settings.maptracker.portal_reminder := !settings.maptracker.portal_reminder), % vars.iniDir "\map tracker.ini", settings, portal-scroll reminder
 			Settings_menu("mapping tracker")
 		Case "portal_hotkey":
 			input := LLK_ControlGet(cHWND)
@@ -4234,7 +4234,7 @@ Settings_maptracker2(cHWND)
 			If !Blank(input) && GetKeyVK(input)
 			{
 				settings.maptracker.portal_hotkey := LLK_ControlGet(cHWND)
-				IniWrite, % settings.maptracker.portal_hotkey, % "ini" vars.poe_version "\map tracker.ini", settings, portal-scroll hotkey
+				IniWrite, % settings.maptracker.portal_hotkey, % vars.iniDir "\map tracker.ini", settings, portal-scroll hotkey
 				GuiControl, +cBlack, % cHWND
 				GuiControl, movedraw, % cHWND
 				GuiControl, +cWhite, % vars.hwnd.settings.portal_hotkey_label
@@ -4263,7 +4263,7 @@ Settings_maptracker2(cHWND)
 					Sleep 150
 				}
 				LLK_FontDimensions(settings.maptracker.fSize, height, width), settings.maptracker.fWidth := width, settings.maptracker.fHeight := height
-				IniWrite, % settings.maptracker.fSize, % "ini" vars.poe_version "\map tracker.ini", settings, font-size
+				IniWrite, % settings.maptracker.fSize, % vars.iniDir "\map tracker.ini", settings, font-size
 				If WinExist("ahk_id "vars.hwnd.maptracker.main)
 					Maptracker_GUI()
 				If WinExist("ahk_id "vars.hwnd.maptracker_logs.main)
@@ -4280,12 +4280,12 @@ Settings_maptracker2(cHWND)
 					If vars.pics.maptracker_checks[control]
 						DeleteObject(vars.pics.maptracker_checks[control])
 					vars.pics.maptracker_checks[control] := Gdip_CreateHBITMAPFromBitmap(pClipboard, 0)
-					Gdip_SaveBitmapToFile(pClipboard, "img\Recognition ("vars.client.h "p)\Mapping Tracker\"control . vars.poe_version ".bmp", 100), Gdip_DisposeImage(pClipboard)
+					Gdip_SaveBitmapToFile(pClipboard, vars.profileRoot "img\Recognition ("vars.client.h "p)\Mapping Tracker\"control . vars.poe_version ".bmp", 100), Gdip_DisposeImage(pClipboard)
 					GuiControl, % "+c"(settings.maptracker[control] ? "Lime" : settings.general.cDisabled), % vars.hwnd.settings["screenmechanic_"control]
 					GuiControl, movedraw, % vars.hwnd.settings["screenmechanic_"control]
 					Return
 				}
-				If InStr(check, "screen") && !FileExist("img\Recognition ("vars.client.h "p)\Mapping Tracker\"control . vars.poe_version ".bmp")
+				If InStr(check, "screen") && !FileExist(vars.profileRoot "img\Recognition ("vars.client.h "p)\Mapping Tracker\"control . vars.poe_version ".bmp")
 					Return
 				If !RegexMatch(check, "i)screen|seer|mist") && !vars.maptracker.dialog
 				{
@@ -4293,7 +4293,7 @@ Settings_maptracker2(cHWND)
 					Return
 				}
 				settings.maptracker[control] := !settings.maptracker[control]
-				IniWrite, % settings.maptracker[control], % "ini" vars.poe_version "\map tracker.ini", mechanics, % control
+				IniWrite, % settings.maptracker[control], % vars.iniDir "\map tracker.ini", mechanics, % control
 				GuiControl, % "+c"(settings.maptracker[control] ? "Lime" : settings.general.cDisabled), % cHWND
 				GuiControl, movedraw, % cHWND
 			}
@@ -4306,7 +4306,7 @@ Settings_maptracker2(cHWND)
 						Return
 				}
 				settings.maptracker.colors[control] := (vars.system.click = 1) ? picked_rgb : settings.maptracker.dColors[control]
-				IniWrite, % """" settings.maptracker.colors[control] """", % "ini" vars.poe_version "\map tracker.ini", UI, % control " color"
+				IniWrite, % """" settings.maptracker.colors[control] """", % vars.iniDir "\map tracker.ini", UI, % control " color"
 				GuiControl, % "+c" settings.maptracker.colors[control], % vars.hwnd.settings[check "_bar"]
 				If InStr(check, "selected")
 					If WinExist("ahk_id " vars.hwnd.maptracker_logs.main)
@@ -4359,8 +4359,8 @@ Settings_menu(section := "", mode := 0, NA := 1) ;mode parameter is used when ma
 	If !IsObject(vars.settings)
 	{
 		If !vars.poe_version
-			vars.settings := {"sections": ["general", "client", "hotkeys", "screen-checks", "notifications", "updater", "addons", "donations", "actdecoder", "leveling tracker", "betrayal-info", "macros", "cheat-sheets", "clone-frames", "anoints", "filterspoon", "item-info", "map-info", "mapping tracker", "minor qol tools", "sanctum", "search-strings", "stash-ninja", "tldr-tooltips", "exchange"], "sections2": []}
-		Else vars.settings := {"sections": ["general", "client", "hotkeys", "screen-checks", "notifications", "updater", "addons", "donations", "actdecoder", "leveling tracker", "macros", "cheat-sheets", "clone-frames", "anoints", "filterspoon", "item-info", "map-info", "mapping tracker", "minor qol tools", "runeshaping", "search-strings", "sanctum", "stash-ninja", "statlas", "exchange"], "sections2": []}
+			vars.settings := {"sections": ["general", "client", "hotkeys", "screen-checks", "notifications", "updater", "addons", "donations", "profiles", "actdecoder", "leveling tracker", "betrayal-info", "macros", "cheat-sheets", "clone-frames", "anoints", "filterspoon", "item-info", "map-info", "mapping tracker", "minor qol tools", "sanctum", "search-strings", "stash-ninja", "tldr-tooltips", "exchange"], "sections2": []}
+		Else vars.settings := {"sections": ["general", "client", "hotkeys", "screen-checks", "notifications", "updater", "addons", "donations", "profiles", "actdecoder", "leveling tracker", "macros", "cheat-sheets", "clone-frames", "anoints", "filterspoon", "item-info", "map-info", "mapping tracker", "minor qol tools", "runeshaping", "search-strings", "sanctum", "stash-ninja", "statlas", "exchange"], "sections2": []}
 		For index, val in vars.settings.sections
 			vars.settings.sections2.Push(Lang_Trans("ms_" val, (vars.poe_version && val = "sanctum") ? 2 : 1))
 		If Blank(settings.general.theme) ;Gui_MsgBox during startup may be called before general/global settings have been loaded, so use placeholder defaults for now
@@ -4411,7 +4411,7 @@ Settings_menu(section := "", mode := 0, NA := 1) ;mode parameter is used when ma
 	hwnd_old := vars.hwnd.settings.main, vars.hwnd.settings := {"main": settings_menu, "GUI_name": GUI_name}
 
 	Gui, %GUI_name%: Add, Text, % "Section x0 y0 w" settings.general.fWidth*2 " h" settings.general.fHeight " 0x200 Center BackgroundTrans gSettings_menuClose HWNDhwnd", % "x"
-	Gui, %GUI_name%: Add, Text, % "Section x0 y0 hp Center BackgroundTrans 0x200 gSettings_general2 HWNDhwnd1", % "exile ui: " Lang_Trans("global_window")
+	Gui, %GUI_name%: Add, Text, % "Section x0 y0 hp Center BackgroundTrans 0x200 gSettings_general2 HWNDhwnd1", % "exile ui: " Lang_Trans("global_window") "  /  " StrReplace(vars.profileName, "&", "&&")
 	vars.hwnd.settings.winx := hwnd, vars.hwnd.settings.winbar := hwnd1, active := (vars.settings.active = "general"), cButtons := settings.general.cButtons, cButtons2 := settings.general.cButtons2
 	ControlGetPos,,,, hWinbar,, ahk_id %hwnd1%
 
@@ -4488,12 +4488,12 @@ Settings_menu(section := "", mode := 0, NA := 1) ;mode parameter is used when ma
 	;if aspect-ratio is wider than officially supported by PoE, show message and force-open the general section
 	If !vars.general.safe_mode && !settings.general.warning_ultrawide && (vars.client.h0/vars.client.w0 < (5/12))
 	{
-		IniWrite, 1, % "ini" vars.poe_version "\config.ini", Versions, ultrawide warning
+		IniWrite, 1, % vars.iniDir "\config.ini", Versions, ultrawide warning
 		settings.general.warning_ultrawide := 1
 		If Gui_MsgBox("utrawide warning",, [Lang_Trans("global_ultrawide"), Lang_Trans("global_ultrawide", 2), Lang_Trans("global_ultrawide", 3)],, ["yes", "no"])
 		{
-			IniWrite, 1, % "ini" vars.poe_version "\config.ini", Settings, black-bar compensation
-			IniWrite, general, % "ini" vars.poe_version "\config.ini", versions, reload settings
+			IniWrite, 1, % vars.iniDir "\config.ini", Settings, black-bar compensation
+			IniWrite, general, % vars.iniDir "\config.ini", versions, reload settings
 			KeyWait, LButton
 			Reload
 			ExitApp
@@ -4549,6 +4549,8 @@ Settings_menu2(section, mode := 0, sub_section := "") ;mode parameter used when 
 	{
 		Case "anoints":
 			Settings_anoints()
+		Case "profiles":
+			Settings_profiles()
 		Case "general":
 			Settings_general()
 		Case "actdecoder":
@@ -4798,7 +4800,7 @@ Settings_notifications2(cHWND)
 				GuiControl, Text, % vars.hwnd.settings.font_reset, % settings.notifications.fSize
 				Sleep, 100
 			}
-			IniWrite, % settings.notifications.fSize, % "ini" vars.poe_version "\notifications.ini", settings, font-size
+			IniWrite, % settings.notifications.fSize, % vars.iniDir "\notifications.ini", settings, font-size
 
 		Case InStr(check, "enable_"):
 			If (vars.system.click = 2)
@@ -4808,13 +4810,13 @@ Settings_notifications2(cHWND)
 			}
 			If !(type := (LLK_HasVal(settings.notifications.event_list, control) ? "events" : (LLK_HasVal(settings.notifications.event_list2, control) ? "features" : "")))
 				Return
-			IniWrite, % (settings.notifications[type][control] := !settings.notifications[type][control]), % "ini" vars.poe_version "\notifications.ini", % type, % control
+			IniWrite, % (settings.notifications[type][control] := !settings.notifications[type][control]), % vars.iniDir "\notifications.ini", % type, % control
 			GuiControl, % "+c" (settings.notifications[type][control] ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 			If (control != "hideout")
 				Return
 			If settings.notifications.events.hideout && !(settings.notifications.events.hideout_t1 + settings.notifications.events.hideout_t2 + settings.notifications.events.hideout_t3)
-				IniWrite, % (settings.notifications.events.hideout_t1 := 1), % "ini" vars.poe_version "\notifications.ini", events, % "hideout T1"
+				IniWrite, % (settings.notifications.events.hideout_t1 := 1), % vars.iniDir "\notifications.ini", events, % "hideout T1"
 			Loop 3
 			{
 				GuiControl, % "+c" (settings.notifications.events.hideout && settings.notifications.events["hideout_t" A_Index] ? "Lime" : settings.general.cDisabled), % vars.hwnd.settings["hideouttier_" A_Index]
@@ -4830,7 +4832,7 @@ Settings_notifications2(cHWND)
 			Else
 			{
 				If (control = "lootfilter")
-					IniWrite, % (enabled := settings.lootfilter.notify := (!settings.lootfilter.notify ? 4 : 0)), % "ini" vars.poe_version "\lootfilter.ini", settings, sync notification
+					IniWrite, % (enabled := settings.lootfilter.notify := (!settings.lootfilter.notify ? 4 : 0)), % vars.iniDir "\lootfilter.ini", settings, sync notification
 				Else If (control = "updater")
 					IniWrite, % (enabled := settings.updater.notify := !settings.updater.notify), % "ini\config.ini", settings, update notification
 				GuiControl, % "+c" (enabled ? "Lime" : settings.general.cDisabled), % cHWND
@@ -4840,12 +4842,12 @@ Settings_notifications2(cHWND)
 		Case InStr(check, "hideouttier_"):
 			If !settings.notifications.events.hideout
 				Return
-			IniWrite, % (settings.notifications.events["hideout_t" control] := !settings.notifications.events["hideout_t" control]), % "ini" vars.poe_version "\notifications.ini", events, % "hideout T" control
+			IniWrite, % (settings.notifications.events["hideout_t" control] := !settings.notifications.events["hideout_t" control]), % vars.iniDir "\notifications.ini", events, % "hideout T" control
 			GuiControl, % "+c" (settings.notifications.events["hideout_t" control] ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 			If !(settings.notifications.events.hideout_t1 + settings.notifications.events.hideout_t2 + settings.notifications.events.hideout_t3)
 			{
-				IniWrite, % (settings.notifications.events.hideout := 0), % "ini" vars.poe_version "\notifications.ini", events, % "hideout"
+				IniWrite, % (settings.notifications.events.hideout := 0), % vars.iniDir "\notifications.ini", events, % "hideout"
 				GuiControl, % "+c" settings.general.cDisabled, % vars.hwnd.settings["enable_hideout"]
 				GuiControl, % "movedraw", % vars.hwnd.settings["enable_hideout"]
 			}
@@ -4858,19 +4860,19 @@ Settings_notifications2(cHWND)
 			Else If (vars.system.click = 2)
 				rgb := (InStr(check, "1") ? "FFFFFF" : (LLK_HasVal(settings.notifications.event_list, control) ? "FF0000" : "0000FF"))
 
-			IniWrite, % """" (settings.notifications["color" (InStr(check, "1") ? "1" : "") "_" control] := rgb) """", % "ini" vars.poe_version "\notifications.ini", settings, % (InStr(check, "1") ? "background-color " : "text-color ") . control
+			IniWrite, % """" (settings.notifications["color" (InStr(check, "1") ? "1" : "") "_" control] := rgb) """", % vars.iniDir "\notifications.ini", settings, % (InStr(check, "1") ? "background-color " : "text-color ") . control
 			Settings_menu()
 
 		Case RegexMatch(check, "i)(duration|opacity)"):
 			input := Gui_Slider(cHWND, [(check = "duration" ? 3 : 1), settings.notifications[check], (check = "duration" ? 10 : 5)], 20)
 			If (settings.notifications[check] != input)
-				IniWrite, % (settings.notifications[check] := input), % "ini" vars.poe_version "\notifications.ini", settings, % check
+				IniWrite, % (settings.notifications[check] := input), % vars.iniDir "\notifications.ini", settings, % check
 
 		Case InStr(check, "position_"):
 			If Blank(input := Gui_DropDownList(vars.ddl[check], LLK_WinGetPos(cHWND, "array"), "Center", 1)) || IsObject(input) && Blank(input.1 . input.2)
 				Return
 			vars.ddl[check].current := input.1
-			IniWrite, % (settings.notifications.position := input.2), % "ini" vars.poe_version "\notifications.ini", settings, position
+			IniWrite, % (settings.notifications.position := input.2), % vars.iniDir "\notifications.ini", settings, position
 
 		Default:
 			LLK_ToolTip("no action")
@@ -5052,7 +5054,7 @@ Settings_qol2(cHWND)
 	{
 		If (control = "lab" && settings.general.lang_client = "unknown")
 			Return
-		IniWrite, % (settings.qol[control] := !settings.qol[control]), % "ini" vars.poe_version "\qol tools.ini", features, % control
+		IniWrite, % (settings.qol[control] := !settings.qol[control]), % vars.iniDir "\qol tools.ini", features, % control
 		If (control = "alarm") && !settings.qol.alarm
 			vars.alarm.timestamp := "", LLK_Overlay(vars.hwnd.alarm.main, "destroy")
 		If (control = "notepad") && WinExist("ahk_id " vars.hwnd.radial.main)
@@ -5083,7 +5085,7 @@ Settings_qol2(cHWND)
 				control := StrReplace(control, "1"), settings[control].color1 := (vars.system.click = 1) ? picked_rgb : "000000"
 			Else settings[control].color := (vars.system.click = 1) ? picked_rgb : "FFFFFF"
 		}
-		IniWrite, % """" settings[control]["color" (InStr(check, "1") ? "1" : "")] """", % "ini" vars.poe_version "\qol tools.ini", % control, % (InStr(check, "1") ? "background " : "font-") "color"
+		IniWrite, % """" settings[control]["color" (InStr(check, "1") ? "1" : "")] """", % vars.iniDir "\qol tools.ini", % control, % (InStr(check, "1") ? "background " : "font-") "color"
 		Settings_menu("minor qol tools")
 		If (control = "notepad")
 		{
@@ -5113,7 +5115,7 @@ Settings_qol2(cHWND)
 			Sleep 100
 		}
 		LLK_FontDimensions(settings[control1].fSize, height, width), settings[control1].fWidth := width, settings[control1].fHeight := height
-		IniWrite, % settings[control1].fSize, % "ini" vars.poe_version "\qol tools.ini", % control1, font-size
+		IniWrite, % settings[control1].fSize, % vars.iniDir "\qol tools.ini", % control1, font-size
 		If (control1 = "notepad") && WinExist("ahk_id "vars.hwnd.notepad.main)
 			Notepad("save"), Notepad()
 		If (control1 = "notepad") && vars.hwnd.notepad_widgets.Count()
@@ -5128,7 +5130,7 @@ Settings_qol2(cHWND)
 		GuiControl, +cWhite, % vars.hwnd.settings[control1 "opac_" settings[control1].trans]
 		GuiControl, movedraw, % vars.hwnd.settings[control1 "opac_" settings[control1].trans]
 		settings[control1].trans := control
-		IniWrite, % settings[control1].trans, % "ini" vars.poe_version "\qol tools.ini", % control1, transparency
+		IniWrite, % settings[control1].trans, % vars.iniDir "\qol tools.ini", % control1, transparency
 		GuiControl, +cLime, % vars.hwnd.settings[control1 "opac_" settings[control1].trans]
 		GuiControl, movedraw, % vars.hwnd.settings[control1 "opac_" settings[control1].trans]
 		If (control1 = "notepad") && vars.hwnd.notepad_widgets.Count()
@@ -5148,7 +5150,7 @@ Settings_qol2(cHWND)
 			LLK_ToolTip(Lang_Trans("global_fail"),,,,, "FF8000")
 		Else If Gui_MsgBox("pob path", Lang_Trans("m_qol_findpob"), [Lang_Trans("m_qol_findpob", 2), "(color:aqua)" LLK_StringCase(pob_path)],, ["yes", "no"], "Center")
 		{
-			IniWrite, % """" (settings.quickpob.exe.1 := pob_path) """", % "ini" vars.poe_version "\qol tools.ini", quickpob, install folder
+			IniWrite, % """" (settings.quickpob.exe.1 := pob_path) """", % vars.iniDir "\qol tools.ini", quickpob, install folder
 			Settings_menu("minor qol tools")
 		}
 	}
@@ -5175,9 +5177,9 @@ Settings_qol2(cHWND)
 			GuiControl, % "+c" settings.general.cDisabled, % vars.hwnd.settings.quickpob_ctrl
 			GuiControl, % "movedraw", % vars.hwnd.settings.quickpob_ctrl
 		}
-		IniWrite, % """" (settings.quickpob.hotkey := input) """", % "ini" vars.poe_version "\qol tools.ini", quickpob, hotkey
-		IniWrite, % (settings.quickpob.hotkey_alt := vars.settings.quickpob_alt_provisional), % "ini" vars.poe_version "\qol tools.ini", quickpob, alt modifier
-		IniWrite, % (settings.quickpob.hotkey_ctrl := vars.settings.quickpob_ctrl_provisional), % "ini" vars.poe_version "\qol tools.ini", quickpob, ctrl modifier
+		IniWrite, % """" (settings.quickpob.hotkey := input) """", % vars.iniDir "\qol tools.ini", quickpob, hotkey
+		IniWrite, % (settings.quickpob.hotkey_alt := vars.settings.quickpob_alt_provisional), % vars.iniDir "\qol tools.ini", quickpob, alt modifier
+		IniWrite, % (settings.quickpob.hotkey_ctrl := vars.settings.quickpob_ctrl_provisional), % vars.iniDir "\qol tools.ini", quickpob, ctrl modifier
 		GuiControl, % "+Hidden", % vars.hwnd.settings.quickpob_save
 		GuiControl, % "+Hidden", % vars.hwnd.settings.quickpob_save_bar
 		GuiControl, % "+cBlack", % vars.hwnd.settings.quickpob_hotkey
@@ -5224,7 +5226,7 @@ Settings_qol2(cHWND)
 		}
 		WinGetPos, xPob, yPob, wPob, hPob, % "ahk_exe " settings.quickpob.exe.2
 		WinGetPos, xSnip, ySnip, wSnip, hSnip, % "ahk_id " hwnd_snip
-		IniWrite, % (settings.quickpob.snip_offset := xSnip - (xPob + vars.system.xborder)), % "ini" vars.poe_version "\qol tools.ini", quickpob, snip offset
+		IniWrite, % (settings.quickpob.snip_offset := xSnip - (xPob + vars.system.xborder)), % vars.iniDir "\qol tools.ini", quickpob, snip offset
 		Gui, snip: Destroy
 		Gui, zoom: Destroy
 		QuickPob_Gui("flush")
@@ -5243,7 +5245,7 @@ Settings_qol2(cHWND)
 	}
 	Else If RegExMatch(check, "i)quickpob_(full|compact)")
 	{
-		IniWrite, % (settings.quickpob.mode := control), % "ini" vars.poe_version "\qol tools.ini", quickpob, mode
+		IniWrite, % (settings.quickpob.mode := control), % vars.iniDir "\qol tools.ini", quickpob, mode
 		other := (control = "full" ? "compact" : "full")
 		GuiControl, % "+cLime", % cHWND
 		GuiControl, % "movedraw", % cHWND
@@ -5344,11 +5346,11 @@ Settings_runeshaping2(cHWND := "")
 	Switch
 	{
 		Case (check = "enable"):
-		IniWrite, % (settings.features.runeshaping := !settings.features.runeshaping), % "ini" vars.poe_version "\config.ini", features, enable rune-ninja
+		IniWrite, % (settings.features.runeshaping := !settings.features.runeshaping), % vars.iniDir "\config.ini", features, enable rune-ninja
 		Settings_menu("runeshaping")
 		;######################################################
 		Case (check = "debug"):
-		IniWrite, % (settings.runeshaping.debug := !settings.runeshaping.debug), % "ini" vars.poe_version "\rune-ninja.ini", settings, enable trouble-shooting
+		IniWrite, % (settings.runeshaping.debug := !settings.runeshaping.debug), % vars.iniDir "\rune-ninja.ini", settings, enable trouble-shooting
 		If !settings.runeshaping.debug && WinExist("OCR debug")
 			WinClose, OCR debug
 		Settings_menu("runeshaping")
@@ -5369,14 +5371,14 @@ Settings_runeshaping2(cHWND := "")
 						Continue
 					If Blank(input . output) && !Blank(settings.runeshaping.autocorrect[index].1 . settings.runeshaping.autocorrect[index].2)
 					{
-						IniDelete, % "ini" vars.poe_version "\rune-ninja.ini", autocorrect, % index
+						IniDelete, % vars.iniDir "\rune-ninja.ini", autocorrect, % index
 						settings.runeshaping.autocorrect.Delete(index), edited := 1
 					}
 					Else If (input != settings.runeshaping.autocorrect[index].1 || output != settings.runeshaping.autocorrect[index].2)
 					{
 						If !IsObject(settings.runeshaping.autocorrect[index])
 							settings.runeshaping.autocorrect[index] := []
-						IniWrite, % """" (settings.runeshaping.autocorrect[index].1 := input) "§" (settings.runeshaping.autocorrect[index].2 := output) """", % "ini" vars.poe_version "\rune-ninja.ini", autocorrect, % index
+						IniWrite, % """" (settings.runeshaping.autocorrect[index].1 := input) "§" (settings.runeshaping.autocorrect[index].2 := output) """", % vars.iniDir "\rune-ninja.ini", autocorrect, % index
 						edited := 1
 					}
 				}
@@ -5392,7 +5394,7 @@ Settings_runeshaping2(cHWND := "")
 		Settings_menu("general")
 		;######################################################
 		Case (check = "hold_ctrl"):
-		IniWrite, % (settings.runeshaping.hold_ctrl := !settings.runeshaping.hold_ctrl), % "ini" vars.poe_version "\rune-ninja.ini", settings, hold down ctrl-key
+		IniWrite, % (settings.runeshaping.hold_ctrl := !settings.runeshaping.hold_ctrl), % vars.iniDir "\rune-ninja.ini", settings, hold down ctrl-key
 		GuiControl, % "+c" (settings.runeshaping.hold_ctrl ? "Lime" : settings.general.cDisabled), % cHWND
 		GuiControl, % "Text", % cHWND, % Lang_Trans("global_" (settings.runeshaping.hold_ctrl ? "on" : "off"))
 		GuiControl, % "movedraw", % cHWND
@@ -5401,7 +5403,7 @@ Settings_runeshaping2(cHWND := "")
 		RGB := (vars.system.click = 2 ? settings.runeshaping.colors_default[control] : RGB_Picker(settings.runeshaping["color_" control]))
 		If Blank(RGB)
 			Return
-		IniWrite, % """" (settings.runeshaping["color_" control] := RGB) """", % "ini" vars.poe_version "\rune-ninja.ini", settings, % "color " control
+		IniWrite, % """" (settings.runeshaping["color_" control] := RGB) """", % vars.iniDir "\rune-ninja.ini", settings, % "color " control
 		GuiControl, % "+c" RGB, % vars.hwnd.settings["pricecolor_" control "_bar"]
 		;######################################################
 		Case InStr(check, "font_"):
@@ -5413,7 +5415,7 @@ Settings_runeshaping2(cHWND := "")
 			GuiControl, Text, % vars.hwnd.settings.font_reset, % settings.runeshaping.fSize
 			Sleep 200
 		}
-		IniWrite, % settings.runeshaping.fSize, % "ini" vars.poe_version "\rune-ninja.ini", settings, font-size
+		IniWrite, % settings.runeshaping.fSize, % vars.iniDir "\rune-ninja.ini", settings, font-size
 		LLK_FontDimensions(settings.runeshaping.fSize, fHeight, fWidth), settings.runeshaping.fWidth := fWidth, settings.runeshaping.fHeight := fHeight
 		;######################################################
 		Case check:
@@ -5465,12 +5467,12 @@ Settings_sanctum2(cHWND := "")
 
 	If (check = "enable")
 	{
-		IniWrite, % (settings.features.sanctum := !settings.features.sanctum), % "ini" vars.poe_version "\config.ini", features, enable sanctum planner
+		IniWrite, % (settings.features.sanctum := !settings.features.sanctum), % vars.iniDir "\config.ini", features, enable sanctum planner
 		Settings_menu("sanctum")
 	}
 	Else If (check = "cheatsheet")
 	{
-		IniWrite, % (settings.sanctum.cheatsheet := !settings.sanctum.cheatsheet), % "ini" vars.poe_version "\sanctum.ini", settings, enable cheat-sheet
+		IniWrite, % (settings.sanctum.cheatsheet := !settings.sanctum.cheatsheet), % vars.iniDir "\sanctum.ini", settings, enable cheat-sheet
 		vars.hwnd.sanctum.uptodate := 0
 		GuiControl, % "+c" (settings.sanctum.cheatsheet ? "Lime" : settings.general.cDisabled), % cHWND
 		GuiControl, % "movedraw", % cHWND
@@ -5479,7 +5481,7 @@ Settings_sanctum2(cHWND := "")
 	}
 	Else If (check = "relics")
 	{
-		IniWrite, % (settings.sanctum.relics := !settings.sanctum.relics), % "ini" vars.poe_version "\sanctum.ini", settings, enable relic management
+		IniWrite, % (settings.sanctum.relics := !settings.sanctum.relics), % vars.iniDir "\sanctum.ini", settings, enable relic management
 		If !settings.sanctum.relics && WinExist("ahk_id " vars.hwnd.sanctum_relics.main)
 			Sanctum_Relics("close")
 		GuiControl, % "+c" (settings.sanctum.relics ? "Lime" : settings.general.cDisabled), % cHWND
@@ -5495,7 +5497,7 @@ Settings_sanctum2(cHWND := "")
 			GuiControl, Text, % vars.hwnd.settings.font_reset, % settings.sanctum.fSize
 			Sleep 200
 		}
-		IniWrite, % settings.sanctum.fSize, % "ini" vars.poe_version "\sanctum.ini", settings, font-size
+		IniWrite, % settings.sanctum.fSize, % vars.iniDir "\sanctum.ini", settings, font-size
 		LLK_FontDimensions(settings.sanctum.fSize, fHeight, fWidth), settings.sanctum.fWidth := fWidth, settings.sanctum.fHeight := fHeight
 		vars.hwnd.sanctum.uptodate := 0
 		If WinExist("ahk_id " vars.hwnd.sanctum.second)
@@ -5558,7 +5560,7 @@ Settings_screenchecks()
 			vars.hwnd.help_tooltips["settings_screenchecks image-about"] := hwnd, handle := "", header_image := 1
 		}
 		Gui_Label(GUI, "Section xs gSettings_screenchecks2", " " Lang_Trans("global_info") " ", "settings_screenchecks image-info" handle, "hwnd.settings.info_" key, [slop, 0, slop, 0],,, cButtons)
-		color := (!FileExist("img\Recognition (" vars.client.h "p)\GUI\" key . vars.poe_version ".bmp") ? " cRed" : "")
+		color := (!FileExist(vars.profileRoot "img\Recognition (" vars.client.h "p)\GUI\" key . vars.poe_version ".bmp") ? " cRed" : "")
 		Gui_Label(GUI, "ys x+0 gSettings_screenchecks2" color, " " Lang_Trans("global_calibrate") " ", "settings_screenchecks image-calibration" handle, "hwnd.settings.cImage_" key,,,, cButtons)
 		Gui_Label(GUI, "ys x+0 gSettings_screenchecks2" (Blank(vars.imagesearch[key].x1) ? " cRed" : ""), " " Lang_Trans("global_test") " ", "settings_screenchecks image-test" handle, "hwnd.settings.tImage_" key, [0, slop, 0, slop],,, cButtons), handle .= "|"
 		Gui, %GUI%: Add, Text, % "ys hp 0x200 BackgroundTrans", % Lang_Trans((RegExMatch(key, "i)sanctum|async|runeshaping|tradesearch") ? "m_screen_" : (key = "betrayal" ? "mechanic_" : "global_")) key, (key = "sanctum" ? vars.poe_version : ""))
@@ -5596,14 +5598,14 @@ Settings_screenchecks2(cHWND := "")
 	Switch check
 	{
 		Case "folder":
-			If FileExist("img\Recognition (" vars.client.h "p)\GUI")
-				Run, % "explore img\Recognition ("vars.client.h "p)\GUI\"
+			If FileExist(vars.profileRoot "img\Recognition (" vars.client.h "p)\GUI")
+				Run, % "explore " vars.profileRoot "img\Recognition ("vars.client.h "p)\GUI\"
 			Else LLK_ToolTip(Lang_Trans("cheat_filemissing"),,,,, "red")
 		Default:
 			If InStr(check, "variance_")
 			{
 				input := LLK_ControlGet(cHWND), input := (input > 255) ? 255 : Blank(input) ? 0 : input
-				IniWrite, % (vars[control "search"].variation := input), % "ini" vars.poe_version "\geforce now.ini", settings, % control "-check variation"
+				IniWrite, % (vars[control "search"].variation := input), % vars.iniDir "\geforce now.ini", settings, % control "-check variation"
 			}
 			Else If InStr(check, "Pixel")
 			{
@@ -5656,13 +5658,13 @@ Settings_screenchecks2(cHWND := "")
 							If vars.pics.screen_checks[control]
 								DeleteObject(vars.pics.screen_checks[control])
 							vars.pics.screen_checks[control] := Gdip_CreateHBITMAPFromBitmap(pClipboard, 0)
-							Gdip_SaveBitmapToFile(pClipboard, "img\Recognition (" vars.client.h "p)\GUI\" control . vars.poe_version ".bmp", 100), Gdip_DisposeImage(pClipboard)
+							Gdip_SaveBitmapToFile(pClipboard, vars.profileRoot "img\Recognition (" vars.client.h "p)\GUI\" control . vars.poe_version ".bmp", 100), Gdip_DisposeImage(pClipboard)
 							For key in vars.imagesearch[control]
 							{
 								If (SubStr(key, 1, 1) = "x" || SubStr(key, 1, 1) = "y") && IsNumber(SubStr(key, 2, 1))
 									vars.imagesearch[control][key] := ""
 							}
-							IniWrite, % "", % "ini" vars.poe_version "\screen checks ("vars.client.h "p).ini", % control, last coordinates
+							IniWrite, % "", % vars.iniDir "\screen checks ("vars.client.h "p).ini", % control, last coordinates
 							Settings_ScreenChecksValid()
 							GuiControl, +cWhite, % vars.hwnd.settings["cImage_"control]
 							GuiControl, movedraw, % vars.hwnd.settings["cImage_"control]
@@ -5701,7 +5703,7 @@ Settings_ScreenChecksValid(type := "")
 		|| InStr(key, "runeshaping") && (!settings.features.runeshaping || InStr(key, "2") && (settings.general.input_method = 1) || !InStr(key, "2") && (settings.general.input_method = 2))
 		|| (key = "tradesearch") && !settings.qol.quickpob
 			Continue
-		Else valid *= !Blank(vars.imagesearch[key].x1) && FileExist("img\Recognition (" vars.client.h "p)\GUI\" key . vars.poe_version ".bmp") ? 1 : 0, active_image[key] := 1
+		Else valid *= !Blank(vars.imagesearch[key].x1) && FileExist(vars.profileRoot "img\Recognition (" vars.client.h "p)\GUI\" key . vars.poe_version ".bmp") ? 1 : 0, active_image[key] := 1
 
 	If (type = "image")
 		Return [active_image, valid]
@@ -5749,7 +5751,7 @@ Settings_searchstrings()
 		var := vars.searchstrings.list[string], tooltip := "settings_searchstrings enable" (string = "hideout lilly" ? "-lilly" : (string = "beast crafting" ? "-beastcrafting" : "")) handle
 		Gui_Label(GUI, "Section xs w" wList " gSettings_searchstrings2", " " (Lang_Trans("m_search_" string) ? Lang_Trans("m_search_" string) : string), tooltip, "hwnd.settings.enable_" string, [slop, 0, slop,0],,, cButtons, var.enable)
 
-		color := (!var.enable ? cDisabled : (!FileExist("img\Recognition (" vars.client.h "p)\GUI\[search-strings" vars.poe_version "] " string ".bmp") ? "Red" : "White"))
+		color := (!var.enable ? cDisabled : (!FileExist(vars.profileRoot "img\Recognition (" vars.client.h "p)\GUI\[search-strings" vars.poe_version "] " string ".bmp") ? "Red" : "White"))
 		Gui_Label(GUI, "ys x+0" (var.enable ? " gSettings_searchstrings2" : "") " c" color, " " Lang_Trans("global_calibrate") " ", "settings_searchstrings calibrate" handle, "hwnd.settings.cal_" string,,,, cButtons)
 
 		color := !var.enable ? cDisabled : !var.x1 ? "Red" : "White"
@@ -5807,9 +5809,9 @@ Settings_searchstrings2(cHWND)
 			If vars.pics.search_strings[control]
 				DeleteObject(vars.pics.search_strings[control])
 			vars.pics.search_strings[control] := Gdip_CreateHBITMAPFromBitmap(pBitmap, 0)
-			Gdip_SaveBitmapToFile(pBitmap, "img\Recognition (" vars.client.h "p)\GUI\[search-strings" vars.poe_version "] " control ".bmp", 100)
+			Gdip_SaveBitmapToFile(pBitmap, vars.profileRoot "img\Recognition (" vars.client.h "p)\GUI\[search-strings" vars.poe_version "] " control ".bmp", 100)
 			Gdip_DisposeImage(pBitmap)
-			IniDelete, % "ini" vars.poe_version "\search-strings.ini", % control, last coordinates
+			IniDelete, % vars.iniDir "\search-strings.ini", % control, last coordinates
 			Settings_menu("search-strings")
 		}
 	}
@@ -5828,16 +5830,16 @@ Settings_searchstrings2(cHWND)
 	{
 		If (vars.system.click = 1) && LLK_Progress(vars.hwnd.settings["delbar_"control], "LButton",,, 500, "Red", vars.settings.cButtons)
 		{
-			IniDelete, % "ini" vars.poe_version "\search-strings.ini", searches, % control
-			IniDelete, % "ini" vars.poe_version "\search-strings.ini", % control
-			FileDelete, % "img\Recognition (" vars.client.h "p)\GUI\[search-strings" vars.poe_version "] " control ".bmp"
+			IniDelete, % vars.iniDir "\search-strings.ini", searches, % control
+			IniDelete, % vars.iniDir "\search-strings.ini", % control
+			FileDelete, % vars.profileRoot "img\Recognition (" vars.client.h "p)\GUI\[search-strings" vars.poe_version "] " control ".bmp"
 			Settings_menu("search-strings")
 		}
 		Else Return
 	}
 	Else If InStr(check, "enable_")
 	{
-		IniWrite, % (vars.searchstrings.list[control].enable := !vars.searchstrings.list[control].enable), % "ini" vars.poe_version "\search-strings.ini", searches, % control
+		IniWrite, % (vars.searchstrings.list[control].enable := !vars.searchstrings.list[control].enable), % vars.iniDir "\search-strings.ini", searches, % control
 		Settings_menu("search-strings")
 	}
 	Else If (check = "add") || InStr(check, "copy_")
@@ -5861,16 +5863,16 @@ Settings_searchstrings2(cHWND)
 
 		If InStr(check, "copy_")
 		{
-			read := LLK_IniRead("ini" vars.poe_version "\search-strings.ini", control)
+			read := LLK_IniRead(vars.iniDir "\search-strings.ini", control)
 			write := "last coordinates="
 			Loop, parse, read, `n, % " `r"
 				If !InStr(A_LoopField, "last coordinates")
 					write .= "`n" A_LoopField
-			IniWrite, % write, % "ini" vars.poe_version "\search-strings.ini", % name
+			IniWrite, % write, % vars.iniDir "\search-strings.ini", % name
 		}
-		Else IniWrite, % "", % "ini" vars.poe_version "\search-strings.ini", % name, last coordinates
+		Else IniWrite, % "", % vars.iniDir "\search-strings.ini", % name, last coordinates
 
-		IniWrite, 1, % "ini" vars.poe_version "\search-strings.ini", searches, % name
+		IniWrite, 1, % vars.iniDir "\search-strings.ini", searches, % name
 		Settings_menu("search-strings")
 	}
 	Else If (check = "universal_bind")
@@ -5892,7 +5894,7 @@ Settings_searchstrings2(cHWND)
 			Hotkey, % Hotkeys_Convert(settings.searchstrings.universal_hotkey), String_Universal, Off
 		If !Blank(input)
 			Hotkey, % Hotkeys_Convert(settings.searchstrings.universal_hotkey := input), String_Universal, On
-		IniWrite, % """" input """", % "ini" vars.poe_version "\search-strings.ini", universal_search-strings, hotkey_
+		IniWrite, % """" input """", % vars.iniDir "\search-strings.ini", universal_search-strings, hotkey_
 		GuiControl, +Hidden, % vars.hwnd.settings.universal_save
 		GuiControl, +Hidden, % vars.hwnd.settings.universal_save_bar
 	}
@@ -6023,7 +6025,7 @@ Settings_stash2(cHWND)
 
 	If (check = "enable")
 	{
-		IniWrite, % (settings.features.stash := !settings.features.stash), % "ini" vars.poe_version "\config.ini", features, enable stash-ninja
+		IniWrite, % (settings.features.stash := !settings.features.stash), % vars.iniDir "\config.ini", features, enable stash-ninja
 		If !settings.features.stash
 			Stash_Close()
 		Settings_menu("stash-ninja")
@@ -6047,7 +6049,7 @@ Settings_stash2(cHWND)
 		If (hwnd = vars.hwnd.settings.min_trade)
 		{
 			input := LLK_ControlGet(vars.hwnd.settings.min_trade)
-			IniWrite, % (settings.stash.min_trade := !input ? "" : input), % "ini" vars.poe_version "\stash-ninja.ini", settings, minimum trade value
+			IniWrite, % (settings.stash.min_trade := !input ? "" : input), % vars.iniDir "\stash-ninja.ini", settings, minimum trade value
 			Init_stash("bulk_trade"), Settings_menu("stash-ninja"), in_progress := 0
 			Return
 		}
@@ -6066,7 +6068,7 @@ Settings_stash2(cHWND)
 				Hotkey, IfWinActive, ahk_group poe_window
 				Hotkey, % "~" Hotkeys_Convert(settings.stash.hotkey), Stash_Selection, Off
 				Hotkey, % "~" Hotkeys_Convert(settings.stash.hotkey := input0), Stash_Selection, On
-				IniWrite, % """" input0 """", % "ini" vars.poe_version "\stash-ninja.ini", settings, hotkey
+				IniWrite, % """" input0 """", % vars.iniDir "\stash-ninja.ini", settings, hotkey
 				GuiControl, +cBlack, % vars.hwnd.settings.hotkey
 				GuiControl, movedraw, % vars.hwnd.settings.hotkey
 			}
@@ -6076,26 +6078,26 @@ Settings_stash2(cHWND)
 	}
 	Else If InStr(check, "enable_")
 	{
-		IniWrite, % (settings.stash[control].enable := LLK_ControlGet(cHWND)), % "ini" vars.poe_version "\stash-ninja.ini", % control, enable
+		IniWrite, % (settings.stash[control].enable := LLK_ControlGet(cHWND)), % vars.iniDir "\stash-ninja.ini", % control, enable
 		If !settings.stash[control].enable && WinExist("ahk_id " vars.hwnd.stash.main)
 			Stash_Close()
 		Settings_menu("stash-ninja")
 	}
 	Else If (check = "history")
 	{
-		IniWrite, % (settings.stash.history := !settings.stash.history), % "ini" vars.poe_version "\stash-ninja.ini", settings, enable price history
+		IniWrite, % (settings.stash.history := !settings.stash.history), % vars.iniDir "\stash-ninja.ini", settings, enable price history
 		GuiControl, % "+c" (settings.stash.history ? "Lime" : settings.general.cDisabled), % cHWND
 		GuiControl, % "movedraw", % cHWND
 	}
 	Else If (check = "use_global")
 	{
-		IniWrite, % (settings.stash.use_global := !settings.stash.use_global), % "ini" vars.poe_version "\stash-ninja.ini", settings, use global profiles
+		IniWrite, % (settings.stash.use_global := !settings.stash.use_global), % vars.iniDir "\stash-ninja.ini", settings, use global profiles
 		Settings_menu()
 		If WinExist("ahk_id " vars.hwnd.stash.main)
 			Stash(vars.stash.active)
 	}
 	Else If (check = "exalt")
-		IniWrite, % (settings.stash.show_exalt := LLK_ControlGet(cHWND)), % "ini" vars.poe_version "\stash-ninja.ini", settings, show exalt conversion
+		IniWrite, % (settings.stash.show_exalt := LLK_ControlGet(cHWND)), % vars.iniDir "\stash-ninja.ini", settings, show exalt conversion
 	Else If (check = "min_trade")
 	{
 		GuiControl, +cRed, % cHWND
@@ -6103,7 +6105,7 @@ Settings_stash2(cHWND)
 	}
 	Else If (check = "autoprofiles")
 	{
-		IniWrite, % (settings.stash.autoprofiles := LLK_ControlGet(cHWND)), % "ini" vars.poe_version "\stash-ninja.ini", settings, enable trade-value profiles
+		IniWrite, % (settings.stash.autoprofiles := LLK_ControlGet(cHWND)), % vars.iniDir "\stash-ninja.ini", settings, enable trade-value profiles
 		Init_stash("bulk_trade"), Settings_menu("stash-ninja")
 	}
 	Else If InStr(check, "font_")
@@ -6121,7 +6123,7 @@ Settings_stash2(cHWND)
 			GuiControl, Text, % vars.hwnd.settings.font_reset, % settings.stash.fSize
 			Sleep 150
 		}
-		IniWrite, % settings.stash.fSize, % "ini" vars.poe_version "\stash-ninja.ini", settings, font-size
+		IniWrite, % settings.stash.fSize, % vars.iniDir "\stash-ninja.ini", settings, font-size
 		Init_stash("font")
 	}
 	Else If InStr(check, "color_")
@@ -6132,7 +6134,7 @@ Settings_stash2(cHWND)
 			in_progress := 0
 			Return
 		}
-		IniWrite, % (settings.stash.colors[control] := color), % "ini" vars.poe_version "\stash-ninja.ini", UI, % (InStr("135", control) ? "text" : "background") " color" (control > 2 ? Ceil(control/2) : "")
+		IniWrite, % (settings.stash.colors[control] := color), % vars.iniDir "\stash-ninja.ini", UI, % (InStr("135", control) ? "text" : "background") " color" (control > 2 ? Ceil(control/2) : "")
 		Settings_menu("stash-ninja")
 	}
 	Else If InStr(check, "gap")
@@ -6145,7 +6147,7 @@ Settings_stash2(cHWND)
 		If InStr(check, "0")
 			settings.stash[control].gap := vars.stash.tabs[control].2
 		Else settings.stash[control].gap += InStr(check, "-") ? -1 : 1
-		IniWrite, % settings.stash[control].gap, % "ini" vars.poe_version "\stash-ninja.ini", % control, gap
+		IniWrite, % settings.stash[control].gap, % vars.iniDir "\stash-ninja.ini", % control, gap
 		GuiControl, Text, % vars.hwnd.settings["gap0_" control], % settings.stash[control].gap
 		Init_stash("gap")
 	}
@@ -6157,14 +6159,14 @@ Settings_stash2(cHWND)
 
 		prev := settings.stash[control].in_folder
 		For index, tab in groups[gCheck]
-			IniWrite, % (settings.stash[tab].in_folder := !prev), % "ini" vars.poe_version "\stash-ninja.ini", % tab, tab is in folder
+			IniWrite, % (settings.stash[tab].in_folder := !prev), % vars.iniDir "\stash-ninja.ini", % tab, tab is in folder
 		GuiControl, % "+c" (settings.stash[control].in_folder ? "Lime" : settings.general.cDisabled), % cHWND
 		GuiControl, % "movedraw", % cHWND
 		Init_stash(1)
 	}
 	Else If InStr(check, "bookmarking")
 	{
-		IniWrite, % (settings.stash[vars.stash.active].bookmarking := !settings.stash[vars.stash.active].bookmarking), % "ini" vars.poe_version "\stash-ninja.ini", % vars.stash.active, bookmarking
+		IniWrite, % (settings.stash[vars.stash.active].bookmarking := !settings.stash[vars.stash.active].bookmarking), % vars.iniDir "\stash-ninja.ini", % vars.stash.active, bookmarking
 		Settings_menu()
 	}
 	Else If InStr(check, "limits")
@@ -6196,7 +6198,7 @@ Settings_stash2(cHWND)
 			While InStr(array[lIndex][lType], ".") && InStr(".0", SubStr(array[lIndex][lType], 0))
 				input := settings.stash[tab].limits0[lIndex][lType] := array[lIndex][lType] := SubStr(array[lIndex][lType], 1, -1)
 		}
-		IniWrite, % input, % "ini" vars.poe_version "\stash-ninja.ini", % (tab = "global" ? "global profiles" : tab), % "limit " lIndex " " SubStr(check, 8, 3)
+		IniWrite, % input, % vars.iniDir "\stash-ninja.ini", % (tab = "global" ? "global profiles" : tab), % "limit " lIndex " " SubStr(check, 8, 3)
 	}
 	Else If InStr(check, "test")
 		Stash(vars.settings.selected_stash, 1)
@@ -6279,12 +6281,12 @@ Settings_statlas2(cHWND)
 
 	If (check = "enable")
 	{
-		IniWrite, % (settings.features.statlas := !settings.features.statlas), % "ini" vars.poe_version "\config.ini", features, enable statlas
+		IniWrite, % (settings.features.statlas := !settings.features.statlas), % vars.iniDir "\config.ini", features, enable statlas
 		Settings_menu("statlas")
 	}
 	Else If (check = "maptracker")
 	{
-		IniWrite, % (settings.statlas.maptracker := !settings.statlas.maptracker), % "ini" vars.poe_version "\statlas.ini", settings, include map-tracker data
+		IniWrite, % (settings.statlas.maptracker := !settings.statlas.maptracker), % vars.iniDir "\statlas.ini", settings, include map-tracker data
 		GuiControl, % "+c" (settings.statlas.maptracker ? "Lime" : settings.general.cDisabled), % cHWND
 		GuiControl, % "movedraw", % cHWND
 	}
@@ -6298,12 +6300,12 @@ Settings_statlas2(cHWND)
 			GuiControl, text, % vars.hwnd.settings.font_reset, % settings.statlas.fSize
 			Sleep 150
 		}
-		IniWrite, % settings.statlas.fSize, % "ini" vars.poe_version "\statlas.ini", settings, font-size
+		IniWrite, % settings.statlas.fSize, % vars.iniDir "\statlas.ini", settings, font-size
 		LLK_FontDimensions(settings.statlas.fSize, height, width), settings.statlas.fWidth := width, settings.statlas.fHeight := height
 	}
 	Else If (check = "debug")
 	{
-		IniWrite, % (settings.statlas.debug := !settings.statlas.debug), % "ini" vars.poe_version "\statlas.ini", settings, enable trouble-shooting
+		IniWrite, % (settings.statlas.debug := !settings.statlas.debug), % vars.iniDir "\statlas.ini", settings, enable trouble-shooting
 		GuiControl, % "+c" (settings.statlas.debug ? "Lime" : settings.general.cDisabled), % cHWND
 		GuiControl, % "movedraw", % cHWND
 	}
@@ -6417,7 +6419,7 @@ Settings_TLDR2(cHWND)
 	Switch check
 	{
 		Case "enable":
-			IniWrite, % (settings.features.TLDR := !settings.features.TLDR), ini\config.ini, Features, enable tldr-tooltips
+			IniWrite, % (settings.features.TLDR := !settings.features.TLDR), % vars.iniDir "\config.ini", Features, enable tldr-tooltips
 			If !Blank(settings.TLDR.hotkey)
 			{
 				Hotkey, IfWinActive, ahk_group poe_ahk_window
@@ -6428,7 +6430,7 @@ Settings_TLDR2(cHWND)
 			Settings_menu("tldr-tooltips")
 
 		Case "debug":
-			IniWrite, % (settings.TLDR.debug := !settings.TLDR.debug), ini\TLDR.ini, settings, enable debug
+			IniWrite, % (settings.TLDR.debug := !settings.TLDR.debug), % vars.iniDir "\TLDR.ini", settings, enable debug
 			GuiControl, % "+c" (settings.TLDR.debug ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
 
@@ -6444,11 +6446,11 @@ Settings_TLDR2(cHWND)
 					input := StrReplace(input, A_LoopField)
 
 			If Blank(input)
-				IniWrite, % """""", % "ini" vars.poe_version "\TLDR.ini", settings, toggle highlighting hotkey
+				IniWrite, % """""", % vars.iniDir "\TLDR.ini", settings, toggle highlighting hotkey
 			Else If GetKeyVK(input)
 			{
 				settings.TLDR.z_hotkey := input
-				IniWrite, % input, ini\TLDR.ini, settings, toggle highlighting hotkey
+				IniWrite, % input, % vars.iniDir "\TLDR.ini", settings, toggle highlighting hotkey
 				GuiControl, +cBlack, % cHWND
 			}
 			Else GuiControl, +cRed, % cHWND
@@ -6473,7 +6475,7 @@ Settings_TLDR2(cHWND)
 			If (shared && !Blank(settings.TLDR.z_hotkey) || !shared && !Blank(settings.TLDR.hotkey))
 				Hotkey, % "*" (!shared && settings.TLDR.hotkey_block ? "" : "~") . Hotkeys_Convert(settings.TLDR[shared ? "z_hotkey" : "hotkey"]), TLDR_Hotkey, Off
 
-			IniWrite, % """" (settings.TLDR[shared ? "z_hotkey" : "hotkey"] := input) """", ini\TLDR.ini, settings, % (shared ? "toggle highlighting hotkey" : "hotkey")
+			IniWrite, % """" (settings.TLDR[shared ? "z_hotkey" : "hotkey"] := input) """", % vars.iniDir "\TLDR.ini", settings, % (shared ? "toggle highlighting hotkey" : "hotkey")
 			settings.TLDR[(shared ? "z_hotkey" : "hotkey") "_single"] := input_check
 			Hotkey, % "*" (!shared && settings.TLDR.hotkey_block ? "" : "~") . Hotkeys_Convert(settings.TLDR[shared ? "z_hotkey" : "hotkey"]), TLDR_Hotkey
 			Settings_menu("tldr-tooltips")
@@ -6481,7 +6483,7 @@ Settings_TLDR2(cHWND)
 		Case "hotkey_block":
 			Hotkey, If, WinActive("ahk_id " vars.hwnd.poe_client) || WinActive("ahk_id " vars.hwnd.TLDR.main)
 			Hotkey, % "*" (settings.TLDR.hotkey_block ? "" : "~") . Hotkeys_Convert(settings.TLDR.hotkey), TLDR_Hotkey, Off
-			IniWrite, % (settings.TLDR.hotkey_block := !settings.TLDR.hotkey_block), ini\TLDR.ini, settings, block native key-function
+			IniWrite, % (settings.TLDR.hotkey_block := !settings.TLDR.hotkey_block), % vars.iniDir "\TLDR.ini", settings, block native key-function
 			Hotkey, % "*" (settings.TLDR.hotkey_block ? "" : "~") . Hotkeys_Convert(settings.TLDR.hotkey), TLDR_Hotkey, On
 			GuiControl, % "+c" (settings.TLDR.hotkey_block ? "Lime" : settings.general.cDisabled), % cHWND
 			GuiControl, % "movedraw", % cHWND
@@ -6500,7 +6502,7 @@ Settings_TLDR2(cHWND)
 				If !Blank(settings.TLDR.z_hotkey)
 					Hotkey, % "*~" . Hotkeys_Convert(settings.TLDR.z_hotkey), TLDR_Hotkey, % (type = "shared" ? "On" : "Off")
 
-				IniWrite, % (settings.TLDR.hotkey_shared := (InStr(check, "shared") ? 1 : 0)), % "ini" vars.poe_version "\TLDR.ini", settings, shared hotkeys
+				IniWrite, % (settings.TLDR.hotkey_shared := (InStr(check, "shared") ? 1 : 0)), % vars.iniDir "\TLDR.ini", settings, shared hotkeys
 				Settings_menu("tldr-tooltips")
 			}
 			Else If InStr(check, "font")
@@ -6513,7 +6515,7 @@ Settings_TLDR2(cHWND)
 					GuiControl, text, % vars.hwnd.settings.font_reset, % settings.TLDR.fSize
 					Sleep 150
 				}
-				IniWrite, % settings.TLDR.fSize, ini\TLDR.ini, settings, font-size
+				IniWrite, % settings.TLDR.fSize, % vars.iniDir "\TLDR.ini", settings, font-size
 				LLK_FontDimensions(settings.TLDR.fSize, height, width), settings.TLDR.fWidth := width, settings.TLDR.fHeight := height
 			}
 			Else If InStr(check, "color_")
@@ -6523,7 +6525,7 @@ Settings_TLDR2(cHWND)
 				If !Blank(color)
 				{
 					settings.TLDR.colors[pattern][type] := color
-					IniWrite, % settings.TLDR.colors[pattern].1 "," settings.TLDR.colors[pattern].2, ini\TLDR.ini, UI, % "pattern " pattern
+					IniWrite, % settings.TLDR.colors[pattern].1 "," settings.TLDR.colors[pattern].2, % vars.iniDir "\TLDR.ini", UI, % "pattern " pattern
 					Settings_menu("tldr-tooltips")
 				}
 			}
@@ -6892,14 +6894,21 @@ Settings_CharTracking2(cHWND)
 	If (check = "save_buildinfo" || check = "refresh_class")
 	{
 		charinfo := Trim(LLK_ControlGet(vars.hwnd.settings.charinfo), " "), buildinfo := Trim(LLK_ControlGet(vars.hwnd.settings.buildinfo), " "), profile := settings.leveltracker.profile
+		If (active = "general" && vars.hasProfiles && charinfo != settings.general.character && (target := Profiles_ForCharacter(charinfo)))
+		{
+			char_wait := 0
+			If (target = "multiple")
+				Return Settings_menu("profiles")
+			Return Profiles_Switch(target, "general")
+		}
 		If (active = "leveling tracker")
 		{
-			IniWrite, % """" (settings.leveltracker["guide" profile].info.character := charinfo) """", % "ini" vars.poe_version "\leveling guide" profile ".ini", info, character
-			IniWrite, % """" (settings.leveltracker["guide" profile].info.name := buildinfo) """", % "ini" vars.poe_version "\leveling guide" profile ".ini", info, name
+			IniWrite, % """" (settings.leveltracker["guide" profile].info.character := charinfo) """", % vars.iniDir "\leveling guide" profile ".ini", info, character
+			IniWrite, % """" (settings.leveltracker["guide" profile].info.name := buildinfo) """", % vars.iniDir "\leveling guide" profile ".ini", info, name
 			vars.leveltracker.characters[(profile ? profile : 1)] := {"character": charinfo, "build": buildinfo}
 		}
-		IniWrite, % """" (settings.general.character := charinfo) """", % "ini" vars.poe_version "\config.ini", settings, active character
-		IniWrite, % """" (settings.general.build := (Blank(charinfo) ? "" : buildinfo)) """", % "ini" vars.poe_version "\config.ini", settings, active build
+		IniWrite, % """" (settings.general.character := charinfo) """", % vars.iniDir "\config.ini", settings, active character
+		IniWrite, % """" (settings.general.build := (Blank(charinfo) ? "" : buildinfo)) """", % vars.iniDir "\config.ini", settings, active build
 	}
 
 	If (check = "save_buildinfo" || cHWND = "refresh" || check = "refresh_class")
@@ -6984,7 +6993,7 @@ Settings_LeagueSelection2(cHWND := "")
 
 		For index, val in settings.general.league
 			string .= (string ? "|" : "") val
-		IniWrite, % """" string """", % "ini" vars.poe_version "\config.ini", settings, league
+		IniWrite, % """" string """", % vars.iniDir "\config.ini", settings, league
 		Stash_PriceFetch("flush"), vars.economy := {}
 		If WinExist("ahk_id " vars.hwnd.stash.main)
 			Stash("refresh")
@@ -7096,7 +7105,7 @@ Settings_WriteTest(cHWND := "")
 
 	If Gui_MsgBox("write-test results", Lang_Trans("m_permission_header"), StrSplit(status, "`n", " "),, (!A_IsAdmin ? ["yes", "no"] : "")) && !A_IsAdmin
 	{
-		IniWrite, % vars.settings.active, % "ini" vars.poe_version "\config.ini", Versions, reload settings
+		IniWrite, % vars.settings.active, % vars.iniDir "\config.ini", Versions, reload settings
 		Run *RunAs "%A_AhkPath%" /restart "%A_ScriptFullPath%"
 		ExitApp
 	}

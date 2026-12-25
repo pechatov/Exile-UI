@@ -4,6 +4,7 @@
 #Requires AutoHotkey >=1.1.36 <2 64-bit
 #IfTimeout 100
 #Include %A_ScriptDir%\..\app\data\External Functions.ahk
+#Include %A_ScriptDir%\..\app\modules\profile-path.ahk
 SetBatchLines, -1
 CoordMode, Mouse, Screen
 CoordMode, ToolTip, Screen
@@ -18,6 +19,8 @@ If !token
 armed := 0, session := "", last := 0, serial := 0, grids := {}, sending := 0
 SetKeyDelay, 12, 45
 InventoryHotkeys(0, 0, 0)
+InventoryProfile()
+SetTimer, InventoryProfile, 1000
 SetTimer, InventoryWatch, 100
 Return
 
@@ -88,6 +91,23 @@ InventoryHotkeys(sessionOn, armedOn, shopOn)
         Hotkey, ~*Right, InventoryTab, %mode%
         Hotkey, IfWinActive
     }
+}
+
+InventoryProfile()
+{
+    local
+    static lastConfig, lastEnabled
+    config := Profiles_ActiveDir(A_ScriptDir "\..\app\ini 2") "\config.ini"
+    IniRead, enabled, %config%, features, enable inventory, 1
+    If (config = lastConfig && enabled = lastEnabled)
+        Return
+    InventoryClear()
+    lastConfig := config, lastEnabled := enabled
+    mode := enabled ? "On" : "Off"
+    Hotkey, IfWinActive, ahk_class POEWindowClass
+    Hotkey, F6, %mode%
+    Hotkey, ~SC017, %mode%
+    Hotkey, IfWinActive
 }
 
 InventoryLeftClick()
