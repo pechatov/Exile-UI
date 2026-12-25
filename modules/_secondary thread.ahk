@@ -287,6 +287,16 @@ LinuxPruneHotkeys()
 	Return
 }
 
+LinuxKeyWait(key := "", maxMs := 10000)
+{
+	Return
+}
+
+LinuxCopyItem()
+{
+	Return
+}
+
 News(mode := "")
 {
 	Return

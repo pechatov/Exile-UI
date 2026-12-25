@@ -864,9 +864,13 @@ Loop_main()
 {
 	local
 	global vars, settings, json
-	static tick_helptooltips := 0, ClientFiller_count := 0, priceindex_count := 0, tick_recombination := 0, stashhover := {}, tick := 0
+	static tick_helptooltips := 0, ClientFiller_count := 0, priceindex_count := 0, tick_recombination := 0, stashhover := {}, tick := 0, busy := 0
 
-	Critical
+	If busy
+		Return
+	busy := 1
+	Try
+	{
 	tick += 1
 
 	MouseHover()
@@ -1100,16 +1104,26 @@ Loop_main()
 
 	If (tick = 10)
 		tick := 0
+	}
+	Finally
+		busy := 0
 }
 
 MouseHover()
 {
 	local
 	global vars, settings
+	static on_maptracker := 0
 
 	MouseGetPos, xPos, yPos, win_hover, control_hover, 2
 	vars.general.xMouse := xPos, vars.general.yMouse := yPos
 	vars.general.wMouse := Blank(win_hover) ? 0 : win_hover, vars.general.cMouse := Blank(control_hover) ? 0 : control_hover
+	now_mt := (vars.hwnd.maptracker.main && vars.general.wMouse = vars.hwnd.maptracker.main) ? 1 : 0
+	If (now_mt != on_maptracker)
+	{
+		on_maptracker := now_mt
+		LinuxPruneHotkeys()
+	}
 }
 
 News(mode := "")
@@ -1174,8 +1188,8 @@ RightClick()
 	If GetKeyState("LButton", "P")
 		Return
 	vars.system.click := 2
-	SendInput, {LButton}
-	KeyWait, RButton
+	SendInput, {Blind}{LButton}
+	KeyWait, RButton, T2
 	vars.system.click := 1
 }
 

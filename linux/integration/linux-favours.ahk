@@ -1,7 +1,7 @@
 ; A single delayed frame per manual click. Only the matching grid leaves Wine.
 #IfWinActive ahk_group poe_window
 ~LButton Up::LinuxLeftButtonUp()
-SC03E::LinuxFavoursRequest()
+SC03E::LinuxFavoursRequest(1)
 #IfWinActive
 
 LinuxLeftButtonUp()
@@ -32,12 +32,12 @@ LinuxFavoursHotkeys(state)
     Hotkey, IfWinActive
 }
 
-LinuxFavoursRequest()
+LinuxFavoursRequest(immediate := 0)
 {
     If !LinuxFavoursGame()
         Return
     LinuxFavoursClose()
-    SetTimer, LinuxFavoursCapture, -350
+    SetTimer, LinuxFavoursCapture, % immediate ? -10 : -250
 }
 
 LinuxFavoursClose()
@@ -64,24 +64,24 @@ LinuxFavoursTitleScreen(ox, oy)
         , [1165,204,0xffffbc],[1175,183,0xd5a049],[1275,207,0x152115]
         , [1290,227,0xffd375],[1305,220,0xfff797],[1330,189,0xfdd37b]
         , [1370,190,0xffffaf],[1211,206,0x152115],[1296,199,0x152115]]
-    dc := DllCall("GetDC", "Ptr", 0, "Ptr")
-    If !dc
+    ; Capture the compact title strip once instead of 12 separate GetPixel X11 round-trips.
+    x0 := 920, y0 := 180
+    bmp := Gdip_BitmapFromScreen((ox + x0) "|" (oy + y0) "|788|108")
+    If (bmp <= 0)
         Return 0
     hits := 0, misses := 0
     For _, point in samples
     {
-        ; GetPixel returns COLORREF (0x00BBGGRR); expected values are 0xRRGGBB.
-        color := DllCall("GetPixel", "Ptr", dc, "Int", ox + point.1, "Int", oy + point.2, "UInt")
+        color := Gdip_GetPixel(bmp, point.1 - x0, point.2 - y0)
         expected := point.3
-        If (color != 0xFFFFFFFF
-         && Abs((color & 255) - ((expected >> 16) & 255)) <= 15
+        If (Abs(((color >> 16) & 255) - ((expected >> 16) & 255)) <= 15
          && Abs(((color >> 8) & 255) - ((expected >> 8) & 255)) <= 15
-         && Abs(((color >> 16) & 255) - (expected & 255)) <= 15)
+         && Abs((color & 255) - (expected & 255)) <= 15)
             hits++
         Else If (++misses > 3)
             Break
     }
-    DllCall("ReleaseDC", "Ptr", 0, "Ptr", dc)
+    Gdip_DisposeImage(bmp)
     Return hits >= 9
 }
 
@@ -90,6 +90,11 @@ LinuxFavoursCapture()
     local
     global vars, settings
     If !LinuxFavoursGame()
+        Return
+    ; Never capture during active movement or mouse-hold combat.
+    If GetKeyState("LButton", "P") || GetKeyState("RButton", "P")
+     || GetKeyState("SC011", "P") || GetKeyState("SC01E", "P")
+     || GetKeyState("SC01F", "P") || GetKeyState("SC020", "P")
         Return
     EnvGet, spool, EXILE_UI_OCR
     If !FileExist(spool "\favours")
@@ -112,7 +117,7 @@ LinuxFavoursCapture()
     FileMove, % path ".league", % path ".scan"
     vars.favours := {path:path, layer:0}
     LinuxFavoursHotkeys(1)
-    SetTimer, LinuxFavoursDraw, 130
+    SetTimer, LinuxFavoursDraw, 40
 }
 
 LinuxFavoursDraw()
@@ -122,7 +127,6 @@ LinuxFavoursDraw()
     path := vars.favours.path
     If !path || !FileExist(path ".bmp")
         Return
-    Critical
     FileMove, % path ".bmp", % path ".view.bmp", 1
     If ErrorLevel
         Return

@@ -37,7 +37,7 @@
 		Return
 	}
 
-	SendInput, % "^{c}"
+	LinuxCopyItem()
 	ClipWait, 0.1
 
 	; Empty slots do not supply item text. A short press still runs the usual action.
@@ -218,10 +218,16 @@ Omnikey2()
 		held := vars.hwnd.runeshaping.main && GetKeyState(vars.omnikey.hotkey, "P")
 		ctrl := held && settings.runeshaping.hold_ctrl && !GetKeyState("Ctrl", "P")
 		If ctrl
-			SendInput, {LControl down}
-		Omni_Release(), active := 1
-		If ctrl
-			SendInput, {LControl up}
+			SendInput, {Blind}{LControl down}
+		Try
+		{
+			Omni_Release(), active := 1
+		}
+		Finally
+		{
+			If ctrl
+				SendInput, {Blind}{LControl up}
+		}
 		If held
 			LinuxRuneClose()
 		Else If vars.hwnd.runeshaping.main
@@ -284,13 +290,15 @@ Omni_Release()
 	local
 	global vars, settings
 
-	KeyWait, % vars.omnikey.hotkey
-	KeyWait, % vars.omnikey.hotkey2
+	LinuxKeyWait(vars.omnikey.hotkey)
+	If !Blank(vars.omnikey.hotkey2)
+		LinuxKeyWait(vars.omnikey.hotkey2)
 	If IsObject(vars.omnikey)
 		vars.omnikey.last := "", vars.omnikey.last2 := ""
 	If (vars.omnikey.hotkey = "capslock")
 		SetCapsLockState, Off
-	Else SendInput, % "{" settings.hotkeys.omnikey " UP}"
+	Else If GetKeyState(vars.omnikey.hotkey)
+		SendInput, % "{Blind}{" settings.hotkeys.omnikey " UP}"
 
 	If (settings.iteminfo.activation = "hold") && WinExist("ahk_id " vars.hwnd.iteminfo.main)
 		LLK_Overlay(vars.hwnd.iteminfo.main, "destroy")

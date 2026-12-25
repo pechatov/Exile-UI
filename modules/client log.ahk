@@ -179,9 +179,13 @@ Log_Loop(mode := 0)
 {
 	local
 	global vars, settings, db
-	static news_check
+	static news_check, busy := 0
 
-	Critical
+	If busy
+		Return
+	busy := 1
+	Try
+	{
 	If settings.qol.alarm && !vars.alarm.drag
 	{
 		For timestamp, timer in vars.alarm.timers
@@ -355,6 +359,9 @@ Log_Loop(mode := 0)
 
 	Maptracker_Timer()
 	Leveltracker_Timer()
+	}
+	Finally
+		busy := 0
 }
 
 Log_Parse(content, ByRef areaID, ByRef areaname, ByRef areaseed, ByRef arealevel, ByRef areatier, ByRef act, ByRef level, ByRef date_time, ByRef character_class, ByRef auto_track)

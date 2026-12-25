@@ -545,7 +545,7 @@ Maptracker_GUI(mode := 0)
 	If wait
 		Return
 	wait := 1, toggle := !toggle, GUI_name := "maptracker" toggle
-	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border   HWNDmaptracker" (vars.maptracker.pause ? " +E0x20" : "")
+	Gui, %GUI_name%: New, % "-DPIScale +LastFound -Caption +AlwaysOnTop +ToolWindow +Border +E0x08000000 HWNDmaptracker" (vars.maptracker.pause ? " +E0x20" : "")
 	Gui, %GUI_name%: Color, Black
 	Gui, %GUI_name%: Margin, % settings.maptracker.fWidth/2, 0
 	Gui, %GUI_name%: Font, % "s"settings.maptracker.fSize . (vars.maptracker.pause ? " cGray" : " cWhite"), % vars.system.font
