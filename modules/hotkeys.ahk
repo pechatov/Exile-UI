@@ -87,7 +87,8 @@ Hotkeys_ESC()
 {
 	local
 	global vars, settings
-	LinuxFavoursClose()
+	If !vars.favours.path || !LinuxFavoursGame()
+		LinuxFavoursClose()
 	If vars.hwnd.settings.main && WinActive("ahk_id " vars.hwnd.settings.main)
 	{
 		LinuxKeyWait("ESC")
@@ -246,6 +247,8 @@ Hotkeys_ESC()
 		SendInput, {Blind}{ESC up}
 	}
 	LinuxKeyWait("ESC")
+	If LinuxFavoursGame()
+		LinuxFavoursQueue("escape")
 }
 
 Hotkeys_RemoveModifiers(hotkey)

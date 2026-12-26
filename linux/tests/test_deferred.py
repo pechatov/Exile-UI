@@ -28,6 +28,31 @@ def in_grid(art, framed=True, gray=False):
 
 
 class DeferredTests(unittest.TestCase):
+    def test_unframed_seal_on_adjacent_dimmed_omens(self):
+        grid = Image.new("RGB", ui.GRID)
+        refs = {(1, 1): []}
+        names = ["Omen of Dextral Erasure", "Omen of Dextral Exaltation"]
+        for x, name in enumerate(names):
+            art = reward(gray=True)
+            ImageDraw.Draw(art).ellipse((18 + x * 16, 28, 30 + x * 16, 40), fill="white")
+            refs[1, 1].append((ui.Icon(art, 1, 1), [(name, "", "Omen")]))
+            tile = in_grid(art, framed=False)
+            pen = ImageDraw.Draw(tile)
+            pen.ellipse((44, 44, 66, 66), fill=(25, 25, 38), outline="silver", width=2)
+            pen.rectangle((50, 49, 60, 61), fill="silver")
+            self.assertFalse(ui.deferred_frame(tile))
+            self.assertTrue(ui.defer_seal(tile.getchannel("G")))
+            grid.paste(tile, (ui.box(x, 0)[0], 0))
+        offers = ui.scan(grid, refs, None, read_counts=False)
+        self.assertEqual([(o.x, o.base) for o in offers], list(enumerate(names)))
+
+    def test_single_groove_is_not_a_defer_seal(self):
+        green = Image.new("L", (71, 70))
+        pen = ImageDraw.Draw(green)
+        pen.rectangle((46, 52, 52, 59), fill=160)
+        pen.rectangle((48, 52, 50, 59), fill=20)
+        self.assertFalse(ui.defer_seal(green))
+
     def test_framed_and_unframed_rewards(self):
         for w, h, gray in [(1, 1, False), (1, 1, True), (2, 3, False)]:
             with self.subTest(size=(w, h), gray=gray):

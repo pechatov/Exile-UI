@@ -75,6 +75,7 @@ Try
 	Profiles_Init()
 	Check(LLK_IniRead(vars.iniDir "\config.ini", "features", "enable map tracker") = 0, "saved change")
 	token := Gdip_Startup(1)
+	CheckFavours()
 	vars.settings := {x_anchor: 10, ySelection: 20, spacing: 6, cEnabled: "Lime"}
 	vars.hwnd.settings := {GUI_name: "TestProfile"}
 	vars.lang := Lang_Load("english\UI.txt")
@@ -113,6 +114,54 @@ Check(ok, reason)
 {
 	If !ok
 		Throw Exception(reason, -1)
+}
+
+CheckFavours()
+{
+	global vars
+	Check(LinuxFavoursAction(1587, 294) = "toggle", "hourglass keeps prices")
+	Check(LinuxFavoursAction(1277, 1178) = "confirm", "Defer Item keeps prices")
+	Check(LinuxFavoursAction(956, 294) = "scan", "reroll refreshes rewards")
+	vars.favours := {path:"test-favours", layer:0}
+	FileAppend, test, test-favours.scan
+	FileAppend, test, test-favours.view.bmp
+	FileAppend, test, test-favours-1.item
+	For _, action in ["toggle", "confirm", "toggle", "toggle", "escape"]
+	{
+		LinuxFavoursQueue(action)
+		Check(vars.favours.path = "test-favours" && FileExist("test-favours.scan"), "keep scan on " action)
+		Check(FileExist("test-favours.view.bmp"), "keep price labels on " action)
+		Check(FileExist("test-favours-1.item"), "keep pending Ctrl+C on " action)
+	}
+	LinuxFavoursQueue("scan")
+	Check(!vars.favours.path && !FileExist("test-favours.scan"), "discard scan on reroll")
+	LinuxFavoursQueue("confirm")
+	Check(vars.favoursPending.recover && !vars.favours.path, "recover missing scan on confirmation")
+	LinuxFavoursQueue("toggle")
+	Check(vars.favoursPending.recover && !vars.favours.path, "recover a lost overlay")
+	LinuxFavoursClose()
+	Check(!vars.favoursPending, "cancel pending recovery")
+	title := Gdip_CreateBitmap(788, 108)
+	Check(!LinuxFavoursTitleMatches(title), "blank title")
+	; The three controls outside the title can change on hover.
+	For _, p in [[1165,204,0xc5af73],[1175,183,0x836029],[1275,198,0x152115]
+		, [1290,227,0xa3874f],[1305,220,0xbea164],[1330,189,0xa4894e]
+		, [1370,190,0xbea468],[1215,201,0x152115],[1296,199,0x152115]]
+		Gdip_SetPixel(title, p.1 - 920, p.2 - 180, 0xff000000 | p.3)
+	Check(LinuxFavoursTitleMatches(title), "Defer title")
+	Gdip_SetPixel(title, 245, 24, 0xffffffbc)
+	Check(!LinuxFavoursTitleMatches(title), "do not mix title palettes")
+	For _, p in [[1165,204,0xfffeb3],[1175,183,0xcc9844],[1290,227,0xfbd27e]
+		, [1305,220,0xfff69f],[1330,189,0xfdd47d],[1370,190,0xfff6a3]]
+		Gdip_SetPixel(title, p.1 - 920, p.2 - 180, 0xff000000 | p.3)
+	Check(LinuxFavoursTitleMatches(title), "normal title after Defer Item")
+	Gdip_DisposeImage(title)
+	edge := Gdip_CreateBitmap(1, 501)
+	Check(!LinuxFavoursDeferBorder(edge), "ordinary grid")
+	For _, p in [[0,0xc11937],[115,0xbd1834],[267,0xc61837]]
+		Gdip_SetPixel(edge, 0, p.1, 0xff000000 | p.2)
+	Check(LinuxFavoursDeferBorder(edge), "Defer grid with partial tooltip")
+	Gdip_DisposeImage(edge)
 }
 
 #Include Exile UI.ahk
