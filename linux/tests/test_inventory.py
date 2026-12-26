@@ -124,6 +124,14 @@ class EvaluatorTests(unittest.TestCase):
         inv.mark_frame(frames, (8, 3, 1, 1), "gray")
         self.assertEqual(frames, {(9, 0, 2, 2): "red", (10, 2, 1, 3): "yellow", (8, 3, 1, 1): "gray"})
 
+    def test_remove_large_frame_from_any_cell(self):
+        for col in range(4, 6):
+            for row in range(4):
+                frames = {(4, 0, 2, 4): "red", (6, 0, 1, 1): "green", (4, 4, 2, 1): "gray"}
+                self.assertEqual(inv.remove_frame(frames, col, row), (4, 0, 2, 4))
+                self.assertIsNone(inv.remove_frame(frames, col, row))
+                self.assertEqual(frames, {(6, 0, 1, 1): "green", (4, 4, 2, 1): "gray"})
+
     def merchant_shot(self):
         shot = Image.new("RGB", (1770, 1140))
         draw = ImageDraw.Draw(shot)
@@ -175,6 +183,107 @@ class EvaluatorTests(unittest.TestCase):
         for col, row in ((12, 0), (0, 12), (-1, 0), (0, -1)):
             with self.assertRaises(ValueError):
                 inv.footprint(image, col, row, (1, 1), grid)
+
+    def test_model_frame_and_metadata(self):
+        spool = Path(self.temp) / "spool"
+        folder = spool / "inventory"
+        folder.mkdir(parents=True)
+        db = inv.history(Path(self.temp) / "test.sqlite3")
+        self.addCleanup(db.close)
+        self.merchant_shot().save(folder / "test_open.job", format="BMP")
+        text = gear("Rings", (1, "+80 to maximum Life"))
+        (folder / "test_1.job").write_text("inventory 0 0 0\n" + text)
+        os.utime(folder / "test_open.job", (1, 1))
+        result = self.score(text)
+        result.update(color="green", ml={"score": .55, "threshold": .18})
+        with (patch.object(inv, "Router") as router, patch.object(inv, "history", return_value=db),
+              patch.object(inv.time, "sleep", side_effect=StopIteration)):
+            router.return_value.evaluate.return_value = result
+            with self.assertLogs(level="INFO") as logs, self.assertRaises(StopIteration):
+                inv.serve(spool)
+            router.return_value.evaluate.assert_called_once()
+            self.assertEqual(router.return_value.reload.call_count, 2)
+        data, raw = db.execute("SELECT details, item_text FROM evaluations").fetchone()
+        details = json.loads(data)
+        self.assertEqual(raw, core.clean(text))
+        self.assertEqual(details["request_id"], "test_1")
+        self.assertIn("Evaluation #1 job=test_1", logs.output[-1])
+        self.assertIn("score=0.55 threshold=0.18", logs.output[-1])
+        self.assertEqual(details["ml"], result["ml"])
+        with Image.open(folder / "test_1.bmp") as frame:
+            self.assertEqual(frame.getpixel((2, 2)), (72, 238, 148))
+
+    def test_overlay_log_handles_partial_writes(self):
+        trace = Path(self.temp) / "inventory.log"
+        with trace.open("a+b") as stream, self.assertLogs(level="INFO") as logs:
+            trace.write_bytes(b"20261226 LAlt\r\n20261226 ERROR no new")
+            inv.forward_input(stream)
+            with trace.open("ab") as writer:
+                writer.write(b" item inventory 1,2\r\n")
+            inv.forward_input(stream)
+            inv.forward_input(stream)
+        self.assertEqual([r.levelname for r in logs.records], ["INFO", "ERROR"])
+        self.assertIn("no new item inventory 1,2", logs.output[1])
+
+    def test_failed_jobs_keep_only_clean_item_text_and_worker_continues(self):
+        spool = Path(self.temp) / "spool"
+        folder = spool / "inventory"
+        folder.mkdir(parents=True)
+        db = inv.history(Path(self.temp) / "test.sqlite3")
+        self.addCleanup(db.close)
+        self.merchant_shot().save(folder / "test_open.job", format="BMP")
+        os.utime(folder / "test_open.job", (1, 1))
+        item = gear("Rings", (1, "+80 to maximum Life"))
+        for i, text in enumerate(["unrelated clipboard", item + "\nNote: private note", item], 2):
+            job = folder / f"test_{i}.job"
+            job.write_text("inventory 0 0 0\n" + text)
+            os.utime(job, (i, i))
+        with (patch.object(inv, "Router") as router, patch.object(inv, "history", return_value=db),
+              patch.object(inv.time, "sleep", side_effect=StopIteration),
+              self.assertLogs(level="INFO") as logs, self.assertRaises(StopIteration)):
+            router.return_value.evaluate.side_effect = [ValueError("failed scoring"), self.score(item)]
+            inv.serve(spool)
+        log = "\n".join(logs.output)
+        self.assertNotIn("unrelated clipboard", log)
+        self.assertNotIn("private note", log)
+        self.assertIn("failed scoring", log)
+        self.assertIn("Unsaved item job=test_3 text='Item Class: Rings", log)
+        self.assertIn("Evaluation #1 job=test_4", log)
+        self.assertTrue((folder / "test_4.bmp").exists())
+
+    def test_ctrl_click_keeps_other_frames_and_scanning(self):
+        spool = Path(self.temp) / "spool"
+        folder = spool / "inventory"
+        folder.mkdir(parents=True)
+        db = inv.history(Path(self.temp) / "test.sqlite3")
+        self.addCleanup(db.close)
+        item = gear("Rings", (1, "+80 to maximum Life"))
+        jobs = [("open", self.merchant_shot()), ("1", "inventory 0 0 0\n" + item),
+                ("2", "inventory 1 0 0\n" + item), ("3", "shop 0 0 0\n" + item),
+                ("remove4", "0 0"), ("remove5", "0 0"), ("6", "inventory 2 0 0\n" + item),
+                ("7", "shop 1 0 0\n" + item)]
+        for order, (action, content) in enumerate(jobs, 1):
+            path = folder / f"test_{action}.job"
+            if isinstance(content, str):
+                path.write_text(content)
+            else:
+                content.save(path, format="BMP")
+            os.utime(path, (order, order))
+        with (patch.object(inv, "history", return_value=db), patch.object(inv, "Router") as router,
+              patch.object(inv.time, "sleep", side_effect=StopIteration), self.assertRaises(StopIteration)):
+            router.return_value.evaluate.side_effect = lambda text, profile: self.score(text)
+            inv.serve(spool)
+        self.assertEqual(router.return_value.evaluate.call_count, 5)
+        self.assertEqual(db.execute("SELECT count(*) FROM evaluations").fetchone(), (5,))
+        for action in ("remove4", "remove5", "6"):
+            with Image.open(folder / f"test_{action}.bmp") as frame:
+                self.assertEqual(frame.getpixel((2, 2)), inv.KEY)
+                self.assertNotEqual(frame.getpixel((72, 2)), inv.KEY)
+                if action == "6":
+                    self.assertNotEqual(frame.getpixel((142, 2)), inv.KEY)
+        with Image.open(folder / "test_7.bmp") as shop:
+            self.assertNotEqual(shop.getpixel((2, 2)), inv.KEY)
+            self.assertNotEqual(shop.getpixel((72, 2)), inv.KEY)
 
     def test_rapid_shop_tabs_preserve_bag_and_ignore_late_results(self):
         spool = Path(self.temp) / "spool"

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Add the local model to a matching Exile UI installation without replacing user settings.
+set -euo pipefail
+umask 077
+if [[ $# != 3 ]]; then
+    echo "Usage: $0 POE2_MARKET_REPO POE2FUN_D_WHEEL SNAPSHOT.jsonl.gz" >&2
+    exit 2
+fi
+market=$1
+wheel=$2
+snapshot=$3
+data=${XDG_DATA_HOME:-"$HOME/.local/share"}
+root=$data/exile-ui-ml
+adapter=$data/exile-ui/integration
+cfg=${XDG_CONFIG_HOME:-"$HOME/.config"}/exile-ui
+test -f "$adapter/poe2_market/inventory.py"
+test -f "$market/src/poe2_market/inventory_ml.py"
+test -f "$snapshot"
+test -f "$wheel"
+grep -q 'inventory_ml import Router' "$adapter/inventory.py" || {
+    echo 'Install the ML-capable Exile UI worker first' >&2
+    exit 1
+}
+mkdir -p "$root" "$cfg"
+if [[ ! -x $root/venv/bin/python ]]; then
+    uv venv --python 3.12 "$root/venv"
+fi
+python=$root/venv/bin/python
+uv pip install --python "$python" "$wheel" Pillow requests
+PYTHONPATH="$market/src" "$python" -B -m poe2_market.inventory_ml "$snapshot" --output "$root/families.json"
+install -m 600 "$market/src/poe2_market/inventory_ml.py" "$adapter/poe2_market/inventory_ml.py.new"
+mv "$adapter/poe2_market/inventory_ml.py.new" "$adapter/poe2_market/inventory_ml.py"
+PYTHONPATH="$adapter" "$python" -B -c 'from poe2_market.inventory_ml import Evaluator; from PIL import Image; Evaluator.load()'
+if [[ ! -e $cfg/inventory-mode ]]; then
+    echo shadow > "$cfg/inventory-mode"
+fi

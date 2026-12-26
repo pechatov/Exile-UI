@@ -199,8 +199,12 @@ class RestoreTests(unittest.TestCase):
         self.assertNotIn("Critical", inventory_ahk)
         self.assertNotIn("SendEvent, ^{c}", inventory_ahk)
         self.assertIn('OnMessage(0x8002, "InventoryTrigger")', inventory_ahk)
-        self.assertIn("InventoryDismissKeyDown(", inventory_ahk)
-        self.assertNotIn("~*SC020", inventory_ahk)
+        # Crafting uses both mouse buttons. Only a disappearing panel ends the scan.
+        self.assertIn("InventoryCheckPanels()", inventory_ahk)
+        self.assertIn("InventoryPanelVisible(key, g, ox, oy)", inventory_ahk)
+        self.assertNotIn("InventoryDismissKeyDown(", inventory_ahk)
+        for key in ("SC011", "SC01E", "SC01F", "SC020", "RButton", "Space", "Esc"):
+            self.assertNotIn("~*" + key, inventory_ahk)
         self.assertIn("+E0x08000000", inventory_ahk)
         self.assertIn("+E0x08000000", favours_ahk)
         self.assertIn("LinuxInventoryTrigger(", favours_ahk)

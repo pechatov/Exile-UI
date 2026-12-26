@@ -16,14 +16,14 @@ If !game || !spool || !FileExist(spool)
 token := Gdip_Startup()
 If !token
     ExitApp
-armed := 0, session := "", last := 0, serial := 0, grids := {}, sending := 0, invEnabled := 1
+armed := 0, session := "", serial := 0, grids := {}, sending := 0, invEnabled := 1
 pendingOpen := "", pendingOx := 0, pendingOy := 0, pendingTries := 0
 SetKeyDelay, 12, 45
 OnMessage(0x8002, "InventoryTrigger")
 InventoryHotkeys(0, 0, 0)
 InventoryProfile()
 SetTimer, InventoryProfile, 1000
-SetTimer, InventoryWatch, 100
+SetTimer, InventoryWatch, 150
 Return
 
 #IfWinActive ahk_class POEWindowClass
@@ -59,6 +59,11 @@ InventoryOpen(isF6)
 Return
 
 #If !sending && InventoryInside()
+~$LAlt::
+~$RAlt::
+    InventoryAlt(session, SubStr(A_ThisHotkey, 3))
+Return
+
 ~$^SC02E::
     InventoryTrace("manual copy")
     InventoryCopy(session, 0)
@@ -67,9 +72,6 @@ Return
 #If
 
 ; Enable session hooks only while an inventory/shop panel is open.
-; Movement/dismiss keys (WASD/Esc/Space/RButton) are polled via GetAsyncKeyState
-; in InventoryWatch so this process never hooks combat keys or disables a hotkey
-; mid-press (which can leave WASD stuck down in Wine).
 InventoryHotkeys(sessionOn, armedOn, shopOn)
 {
     local
@@ -79,6 +81,7 @@ InventoryHotkeys(sessionOn, armedOn, shopOn)
         sState := sessionOn
         mode := sessionOn ? "On" : "Off"
         Hotkey, IfWinActive, ahk_class POEWindowClass
+        Hotkey, ~*LButton, InventoryLeftDown, %mode%
         Hotkey, ~*LButton Up, InventoryLeftClick, %mode%
         Hotkey, IfWinActive
     }
@@ -90,6 +93,8 @@ InventoryHotkeys(sessionOn, armedOn, shopOn)
         Hotkey, *XButton1, %mode%
         Hotkey, *XButton2, %mode%
         Hotkey, If, !sending && InventoryInside()
+        Hotkey, ~$LAlt, %mode%
+        Hotkey, ~$RAlt, %mode%
         Hotkey, ~$^SC02E, %mode%
         Hotkey, If
     }
@@ -139,17 +144,6 @@ InventoryProfile()
     }
 }
 
-InventoryLeftClick()
-{
-    global session, game
-    If !session || !WinActive("ahk_id " game)
-        Return
-    If InventoryTabHit()
-        InventoryTab()
-    Else
-        InventoryClear()
-}
-
 InventoryShopWheel()
 {
     global armed, grids, game
@@ -159,27 +153,132 @@ InventoryShopWheel()
         InventoryTab()
 }
 
-InventoryDismissKeyDown()
-{
-    ; Esc, Space, RButton, W, A, S, D — polled without installing any input hook.
-    static vks := [0x1B, 0x20, 0x02, 0x57, 0x41, 0x53, 0x44]
-    For _, vk in vks
-        If (DllCall("GetAsyncKeyState", "Int", vk, "Short") & 0x8000)
-            Return vk
-    Return 0
-}
-
 InventoryWatch:
     If !WinExist("ahk_id " game) || !FileExist(spool)
         ExitApp
-    If session
-    {
-        If (!WinActive("ahk_id " game) || (armed && A_TickCount - last > 90000))
-            InventoryClear()
-        Else If (armed && InventoryDismissKeyDown())
-            InventoryClear("key")
-    }
+    If armed
+        InventoryCheckPanels()
+    Else If (session && !WinActive("ahk_id " game))
+        InventoryClear()
 Return
+
+; Tooltips can cover the title. Use the same corner as Exile UI screen checks,
+; ignoring flat backgrounds that would also match a closed panel.
+InventoryCorner(ox, oy)
+{
+    bmp := Gdip_BitmapFromScreen((ox + 3424) "|" oy "|16|16")
+    If (bmp <= 0)
+        Return ""
+    a := Gdip_GetPixel(bmp, 15, 0), b := Gdip_GetPixel(bmp, 15, 6)
+    c := Gdip_GetPixel(bmp, 9, 0), d := Gdip_GetPixel(bmp, 3, 12)
+    Gdip_DisposeImage(bmp)
+    If (a = b && b = c && c = d)
+        Return ""
+    Return a "/" b "/" c "/" d
+}
+
+; The title and tab samples match inventory_visible and shop_visible.
+InventoryPanelVisible(key, g, ox, oy)
+{
+    static bagGold := [[355,88],[438,96],[462,96],[471,95],[522,90],[377,98],[394,101],[520,95]]
+    static bagInk := [[363,92],[415,102],[489,96]]
+    static shopGold := [[333,91],[356,96],[408,91],[438,89],[457,96],[492,96],[534,94],[553,94]]
+    static shopInk := [[366,96],[385,99],[397,95],[450,95],[499,96],[505,97]]
+    static shopTab := [[257,139],[265,157],[324,139],[330,153]]
+    static earnings := [[360,133],[385,158],[415,135],[511,136]]
+    bag := key = "inventory"
+    left := bag ? 320 : 250
+    x := ox + (bag ? 2555 : 0) + left
+    bmp := Gdip_BitmapFromScreen(x "|" (oy + 80) (bag ? "|240|28" : "|310|84"))
+    If (bmp <= 0)
+        Return 0
+    gold := 0, ink := 0
+    For _, p in (bag ? bagGold : shopGold)
+    {
+        c := Gdip_GetPixel(bmp, p.1 - left, p.2 - 80)
+        gold += (((c >> 16) & 255) >= 190 && ((c >> 8) & 255) >= 190)
+    }
+    For _, p in (bag ? bagInk : shopInk)
+    {
+        c := Gdip_GetPixel(bmp, p.1 - left, p.2 - 80)
+        ink += (((c >> 16) & 255) < 65 && ((c >> 8) & 255) < 65 && (c & 255) < 65)
+    }
+    If !bag
+    {
+        selected := 0, inactive := 0
+        For _, p in shopTab
+        {
+            red := (Gdip_GetPixel(bmp, p.1 - left, p.2 - 80) >> 16) & 255
+            selected += (red > 55 && red < 145)
+        }
+        For _, p in earnings
+            inactive += (((Gdip_GetPixel(bmp, p.1 - left, p.2 - 80) >> 16) & 255) > 155)
+    }
+    Gdip_DisposeImage(bmp)
+    If !bag
+        Return gold >= 6 && ink >= 5 && selected >= 3 && inactive >= 3
+    If (gold >= 6 && ink >= 2)
+    {
+        If !g.HasKey("corner")
+            g.corner := InventoryCorner(ox, oy)
+        Return 1
+    }
+    Return g.corner != "" && g.corner = InventoryCorner(ox, oy)
+}
+
+InventoryCheckPanels()
+{
+    global game, grids, armed, session
+    id := session
+    active := WinActive("ahk_id " game)
+    If active
+        WinGetPos, ox, oy, width, height, ahk_id %game%
+    closed := []
+    For key, g in grids
+    {
+        If !active
+        {
+            If !g.paused
+            {
+                g.paused := 1, g.click := ""
+                InventoryHidePanel(key, g, 1)
+            }
+            Continue
+        }
+        If (width != 3440 || height != 1440 || ox != g.ox || oy != g.oy)
+            Return InventoryClear("window changed")
+        visible := InventoryPanelVisible(key, g, ox, oy)
+        If (id != session)
+            Return
+        If !visible
+        {
+            ; Ignore brief occlusion and transition frames.
+            g.misses += 1
+            If (g.misses >= 3)
+                closed.Push(key)
+            Continue
+        }
+        g.misses := 0
+        If g.paused
+        {
+            g.paused := 0
+            InventoryBadge(key, g)
+            If g.bitmap
+                InventoryShowFrame(key, g)
+        }
+    }
+    If (!closed.Length() || id != session)
+        Return
+    If (closed.Length() = grids.Count())
+        Return InventoryClear("panels closed")
+    For _, key in closed
+    {
+        InventoryTrace("closed " key)
+        InventoryHidePanel(key, grids.Delete(key))
+    }
+    armed := grids.Count()
+    InventoryHotkeys(1, 1, grids.HasKey("shop") ? 1 : 0)
+}
 
 InventoryInside()
 {
@@ -188,9 +287,38 @@ InventoryInside()
         Return 0
     MouseGetPos, mx, my
     For key, g in grids
-        If (mx >= g.x && mx < g.x + g.w && my >= g.y && my < g.y + g.h)
+        If (!g.paused && !g.misses && mx >= g.x && mx < g.x + g.w && my >= g.y && my < g.y + g.h)
             Return key
     Return 0
+}
+
+InventoryLeftDown()
+{
+    global grids
+    ; Remember the target before the cursor moves to the next item.
+    If grids.HasKey("inventory")
+    {
+        g := grids.inventory
+        g.click := ""
+        If (InventoryCell(col, row) = "inventory")
+            g.click := {col: col, row: row}
+    }
+}
+
+InventoryLeftClick()
+{
+    global session, game, grids
+    If !session || !WinActive("ahk_id " game)
+        Return
+    g := grids.inventory
+    If IsObject(g.click)
+    {
+        cell := g.click, g.click := ""
+        g.revision += 1
+        InventoryQueueFrame("inventory", g, cell.col, cell.row)
+    }
+    Else If InventoryTabHit()
+        InventoryTab()
 }
 
 InventoryTabHit()
@@ -206,13 +334,15 @@ InventoryTabHit()
 
 InventoryTab()
 {
-    global armed, grids, last, game
+    global armed, grids, game
     If !armed || !grids.HasKey("shop") || !WinActive("ahk_id " game)
         Return
     g := grids.shop
     g.tab += 1
     g.pending := 1
-    last := A_TickCount
+    If g.bitmap
+        FileDelete, % g.bitmap
+    g.bitmap := ""
     Gui, shop0:Destroy
     Gui, shop1:Destroy
     ; Coalesce rapid tab changes into a single capture after the game redraws.
@@ -232,20 +362,26 @@ InventoryRefreshShop()
     g := grids.shop
     WinGetPos, ox, oy, width, height, ahk_id %game%
     If (width != 3440 || height != 1440)
-        Return InventoryClear()
+        Return InventoryFailure("unexpected window size " width "x" height)
     file := session "_tab" g.tab
     shot := Gdip_BitmapFromScreen(ox "|" oy "|885|1140")
     If (shot <= 0)
-        Return InventoryClear()
+        Return InventoryFailure("screen capture failed")
     err := Gdip_SaveBitmapToFile(shot, file ".bmp")
     Gdip_DisposeImage(shot)
     If err
-        Return InventoryClear()
+        Return InventoryFailure("cannot save capture " err)
     FileMove, % file ".bmp", % file ".job"
     If ErrorLevel
-        Return InventoryClear()
+        Return InventoryFailure("cannot queue shop capture")
     g.pending := 0
     InventoryTrace("shop tab " g.tab)
+}
+
+InventoryFailure(reason)
+{
+    InventoryTrace("ERROR " reason)
+    InventoryClear()
 }
 
 InventoryTrace(event)
@@ -260,6 +396,7 @@ InventoryClear(reason := "")
     SetTimer, InventoryCapture, Off
     SetTimer, InventoryPollReady, Off
     SetTimer, InventoryRefreshShop, Off
+    SetTimer, InventoryPollFrames, Off
     pendingOpen := "", pendingTries := 0
     InventoryHotkeys(0, 0, 0)
     If armed
@@ -269,11 +406,7 @@ InventoryClear(reason := "")
         FileAppend, % "close", % session "_close.job"
     session := ""
     For key, g in grids
-    {
-        Gui, %key%0:Destroy
-        Gui, %key%1:Destroy
-        Gui, %key%Badge:Destroy
-    }
+        InventoryHidePanel(key, g)
     grids := {}
 }
 
@@ -285,7 +418,7 @@ InventoryCapture()
         Return
     WinGetPos, ox, oy, width, height, ahk_id %game%
     If (width != 3440 || height != 1440)
-        Return InventoryClear()
+        Return InventoryFailure("unexpected window size " width "x" height)
     ; Capture only the two 885x1140 edge panels instead of the full 3440x1140 screen.
     leftShot := Gdip_BitmapFromScreen(ox "|" oy "|885|1140")
     rightShot := leftShot > 0 ? Gdip_BitmapFromScreen((ox + 2555) "|" oy "|885|1140") : 0
@@ -295,7 +428,7 @@ InventoryCapture()
             Gdip_DisposeImage(leftShot)
         If (rightShot > 0)
             Gdip_DisposeImage(rightShot)
-        Return InventoryClear()
+        Return InventoryFailure("panel capture failed")
     }
     bmp := Gdip_CreateBitmap(1770, 1140)
     graphics := Gdip_GraphicsFromImage(bmp)
@@ -307,7 +440,7 @@ InventoryCapture()
     If failed
     {
         Gdip_DisposeImage(bmp)
-        Return InventoryClear()
+        Return InventoryFailure("panel composition failed")
     }
     file := id "_open"
     err := Gdip_SaveBitmapToFile(bmp, file ".bmp")
@@ -315,15 +448,17 @@ InventoryCapture()
     If (id != session)
         Return
     If err
-        Return InventoryClear()
+        Return InventoryFailure("cannot save capture " err)
     FileMove, % file ".bmp", % file ".job"
+    If ErrorLevel
+        Return InventoryFailure("cannot queue panel capture")
     pendingOpen := id, pendingOx := ox, pendingOy := oy, pendingTries := 0
     SetTimer, InventoryPollReady, 25
 }
 
 InventoryPollReady()
 {
-    global session, armed, game, grids, last, pendingOpen, pendingOx, pendingOy, pendingTries
+    global session, armed, game, grids, pendingOpen, pendingOx, pendingOy, pendingTries
     id := pendingOpen
     If (!id || id != session || !WinActive("ahk_id " game))
     {
@@ -344,19 +479,15 @@ InventoryPollReady()
         {
             fields := StrSplit(line, " "), key := fields[1]
             If (fields.Length() != 7 || !(key = "inventory" || key = "shop"))
-                Return InventoryClear()
+                Return InventoryFailure("invalid grid description")
             g := {x: pendingOx + fields[2], y: pendingOy + fields[3], w: fields[4], h: fields[5]
-                , cols: fields[6], rows: fields[7], layer: 0, tab: 0, pending: 0}
+                , cols: fields[6], rows: fields[7], layer: 0, tab: 0, pending: 0, revision: 0, queue: []
+                , ox: pendingOx, oy: pendingOy, misses: 0, paused: 0, bitmap: ""}
             grids[key] := g
-            Gui, %key%Badge:New, -Caption -DPIScale +ToolWindow +AlwaysOnTop +E0x20 +E0x08000000
-            Gui, %key%Badge:Color, 101318
-            Gui, %key%Badge:Margin, 9, 4
-            Gui, %key%Badge:Font, s11 cFFCE78 Bold, Arial
-            Gui, %key%Badge:Add, Text,, M4/5   EVALUATE
-            Gui, %key%Badge:Show, % "NA x" (g.x + g.w - 168) " y" (g.y + g.h + 17)
+            InventoryBadge(key, g)
             InventoryTrace("armed " key)
         }
-        armed := grids.Count(), last := A_TickCount
+        armed := grids.Count()
         InventoryHotkeys(1, 1, grids.HasKey("shop") ? 1 : 0)
         Return
     }
@@ -365,23 +496,46 @@ InventoryPollReady()
         SetTimer, InventoryPollReady, Off
         pendingOpen := ""
         If (id = session)
-            InventoryClear()
+            InventoryFailure("no grid response")
+    }
+}
+
+InventoryCell(ByRef col, ByRef row)
+{
+    global grids
+    If !(key := InventoryInside())
+        Return 0
+    MouseGetPos, mx, my
+    g := grids[key]
+    col := Floor((mx - g.x) * g.cols / g.w)
+    row := Floor((my - g.y) * g.rows / g.h)
+    Return (col >= 0 && col < g.cols && row >= 0 && row < g.rows) ? key : 0
+}
+
+InventoryAlt(id, altKey)
+{
+    global session, grids, sending
+    If !(key := InventoryCell(col, row))
+        Return
+    tab := grids[key].tab
+    ; Pass Alt through for item details. Wait for release before sending Ctrl+C.
+    KeyWait, %altKey%
+    If (session != id || sending || A_PriorKey != altKey || grids[key].tab != tab)
+        Return
+    If (InventoryCell(x, y) = key && col = x && row = y)
+    {
+        InventoryTrace(altKey)
+        InventoryCopy(id, 1)
     }
 }
 
 InventoryCopy(id, sendCopy)
 {
-    global sending, game, session, grids, last, serial
-    If !(key := InventoryInside())
+    global sending, game, session, grids
+    If !(key := InventoryCell(col, row))
         Return
-    MouseGetPos, mx, my
     g := grids[key]
-    tab := g.tab
-    col := Floor((mx - g.x) * g.cols / g.w)
-    row := Floor((my - g.y) * g.rows / g.h)
-    If (col < 0 || col >= g.cols || row < 0 || row >= g.rows)
-        Return
-    last := A_TickCount
+    tab := g.tab, revision := g.revision
     seq := DllCall("GetClipboardSequenceNumber")
     If sendCopy
     {
@@ -408,47 +562,116 @@ InventoryCopy(id, sendCopy)
         If (DllCall("GetClipboardSequenceNumber") != seq)
             Break
     }
-    If (session != id || !WinActive("ahk_id " game) || DllCall("GetClipboardSequenceNumber") = seq)
-        Return InventoryTrace("no new item")
+    If (session != id || !WinActive("ahk_id " game))
+        Return
+    If (DllCall("GetClipboardSequenceNumber") = seq)
+        Return InventoryTrace("ERROR no new item " key " " col "," row)
     item := StrReplace(Clipboard, Chr(13))
     If !RegExMatch(item, "^Item Class: [^\n]+\nRarity: [^\n]+\n")
-        Return InventoryTrace("no English item text")
+        Return InventoryTrace("ERROR no English item text " key " " col "," row)
     item := RegExReplace(item, "ims)^Note:.*", "")
     ; Keep a quick copy on the new tab behind its screenshot in the worker queue.
-    While (g.pending && session = id && tab = g.tab)
+    While (g.pending && session = id && grids[key] = g && tab = g.tab)
         Sleep, 12
-    If (session != id || tab != g.tab || !WinActive("ahk_id " game))
+    If (session != id || grids[key] != g || tab != g.tab || revision != g.revision || !WinActive("ahk_id " game))
         Return
-    InventoryTrace("copied " key " " col "," row)
-    file := id "_" (++serial)
-    FileAppend, % key " " col " " row " " tab Chr(10) item, % file ".copy", UTF-8-RAW
+    InventoryQueueFrame(key, g, col, row, item)
+}
+
+InventoryQueueFrame(key, g, col, row, item := "")
+{
+    global session, serial
+    action := item = "" ? "remove" : ""
+    payload := col " " row
+    If !action
+        payload := key " " payload " " g.tab Chr(10) item
+    file := session "_" action (++serial)
+    SplitPath, file, requestId
+    FileAppend, % payload, % file ".copy", UTF-8-RAW
+    If ErrorLevel
+        Return InventoryTrace("ERROR cannot write job=" requestId)
     FileMove, % file ".copy", % file ".job"
-    Loop, 65
+    If ErrorLevel
+        Return InventoryTrace("ERROR cannot queue job=" requestId)
+    InventoryTrace((action ? action : "copied") " " key " " col "," row " job=" requestId)
+    g.queue.Push({file: file, tab: g.tab, start: A_TickCount})
+    SetTimer, InventoryPollFrames, -12
+}
+
+; Do not block the mouse hook while the worker redraws multiple items.
+InventoryPollFrames()
+{
+    global grids, game
+    pending := 0
+    For key, g in grids
     {
-        Sleep, 12
-        If (session != id || !WinActive("ahk_id " game))
-            Return
-        If !FileExist(file ".bmp")
+        If !g.queue.Length()
             Continue
-        If (tab != g.tab || session != id)
+        req := g.queue[1], file := req.file
+        SplitPath, file, requestId
+        If !FileExist(file ".bmp")
+        {
+            If (A_TickCount - req.start < 1200)
+            {
+                pending := 1
+                Continue
+            }
+            InventoryTrace("ERROR frame timeout job=" requestId)
+            g.queue.RemoveAt(1)
+            pending := pending || g.queue.Length()
+            Continue
+        }
+        g.queue.RemoveAt(1)
+        pending := pending || g.queue.Length()
+        If (grids[key] != g || req.tab != g.tab || (g.queue.Length() && FileExist(g.queue[1].file ".bmp")))
         {
             FileDelete, % file ".bmp"
-            Return
+            Continue
         }
-        old := key g.layer
-        g.layer := !g.layer
-        name := key g.layer
-        Gui, %name%:New, -Caption -DPIScale +ToolWindow +AlwaysOnTop +E0x20 +E0x08000000 +LastFound
-        Gui, %name%:Margin, 0, 0
-        Gui, %name%:Color, 800080
-        Gui, %name%:Add, Pic, x0 y0, % file ".bmp"
-        WinSet, TransColor, 800080
-        Gui, %name%:Show, % "NA x" g.x " y" g.y
-        Gui, %old%:Destroy
-        FileDelete, % file ".bmp"
-        InventoryTrace("frame drawn")
-        Return
+        If g.bitmap
+            FileDelete, % g.bitmap
+        g.bitmap := file ".bmp"
+        If (!g.paused && WinActive("ahk_id " game))
+        {
+            InventoryShowFrame(key, g)
+            InventoryTrace("frame drawn job=" requestId)
+        }
     }
-    If (session = id && tab = g.tab)
-        InventoryClear()
+    If pending
+        SetTimer, InventoryPollFrames, -12
+}
+
+; Wine can leave a hidden layered window visible. Rebuild it from the last
+; transparent frame bitmap when the same panel regains focus.
+InventoryHidePanel(key, g, pause := 0)
+{
+    Gui, %key%0:Destroy
+    Gui, %key%1:Destroy
+    Gui, %key%Badge:Destroy
+    If (!pause && g.bitmap)
+        FileDelete, % g.bitmap
+}
+
+InventoryBadge(key, g)
+{
+    Gui, %key%Badge:New, -Caption -DPIScale +ToolWindow +AlwaysOnTop +E0x20 +E0x08000000
+    Gui, %key%Badge:Color, 101318
+    Gui, %key%Badge:Margin, 9, 4
+    Gui, %key%Badge:Font, s11 cFFCE78 Bold, Arial
+    Gui, %key%Badge:Add, Text,, ALT / M4/5   EVALUATE
+    Gui, %key%Badge:Show, % "NA x" (g.x + g.w - 210) " y" (g.y + g.h + 17)
+}
+
+InventoryShowFrame(key, g)
+{
+    old := key g.layer
+    g.layer := !g.layer
+    name := key g.layer
+    Gui, %name%:New, -Caption -DPIScale +ToolWindow +AlwaysOnTop +E0x20 +E0x08000000 +LastFound
+    Gui, %name%:Margin, 0, 0
+    Gui, %name%:Color, 800080
+    Gui, %name%:Add, Pic, x0 y0, % g.bitmap
+    WinSet, TransColor, 800080
+    Gui, %name%:Show, % "NA x" g.x " y" g.y
+    Gui, %old%:Destroy
 }

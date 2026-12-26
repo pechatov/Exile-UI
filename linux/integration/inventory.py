@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 import json
 import logging
+from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
 import sys
@@ -10,7 +11,14 @@ import time
 
 from PIL import Image, ImageDraw
 from poe2_market import evaluate, rules
-from poe2_market.inventory import DATABASE, EQUIPMENT, history, main, record
+from poe2_market.inventory import DATABASE, EQUIPMENT, clean, history, main, record
+
+try:
+    from poe2_market.inventory_ml import Router
+except ModuleNotFoundError as exc:
+    if exc.name != "poe2_market.inventory_ml":
+        raise
+    Router = None  # The pinned market package may predate the optional adapter.
 
 
 # Panel-local grid edges measured at 3440 x 1440.
@@ -167,6 +175,14 @@ def mark_frame(frames, pos, color):
     frames[pos] = color
 
 
+def remove_frame(frames, col, row):
+    cell = (col, row, 1, 1)
+    pos = next((rect for rect in frames if overlaps(rect, cell)), None)
+    if pos is not None:
+        del frames[pos]
+    return pos
+
+
 def render(frames, colors, grid=BAG):
     canvas = Image.new("RGB", grid.size, KEY)
     draw = ImageDraw.Draw(canvas)
@@ -178,6 +194,12 @@ def render(frames, colors, grid=BAG):
     return canvas
 
 
+def publish_frame(job, grid, frames, profile):
+    tmp = job.with_suffix(".tmp")
+    render(frames, profile[0]["colors"], grid).save(tmp, format="BMP")
+    tmp.replace(job.with_suffix(".bmp"))
+
+
 def refresh_shop(views, image):
     """Replace the shop grid and its marks without touching the backpack."""
     if "shop" not in views or image.size != (885, 1140):
@@ -185,14 +207,67 @@ def refresh_shop(views, image):
     views["shop"] = (SHOP, image, {})
 
 
+def configure_logging():
+    session = logging.StreamHandler()
+    session.addFilter(lambda entry: not getattr(entry, "private_item", False))
+    logging.basicConfig(level=logging.INFO, handlers=[session],
+                        format="%(asctime)s Inventory %(levelname)s %(message)s")
+    try:
+        DATABASE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        handler = RotatingFileHandler(DATABASE.with_suffix(".log"), maxBytes=5 * 1024**2,
+                                      backupCount=3, encoding="utf-8")
+    except OSError:
+        logging.exception("Cannot open inventory log, using session log only")
+        return
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logging.getLogger().addHandler(handler)
+
+
+def forward_input(stream):
+    # Wine appends to this temporary file even when copying fails before a job exists.
+    while line := stream.readline():
+        if not line.endswith(b"\n"):
+            stream.seek(-len(line), os.SEEK_CUR)
+            break
+        event = line.decode("utf-8", errors="replace").strip()
+        logging.log(logging.ERROR if " ERROR " in event else logging.INFO, "Overlay %s", event)
+
+
+def log_evaluation(ident, result, pos):
+    ml = result.get("ml", {})
+    level = logging.INFO
+    if ml.get("reason") in ("invalid_item", "unavailable"):
+        level = logging.ERROR
+    elif ml.get("issues") or ml.get("unknown_modifiers"):
+        level = logging.WARNING
+    logging.log(level, "Evaluation #%s job=%s panel=%s pos=%s base=%r kind=%r ilvl=%s color=%s "
+                "mode=%s reason=%s score=%s threshold=%s ms=%s issues=%s unknown=%d",
+                ident, result["request_id"], result["panel"], pos, result["base"], result["kind"],
+                result["ilvl"], result["color"], ml.get("mode", "legacy"), ml.get("reason"),
+                ml.get("score"), ml.get("threshold"), ml.get("elapsed_ms"), ml.get("issues", []),
+                len(ml.get("unknown_modifiers", [])))
+
+
 def serve(spool):
+    with (spool / "inventory.log").open("a+b") as trace:
+        trace.seek(0)
+        process_jobs(spool, trace)
+
+
+def process_jobs(spool, trace):
     folder = spool / "inventory"
     folder.mkdir(exist_ok=True)
     db = history(DATABASE)
     active, views, shop_tab = None, {}, 0
     profile = rules()
+    router = Router() if Router else None
+    if router:
+        router.reload()
+    logging.info("Worker started, mode=%s", router.mode if router else "legacy")
     while spool.is_dir():
+        forward_input(trace)
         for job in sorted(folder.glob("*.job"), key=lambda p: p.stat().st_mtime_ns):
+            item_text = ident = None
             try:
                 session, action = job.stem.split("_", 1)
                 if action == "open":
@@ -201,9 +276,11 @@ def serve(spool):
                         shot = src.convert("RGB")
                     views = panels(shot)
                     del shot
-                    logging.info("Detected panels: %s", ", ".join(views) or "none")
+                    logging.info("Detected panels: %s job=%s", ", ".join(views) or "none", job.stem)
                     if views:
                         profile = rules()
+                        if router:
+                            router.reload()
                         active = session
                         ready = "\n".join(grid.descriptor() for grid, _, _ in views.values())
                         job.with_suffix(".tmp").write_text(ready, encoding="ascii")
@@ -218,22 +295,33 @@ def serve(spool):
                             refresh_shop(views, src.convert("RGB"))
                         shop_tab = tab
                         logging.info("Refreshed shop tab %s", tab)
+                elif session == active and action.startswith("remove"):
+                    col, row = map(int, job.read_text(encoding="ascii").split())
+                    grid, _, frames = views["inventory"]
+                    pos = remove_frame(frames, col, row)
+                    logging.info("Frame removal job=%s cell=%s removed=%s remaining=%d",
+                                 job.stem, (col, row), pos, len(frames))
+                    publish_frame(job, grid, frames, profile)
                 elif session == active:
                     coords, text = job.read_text(encoding="utf-8-sig").split("\n", 1)
+                    item_text = clean(text)
                     name, col, row, tab = coords.split()
                     if name == "shop" and int(tab) != shop_tab:
+                        logging.info("Skipped stale shop tab job=%s", job.stem)
                         continue
                     grid, image, frames = views[name]
-                    result = evaluate(text, profile)
-                    result["panel"] = name
+                    result = router.evaluate(item_text, profile) if router else evaluate(item_text, profile)
+                    result.update(panel=name, request_id=job.stem)
                     pos = footprint(image, int(col), int(row), dimensions(result), grid, frames)
-                    ident = record(db, text, result, pos)
-                    logging.info("Evaluation #%s in %s: %s %s at %s", ident, name, result["color"], result["score"], pos)
+                    ident = record(db, item_text, result, pos)
+                    log_evaluation(ident, result, pos)
                     mark_frame(frames, pos, result["color"])
-                    render(frames, profile[0]["colors"], grid).save(job.with_suffix(".tmp"), format="BMP")
-                    job.with_suffix(".tmp").replace(job.with_suffix(".bmp"))
+                    publish_frame(job, grid, frames, profile)
             except Exception:
-                logging.exception("Inventory request failed")
+                logging.exception("Inventory request failed job=%s evaluation=%s", job.stem, ident)
+                if item_text and ident is None:
+                    logging.error("Unsaved item job=%s text=%r", job.stem, item_text,
+                                  extra={"private_item": True})
             finally:
                 job.unlink(missing_ok=True)
         time.sleep(0.025)
@@ -244,7 +332,11 @@ if __name__ == "__main__":
         if len(sys.argv) != 3:
             sys.exit("Usage: inventory.py serve SPOOL")
         os.umask(0o077)
-        logging.basicConfig(level=logging.INFO, format="%(asctime)s Inventory %(message)s")
-        serve(Path(sys.argv[2]))
+        configure_logging()
+        try:
+            serve(Path(sys.argv[2]))
+        except Exception:
+            logging.exception("Inventory worker stopped unexpectedly")
+            sys.exit(1)
     else:
         main()
