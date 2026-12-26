@@ -320,11 +320,14 @@ def process_jobs(spool, trace):
             try:
                 session, action = job.stem.split("_", 1)
                 if action == "open":
-                    active, views, shop_tab = None, {}, 0
                     with Image.open(job) as src:
-                        shot = src.convert("RGB")
-                    views = panels(shot)
-                    del shot
+                        detected = panels(src.convert("RGB"))
+                    if session == active and "shop" in views:
+                        # A second open in this session only refreshes the backpack.
+                        detected["shop"] = views["shop"]
+                    else:
+                        active, shop_tab = None, 0
+                    views = detected
                     logging.info("Detected panels: %s job=%s", ", ".join(views) or "none", job.stem)
                     if views:
                         profile = rules()

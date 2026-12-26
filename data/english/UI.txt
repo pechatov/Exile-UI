@@ -58,6 +58,12 @@
 		ms_header				=	"features"
 		ms_header2			=	"misc. settings"	;## miscellaneous
 		ms_general			=	"general"
+		ms_evaluation			=	"evaluation"
+		m_evaluation_auto		=	"auto in hideout"
+		m_evaluation_log		=	"Game log unavailable. Open your inventory with I or press F6."
+		m_evaluation_keys		=	"Hover an item and tap Alt, Mouse 4, Mouse 5 or Ctrl+C."
+		m_evaluation_refresh	=	"Press F6 to clear marks and check inventory and shop panels."
+		m_evaluation_prices		=	"Unique and Currency Exchange prices use poe.ninja stack totals."
 		ms_profiles			=	"ui profiles"
 		m_profiles_switch		=	"switch"
 		m_profiles_archive		=	"archive"

@@ -341,6 +341,37 @@ class EvaluatorTests(unittest.TestCase):
             self.assertNotEqual(shop.getpixel((2, 2)), inv.KEY)
             self.assertNotEqual(shop.getpixel((72, 2)), inv.KEY)
 
+    def test_late_bag_keeps_shop_marks_and_tab(self):
+        spool = Path(self.temp) / "spool"
+        folder = spool / "inventory"
+        folder.mkdir(parents=True)
+        db = inv.history(Path(self.temp) / "test.sqlite3")
+        self.addCleanup(db.close)
+        item = gear("Rings", (1, "+80 to maximum Life"))
+        shop = self.merchant_shot()
+        ImageDraw.Draw(shop).rectangle((885, 0, 1769, 1139), fill="black")
+        shop.save(folder / "test_open.job", format="BMP")
+        shop.crop((0, 0, 885, 1140)).save(folder / "test_tab1.job", format="BMP")
+        (folder / "test_1.job").write_text("shop 0 0 1\n" + item)
+        for order, action in enumerate(("open", "tab1", "1"), 1):
+            os.utime(folder / f"test_{action}.job", (order, order))
+
+        def reopen():
+            self.assertEqual((folder / "test_open.ready").read_text(), inv.SHOP.descriptor())
+            self.merchant_shot().save(folder / "test_open.job", format="BMP")
+            os.utime(folder / "test_open.job", (4, 4))
+            (folder / "test_2.job").write_text("shop 1 0 1\n" + item)
+            (folder / "test_3.job").write_text("inventory 0 0 1\n" + item)
+            yield
+
+        with (patch.object(inv, "history", return_value=db), patch.object(inv, "Router", None),
+              patch.object(inv.time, "sleep", side_effect=reopen()), self.assertRaises(StopIteration)):
+            inv.serve(spool)
+        with Image.open(folder / "test_2.bmp") as frame:
+            self.assertNotEqual(frame.getpixel((2, 2)), inv.KEY)
+            self.assertNotEqual(frame.getpixel((72, 2)), inv.KEY)
+        self.assertTrue((folder / "test_3.bmp").exists())
+
     def test_rapid_shop_tabs_preserve_bag_and_ignore_late_results(self):
         spool = Path(self.temp) / "spool"
         folder = spool / "inventory"

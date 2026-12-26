@@ -89,6 +89,7 @@ Try
 	Check(vars.settings.profiles[LLK_ControlGet(controls.profileList)].dir = second, "dropdown selection")
 	Check(LLK_HasVal(controls, controls.switchProfile) = "switchProfile", "switch button")
 	Gui, TestProfile:Destroy
+	CheckEvaluation()
 	Gdip_Shutdown(token)
 	IniWrite, First, % third "\config.ini", settings, active character
 	Check(Profiles_ForCharacter("first") = "multiple", "ambiguous character")
@@ -114,6 +115,54 @@ Check(ok, reason)
 {
 	If !ok
 		Throw Exception(reason, -1)
+}
+
+CheckEvaluation()
+{
+	global vars, settings
+	settings.features.inventoryHideout := 1
+	vars.log := {file_location: "Client.txt", areaID: "HideoutMaze"}
+	Check(LinuxInventoryInHideout(), "hideout detected")
+	; Receive the worker messages on the test script's own hidden window.
+	DetectHiddenWindows, On
+	WinSetTitle, ahk_id %A_ScriptHwnd%,, linux-inventory.ahk - AutoHotkey
+	OnMessage(0x8003, "CheckAreaMessage")
+	LinuxInventorySync()
+	Sleep, 50
+	Check(vars.testArea = 1, "signal hideout entry")
+	For _, id in ["", "login", "G1_town", "MapMausoleum", "MapHideoutShrine_Claimable"]
+	{
+		vars.log.areaID := id
+		Check(!LinuxInventoryInHideout(), "do not auto-arm in " id)
+	}
+	LinuxInventorySync()
+	Sleep, 50
+	Check(vars.testArea = 0, "signal hideout exit")
+	OnMessage(0x8003, "")
+	DetectHiddenWindows, Off
+	vars.log.areaID := "HideoutShoreline"
+	vars.hwnd.settings := {GUI_name: "TestEvaluation"}
+	Gui, TestEvaluation:New, -DPIScale +ToolWindow
+	Settings_menu2("evaluation")
+	controls := vars.hwnd.settings
+	Check(controls.enable && controls.autoHideout && Lang_Trans("ms_evaluation"), "evaluation controls")
+	Check(LinuxEvaluationToggle(controls.autoHideout) && !LinuxInventoryInHideout(), "manual mode")
+	Check(LLK_IniRead(vars.iniDir "\config.ini", "features", "inventory in hideout") = 0, "save auto toggle")
+	Check(LinuxEvaluationToggle(controls.autoHideout) && LinuxInventoryInHideout(), "auto mode")
+	Check(LinuxEvaluationToggle(controls.enable) && !LinuxInventoryInHideout(), "disable evaluation")
+	Check(LLK_IniRead(vars.iniDir "\config.ini", "features", "enable inventory") = 0, "shared profile toggle")
+	Check(LLK_IniRead(vars.iniBase "\config.ini", "features", "enable inventory") = "", "other profile unchanged")
+	Check(LinuxEvaluationToggle(controls.enable) && LinuxInventoryInHideout(), "restore evaluation")
+	vars.log.file_location := ""
+	Check(!LinuxInventoryInHideout(), "missing log")
+	Gui, TestEvaluation:Destroy
+}
+
+CheckAreaMessage(value)
+{
+	global vars
+	vars.testArea := value
+	Return 0
 }
 
 CheckFavours()
