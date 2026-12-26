@@ -2,15 +2,17 @@
 
 Это дополнительное окно проверки цены по Ctrl+D. Для Favours оно необязательно. Если Exchange уже настроен, обновление Exile UI его не затрагивает.
 
-Патч [patch-linux-input.py](../desktop/patch-linux-input.py) рассчитан на **0.16.3**. Он меняет обработку копирования предмета, вставки в чат, поиска в тайнике и возврата фокуса. Закройте Exchange и скачайте `Exiled-Exchange-2-0.16.3.AppImage` со [страницы релизов](https://github.com/Kvan7/exiled-exchange-2/releases) в `~/Downloads`. Запустите блок из корня репозитория. Он остановится, если каталог с этой версией уже существует.
+[Патч для XWayland](../desktop/patch-linux-input.py) рассчитан на [Exiled Exchange 2 1.0.104](https://github.com/Kvan7/Exiled-Exchange-2/releases/tag/v1.0.104). Он меняет копирование предмета, вставку в чат, поиск в тайнике и возврат фокуса. В этой версии Aegis Aurora уже есть в справочнике. Если для другого уникального предмета нет подходящего варианта, патч проверяет имя и базовый тип через Trade. Без доступа к Trade такие предметы могут остаться неопознанными.
+
+Для первой установки или обновления с 0.16.3 закройте Exchange и скачайте [AppImage 1.0.104](https://github.com/Kvan7/Exiled-Exchange-2/releases/download/v1.0.104/Exiled-Exchange-2-1.0.104.AppImage) в `~/Downloads`. Выполните команды из каталога `linux`. Они сохранят предыдущую версию и переключат лаунчер после успешной установки.
 
 ```sh
 (
   set -eu
-  image="$HOME/Downloads/Exiled-Exchange-2-0.16.3.AppImage"
-  printf '%s  %s\n' 6801c510b7652fb71c729cc05bd44e1c5d616430274064cb2ed0e89d2d024f64 "$image" | sha256sum -c -
+  image="$HOME/Downloads/Exiled-Exchange-2-1.0.104.AppImage"
+  printf '%s  %s\n' 3fa46bd23b579dadeea780346d0b55b89c05ea332aa3332350aa3450b27b7996 "$image" | sha256sum -c -
   chmod +x "$image"
-  dest="$HOME/.local/share/exiled-exchange-2/extracted-0.16.3"
+  dest="$HOME/.local/share/exiled-exchange-2/extracted-1.0.104"
   mkdir -p "$(dirname "$dest")"
   test ! -e "$dest"
   tmp=$(mktemp -d)
@@ -22,6 +24,8 @@
 )
 ```
 
+Если 1.0.104 уже установлена, закройте Exchange, выполните `python3 desktop/patch-linux-input.py` из каталога `linux` и снова запустите Exchange. Скрипт применит патч к сохранённому оригиналу `app.asar.orig`. Запущенный процесс продолжает использовать старый код до перезапуска.
+
 В настройках Exchange задайте заголовок окна `Path of Exile 2`, язык English, открытие оверлея Ctrl+Alt+D, закреплённую проверку цены Ctrl+D и меню предмета Ctrl+E. В рабочем профиле выключены восстановление буфера обмена и скрытие при потере фокуса.
 
-Лаунчер запускает Exchange автоматически, если находит `~/.local/bin/exiled-exchange-2`. Для запуска без него добавьте `POE2_NO_EXILED_EXCHANGE=1` перед путём лаунчера в параметрах Steam. Для отката при закрытом Exchange скопируйте `resources/app.asar.orig` поверх `resources/app.asar`. При смене версии потребуется проверить замены в JavaScript и путь в [обёртке](../bin/exiled-exchange-2).
+Лаунчер запускает Exchange автоматически, если находит `~/.local/bin/exiled-exchange-2`. Для запуска без него добавьте `POE2_NO_EXILED_EXCHANGE=1` перед путём лаунчера в параметрах Steam. Чтобы снять патч, при закрытом Exchange скопируйте `resources/app.asar.orig` поверх `resources/app.asar`. При смене версии потребуется проверить замены в JavaScript и путь в [обёртке](../bin/exiled-exchange-2).

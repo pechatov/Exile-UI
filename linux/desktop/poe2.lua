@@ -29,6 +29,19 @@ rule({
     opaque = true,
 })
 
+-- The test scripts and the invisible AHK message window can take focus
+-- under Wine, which drops fullscreen on the running game.
+rule({
+    name = "poe2_ahk_helpers",
+    match = {
+        class = [[^autohotkeyu64\.exe$]],
+        initial_title = [[^(.*\\ahk-stage\\.*\.ahk - AutoHotkey v.*|LLK-UI: B-Thread)$]],
+    },
+    float = true,
+    no_initial_focus = true,
+    no_focus = true,
+})
+
 -- Exiled Exchange 2 transparent XWayland overlay over Path of Exile 2.
 rule({
     name = "exiled_exchange_2_overlay",
@@ -53,15 +66,32 @@ rule({
     opaque = false,
 })
 
+-- Recheck once after Wine or Exchange finishes mapping its window.
+local function restore_poe2_fullscreen()
+    local game = hl.get_window("class:^steam_app_2694490$")
+    if not game or game.fullscreen == 2 then
+        return
+    end
+    if game.title == "Path of Exile 2" or (game.initial_title or ""):match("^ExileUI") then
+        hl.dispatch(hl.dsp.window.fullscreen_state({
+            window = "address:" .. game.address, internal = 2, client = 2,
+        }))
+    end
+end
+
 -- electron-overlay-window calls setBounds() right after mapping, which can cause
 -- Hyprland to re-center/shrink the floating XWayland overlay inside the monitor.
 -- Snap it back to exact full-monitor coordinates (2752x1152 logical = 3440x1440 physical).
-local function align_exiled_exchange_overlay(win)
+local function on_poe2_window_open(win)
     if win == nil then
         return
     end
     local class = (win.class or ""):lower()
-    if class ~= "exiled-exchange-2" and win.class ~= "Exiled Exchange 2" then
+    local overlay = class == "exiled-exchange-2" or win.class == "Exiled Exchange 2"
+    if overlay or class == "steam_app_2694490" then
+        hl.timer(restore_poe2_fullscreen, {type = "oneshot", timeout = 1000})
+    end
+    if not overlay then
         return
     end
     local addr = "address:" .. win.address
@@ -77,7 +107,7 @@ local function align_exiled_exchange_overlay(win)
     hl.timer(snap, {type = "oneshot", timeout = 300})
 end
 
-hl.on("window.open", align_exiled_exchange_overlay)
+hl.on("window.open", on_poe2_window_open)
 local function exec(command)
     return hl.dsp.exec_cmd(command)
 end
