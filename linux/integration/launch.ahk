@@ -31,7 +31,21 @@ If !ErrorLevel && FileExist(root "\integration\watch-overlay.ahk")
     Run, % """" A_AhkPath """ /ErrorStdOut """ root "\integration\watch-overlay.ahk""", % root "\app", UseErrorLevel
 If FileExist(root "\integration\linux-inventory.ahk")
     Run, % """" A_AhkPath """ /ErrorStdOut """ root "\integration\linux-inventory.ahk""", % root "\app", UseErrorLevel
-Process, WaitClose, %gamePID%
+; Block on the OS process handle instead of AHK's polling Process, WaitClose,
+; avoiding continuous wineserver snapshot locks during gameplay.
+hGame := DllCall("OpenProcess", "UInt", 0x00100000, "Int", 0, "UInt", gamePID, "Ptr")
+If hGame
+{
+    Loop
+    {
+        wait := DllCall("WaitForSingleObject", "Ptr", hGame, "UInt", 5000, "UInt")
+        If (wait != 0x00000102)  ; WAIT_TIMEOUT
+            Break
+    }
+    DllCall("CloseHandle", "Ptr", hGame)
+}
+Else
+    Process, WaitClose, %gamePID%
 DetectHiddenWindows, On
 WinClose, % root "\app\Exile UI.ahk ahk_class AutoHotkey"
 Sleep, 1500

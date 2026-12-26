@@ -227,6 +227,7 @@ LinuxPruneHotkeys()
     snipwin := (vars.hwnd.snip.main && WinExist("ahk_id " vars.hwnd.snip.main)) ? 1 : 0
     mapkills := (settings.maptracker.kills && settings.features.maptracker) ? 1 : 0
     tabhold := (settings.hotkeys.tabblock || settings.qol.notepad || settings.qol.alarm || settings.features.actdecoder || settings.features.leveltracker || (settings.features.mapinfo && settings.mapinfo.tabtoggle) || settings.features.maptracker || settings.qol.lab) ? 1 : 0
+    inv := settings.features.inventory ? 1 : 0
 
     If (prev.snip != snip)
     {
@@ -572,6 +573,13 @@ LinuxPruneHotkeys()
         prev.tabhold := tabhold
         Hotkey, IfWinActive, ahk_group poe_ahk_window
         LinuxSetHotkeys([Hotkeys_Convert(settings.hotkeys.tab)], tabhold)
+    }
+
+    If (prev.inv != inv)
+    {
+        prev.inv := inv
+        Hotkey, IfWinActive, ahk_group poe_window
+        LinuxSetHotkeys(["~SC017", "F6"], inv)
     }
 
     Hotkey, If

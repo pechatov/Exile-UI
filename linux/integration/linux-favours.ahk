@@ -2,7 +2,25 @@
 #IfWinActive ahk_group poe_window
 ~LButton Up::LinuxLeftButtonUp()
 SC03E::LinuxFavoursRequest(1)
+~SC017::LinuxInventoryTrigger(0)
+F6::LinuxInventoryTrigger(1)
 #IfWinActive
+
+LinuxInventoryTrigger(isF6 := 0)
+{
+    local
+    global vars, settings
+    static invHwnd := 0
+    If !settings.features.inventory || !WinActive("ahk_id " vars.hwnd.poe_client)
+        Return
+    prevHidden := A_DetectHiddenWindows
+    DetectHiddenWindows, On
+    If (!invHwnd || !WinExist("ahk_id " invHwnd))
+        invHwnd := WinExist("linux-inventory.ahk - AutoHotkey ahk_class AutoHotkey")
+    If invHwnd
+        PostMessage, 0x8002, %isF6%, 0,, ahk_id %invHwnd%
+    DetectHiddenWindows, %prevHidden%
+}
 
 LinuxLeftButtonUp()
 {
@@ -133,7 +151,7 @@ LinuxFavoursDraw()
     old := "Favours" vars.favours.layer
     vars.favours.layer := !vars.favours.layer
     guiName := "Favours" vars.favours.layer
-    Gui, %guiName%:New, -Caption -DPIScale +ToolWindow +AlwaysOnTop +E0x20 +LastFound
+    Gui, %guiName%:New, -Caption -DPIScale +ToolWindow +AlwaysOnTop +E0x20 +E0x08000000 +LastFound
     Gui, %guiName%:Margin, 0, 0
     Gui, %guiName%:Color, 800080
     Gui, %guiName%:Add, Pic, x0 y0, % path ".view.bmp"

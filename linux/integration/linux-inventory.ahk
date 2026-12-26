@@ -16,9 +16,10 @@ If !game || !spool || !FileExist(spool)
 token := Gdip_Startup()
 If !token
     ExitApp
-armed := 0, session := "", last := 0, serial := 0, grids := {}, sending := 0
+armed := 0, session := "", last := 0, serial := 0, grids := {}, sending := 0, invEnabled := 1
 pendingOpen := "", pendingOx := 0, pendingOy := 0, pendingTries := 0
 SetKeyDelay, 12, 45
+OnMessage(0x8002, "InventoryTrigger")
 InventoryHotkeys(0, 0, 0)
 InventoryProfile()
 SetTimer, InventoryProfile, 1000
@@ -28,13 +29,25 @@ Return
 #IfWinActive ahk_class POEWindowClass
 ~SC017::
 F6::
-    If !WinActive("ahk_id " game)
+    InventoryOpen(A_ThisHotkey = "F6")
+Return
+#IfWinActive
+
+InventoryTrigger(wParam)
+{
+    InventoryOpen(wParam ? 1 : 0)
+    Return 0
+}
+
+InventoryOpen(isF6)
+{
+    global game, dir, session, invEnabled
+    If !invEnabled || !WinActive("ahk_id " game)
         Return
     InventoryClear()
     session := dir DllCall("GetCurrentProcessId") "-" A_TickCount
-    SetTimer, InventoryCapture, % (A_ThisHotkey = "F6" ? -30 : -280)
-Return
-#IfWinActive
+    SetTimer, InventoryCapture, % (isF6 ? -30 : -280)
+}
 
 #If InventoryInside()
 *XButton1::
@@ -53,7 +66,10 @@ Return
 Return
 #If
 
-; Enable session/combat-key hooks only while an inventory/shop session is active.
+; Enable session hooks only while an inventory/shop panel is open.
+; Movement/dismiss keys (WASD/Esc/Space/RButton) are polled via GetAsyncKeyState
+; in InventoryWatch so this process never hooks combat keys or disables a hotkey
+; mid-press (which can leave WASD stuck down in Wine).
 InventoryHotkeys(sessionOn, armedOn, shopOn)
 {
     local
@@ -63,9 +79,7 @@ InventoryHotkeys(sessionOn, armedOn, shopOn)
         sState := sessionOn
         mode := sessionOn ? "On" : "Off"
         Hotkey, IfWinActive, ahk_class POEWindowClass
-        Hotkey, ~*LButton, InventoryLeftClick, %mode%
-        For _, key in ["~*Esc", "~*Space", "~*RButton", "~*SC011", "~*SC01E", "~*SC01F", "~*SC020"]
-            Hotkey, %key%, InventoryClear, %mode%
+        Hotkey, ~*LButton Up, InventoryLeftClick, %mode%
         Hotkey, IfWinActive
     }
     If (armedOn != aState)
@@ -95,18 +109,34 @@ InventoryHotkeys(sessionOn, armedOn, shopOn)
 InventoryProfile()
 {
     local
-    static lastConfig, lastEnabled
+    global invEnabled
+    static lastConfig, lastEnabled, lastLocalHook := -1
     config := Profiles_ActiveDir(A_ScriptDir "\..\app\ini 2") "\config.ini"
     IniRead, enabled, %config%, features, enable inventory, 1
-    If (config = lastConfig && enabled = lastEnabled)
-        Return
-    InventoryClear()
-    lastConfig := config, lastEnabled := enabled
-    mode := enabled ? "On" : "Off"
-    Hotkey, IfWinActive, ahk_class POEWindowClass
-    Hotkey, F6, %mode%
-    Hotkey, ~SC017, %mode%
-    Hotkey, IfWinActive
+    invEnabled := enabled != "0" ? 1 : 0
+    ; When Exile UI.ahk is running, it forwards I/F6 via WM_APP+2 so this process
+    ; keeps 0 WH_KEYBOARD_LL / WH_MOUSE_LL hooks installed during combat.
+    prevHidden := A_DetectHiddenWindows, prevMode := A_TitleMatchMode
+    DetectHiddenWindows, On
+    SetTitleMatchMode, 2
+    delegated := WinExist("Exile UI.ahk - AutoHotkey ahk_class AutoHotkey") ? 1 : 0
+    SetTitleMatchMode, %prevMode%
+    DetectHiddenWindows, %prevHidden%
+    localHook := (invEnabled && !delegated) ? 1 : 0
+    If (config != lastConfig || invEnabled != lastEnabled)
+    {
+        InventoryClear()
+        lastConfig := config, lastEnabled := invEnabled
+    }
+    If (localHook != lastLocalHook)
+    {
+        lastLocalHook := localHook
+        mode := localHook ? "On" : "Off"
+        Hotkey, IfWinActive, ahk_class POEWindowClass
+        Hotkey, F6, %mode%
+        Hotkey, ~SC017, %mode%
+        Hotkey, IfWinActive
+    }
 }
 
 InventoryLeftClick()
@@ -129,11 +159,26 @@ InventoryShopWheel()
         InventoryTab()
 }
 
+InventoryDismissKeyDown()
+{
+    ; Esc, Space, RButton, W, A, S, D — polled without installing any input hook.
+    static vks := [0x1B, 0x20, 0x02, 0x57, 0x41, 0x53, 0x44]
+    For _, vk in vks
+        If (DllCall("GetAsyncKeyState", "Int", vk, "Short") & 0x8000)
+            Return vk
+    Return 0
+}
+
 InventoryWatch:
     If !WinExist("ahk_id " game) || !FileExist(spool)
         ExitApp
-    If session && (!WinActive("ahk_id " game) || (armed && A_TickCount - last > 90000))
-        InventoryClear()
+    If session
+    {
+        If (!WinActive("ahk_id " game) || (armed && A_TickCount - last > 90000))
+            InventoryClear()
+        Else If (armed && InventoryDismissKeyDown())
+            InventoryClear("key")
+    }
 Return
 
 InventoryInside()
@@ -209,7 +254,7 @@ InventoryTrace(event)
     FileAppend, % A_Now " " event Chr(10), % spool "\inventory.log"
 }
 
-InventoryClear()
+InventoryClear(reason := "")
 {
     global session, armed, grids, pendingOpen, pendingTries
     SetTimer, InventoryCapture, Off
@@ -218,7 +263,7 @@ InventoryClear()
     pendingOpen := "", pendingTries := 0
     InventoryHotkeys(0, 0, 0)
     If armed
-        InventoryTrace("reset " A_ThisHotkey)
+        InventoryTrace("reset " (reason != "" ? reason : A_ThisHotkey))
     armed := 0
     If session
         FileAppend, % "close", % session "_close.job"
@@ -303,7 +348,7 @@ InventoryPollReady()
             g := {x: pendingOx + fields[2], y: pendingOy + fields[3], w: fields[4], h: fields[5]
                 , cols: fields[6], rows: fields[7], layer: 0, tab: 0, pending: 0}
             grids[key] := g
-            Gui, %key%Badge:New, -Caption -DPIScale +ToolWindow +AlwaysOnTop +E0x20
+            Gui, %key%Badge:New, -Caption -DPIScale +ToolWindow +AlwaysOnTop +E0x20 +E0x08000000
             Gui, %key%Badge:Color, 101318
             Gui, %key%Badge:Margin, 9, 4
             Gui, %key%Badge:Font, s11 cFFCE78 Bold, Arial
@@ -393,7 +438,7 @@ InventoryCopy(id, sendCopy)
         old := key g.layer
         g.layer := !g.layer
         name := key g.layer
-        Gui, %name%:New, -Caption -DPIScale +ToolWindow +AlwaysOnTop +E0x20 +LastFound
+        Gui, %name%:New, -Caption -DPIScale +ToolWindow +AlwaysOnTop +E0x20 +E0x08000000 +LastFound
         Gui, %name%:Margin, 0, 0
         Gui, %name%:Color, 800080
         Gui, %name%:Add, Pic, x0 y0, % file ".bmp"
