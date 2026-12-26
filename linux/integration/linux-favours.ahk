@@ -50,17 +50,79 @@ LinuxFavoursHotkeys(state)
     Hotkey, IfWinActive
 }
 
+LinuxFavoursDeferBorder(bmp)
+{
+    local
+    hits := 0
+    For _, y in [440,555,707,825,940]
+    {
+        color := Gdip_GetPixel(bmp, 0, y - 440)
+        If (((color >> 16) & 255) >= 130 && ((color >> 8) & 255) < 60 && (color & 255) < 90)
+            hits++
+    }
+    Return hits >= 3
+}
+
+LinuxFavoursAction(x, y)
+{
+    If (x >= 1540 && x < 1636 && y >= 248 && y < 344)
+        Return "toggle"
+    If (x >= 1095 && x < 1456 && y >= 1148 && y < 1208)
+        Return "confirm"
+    If (x >= 849 && x < 1692 && y >= 356 && y < 1059)
+        Return "grid"
+    Return "scan"
+}
+
+LinuxFavoursDeferScreen()
+{
+    local
+    global vars
+    ; A tooltip can hide the title when selecting an item. Check the red
+    ; border just outside the grid, away from the price labels.
+    bmp := Gdip_BitmapFromScreen((vars.client.x + 1695) "|" (vars.client.y + 440) "|1|501")
+    If (bmp <= 0)
+        Return 0
+    keep := LinuxFavoursDeferBorder(bmp)
+    Gdip_DisposeImage(bmp)
+    Return keep
+}
+
 LinuxFavoursRequest(immediate := 0)
 {
+    local
+    global vars
     If !LinuxFavoursGame()
         Return
-    LinuxFavoursClose()
+    action := "rescan"
+    If !immediate
+    {
+        MouseGetPos, x, y
+        action := LinuxFavoursAction(x - vars.client.x, y - vars.client.y)
+        If (action = "grid" && vars.favours.path && LinuxFavoursDeferScreen())
+            Return
+    }
+    LinuxFavoursQueue(action, immediate)
+}
+
+LinuxFavoursQueue(action, immediate := 0)
+{
+    local
+    global vars
+    ; Defer changes the markers on the same rewards. Keep the scan and
+    ; any Ctrl+C corrections when confirming or cancelling the selection.
+    If (action != "toggle" && action != "confirm" && action != "escape")
+        LinuxFavoursClose()
+    ; A real panel close on Escape should clear the overlay promptly.
+    static retries := {confirm:9, toggle:4, rescan:4, escape:1, grid:0, scan:0}
+    vars.favoursPending := {action:action, retries:retries[action], recover:retries[action] > 0}
     SetTimer, LinuxFavoursCapture, % immediate ? -10 : -250
 }
 
 LinuxFavoursClose()
 {
     global vars
+    vars.favoursPending := ""
     SetTimer, LinuxFavoursCapture, Off
     SetTimer, LinuxFavoursDraw, Off
     LinuxFavoursHotkeys(0)
@@ -75,54 +137,112 @@ LinuxFavoursClose()
     }
 }
 
+LinuxFavoursFooterScreen(ox, oy)
+{
+    local
+    ; The metal edge below the grid stays visible under an item tooltip.
+    static samples := [[1090,1070,0x605146],[1162,1071,0x756559],[1230,1071,0x948274]
+        , [1292,1070,0x7b6c63],[1363,1073,0x796b5f],[1425,1071,0x987a65]]
+    bmp := Gdip_BitmapFromScreen((ox + 1090) "|" (oy + 1070) "|336|4")
+    If (bmp <= 0)
+        Return 0
+    hits := 0
+    For _, point in samples
+        hits += LinuxFavoursColorMatches(Gdip_GetPixel(bmp, point.1 - 1090, point.2 - 1070), point.3)
+    Gdip_DisposeImage(bmp)
+    Return hits >= 5
+}
+
 LinuxFavoursTitleScreen(ox, oy)
 {
     local
-    static samples := [[922,268,0x210400],[1564,284,0x3a2a11],[1703,212,0x38130d]
-        , [1165,204,0xffffbc],[1175,183,0xd5a049],[1275,207,0x152115]
-        , [1290,227,0xffd375],[1305,220,0xfff797],[1330,189,0xfdd37b]
-        , [1370,190,0xffffaf],[1211,206,0x152115],[1296,199,0x152115]]
-    ; Capture the compact title strip once instead of 12 separate GetPixel X11 round-trips.
-    x0 := 920, y0 := 180
-    bmp := Gdip_BitmapFromScreen((ox + x0) "|" (oy + y0) "|788|108")
+    bmp := Gdip_BitmapFromScreen((ox + 920) "|" (oy + 180) "|788|108")
     If (bmp <= 0)
         Return 0
-    hits := 0, misses := 0
-    For _, point in samples
-    {
-        color := Gdip_GetPixel(bmp, point.1 - x0, point.2 - y0)
-        expected := point.3
-        If (Abs(((color >> 16) & 255) - ((expected >> 16) & 255)) <= 15
-         && Abs(((color >> 8) & 255) - ((expected >> 8) & 255)) <= 15
-         && Abs((color & 255) - (expected & 255)) <= 15)
-            hits++
-        Else If (++misses > 3)
-            Break
-    }
+    visible := LinuxFavoursTitleMatches(bmp)
     Gdip_DisposeImage(bmp)
-    Return hits >= 9
+    Return visible
+}
+
+LinuxFavoursTitleMatches(bmp)
+{
+    local
+    ; Compare the bright and dim titles independently in one capture.
+    static samples := [[922,268,0x210400,0x111111],[1564,284,0x3a2a11,0x3a0906],[1703,212,0x38130d,0x532f1e]
+        , [1165,204,0xffffbc,0xc5af73],[1175,183,0xd5a049,0x836029],[1275,198,0x152115,0x152115]
+        , [1290,227,0xffd375,0xa3874f],[1305,220,0xfff797,0xbea164],[1330,189,0xfdd37b,0xa4894e]
+        , [1370,190,0xffffaf,0xbea468],[1215,201,0x152115,0x152115],[1296,199,0x152115,0x152115]]
+    bright := dim := 0
+    For i, point in samples
+    {
+        color := Gdip_GetPixel(bmp, point.1 - 920, point.2 - 180)
+        bright += LinuxFavoursColorMatches(color, point.3)
+        dim += LinuxFavoursColorMatches(color, point.4)
+        If (bright >= 9 || dim >= 9)
+            Return 1
+        If (i - bright > 3 && i - dim > 3)
+            Return 0
+    }
+    Return 0
+}
+
+LinuxFavoursColorMatches(color, expected)
+{
+    Return Abs(((color >> 16) & 255) - ((expected >> 16) & 255)) <= 15
+        && Abs(((color >> 8) & 255) - ((expected >> 8) & 255)) <= 15
+        && Abs((color & 255) - (expected & 255)) <= 15
+}
+
+LinuxFavoursReady(job)
+{
+    local
+    global vars
+    If GetKeyState("LButton", "P") || GetKeyState("RButton", "P")
+     || GetKeyState("SC011", "P") || GetKeyState("SC01E", "P")
+     || GetKeyState("SC01F", "P") || GetKeyState("SC020", "P")
+        Return 0
+    If !LinuxFavoursTitleScreen(vars.client.x, vars.client.y)
+     && !(job.recover && LinuxFavoursFooterScreen(vars.client.x, vars.client.y))
+        Return 0
+    ; Give the red border time to disappear before restoring the panel.
+    Return job.action != "confirm" || !job.retries || !LinuxFavoursDeferScreen()
 }
 
 LinuxFavoursCapture()
 {
     local
     global vars, settings
-    If !LinuxFavoursGame()
+    job := vars.favoursPending
+    If !IsObject(job)
         Return
-    ; Never capture during active movement or mouse-hold combat.
-    If GetKeyState("LButton", "P") || GetKeyState("RButton", "P")
-     || GetKeyState("SC011", "P") || GetKeyState("SC01E", "P")
-     || GetKeyState("SC01F", "P") || GetKeyState("SC020", "P")
+    ready := LinuxFavoursGame() && LinuxFavoursReady(job)
+    If (job != vars.favoursPending)
         Return
+    If !ready
+    {
+        If (job.retries > 0)
+        {
+            job.retries--
+            SetTimer, LinuxFavoursCapture, -180
+        }
+        Else
+            LinuxFavoursClose()
+        Return
+    }
+    vars.favoursPending := ""
+    If vars.favours.path
+    {
+        If FileExist(vars.favours.path ".scan")
+            LinuxFavoursDraw(1)
+        Else
+            LinuxFavoursQueue("rescan")
+        Return
+    }
     EnvGet, spool, EXILE_UI_OCR
     If !FileExist(spool "\favours")
         Return
-    ; Check the 12 title pixels before capturing the 843x703 grid so combat
-    ; clicks never stall the main thread with a full GDI+ screen capture.
-    If !LinuxFavoursTitleScreen(vars.client.x, vars.client.y)
-        Return
     grid := Gdip_BitmapFromScreen((vars.client.x + 849) "|" (vars.client.y + 356) "|843|703")
-    If !grid
+    If (grid <= 0)
         Return
     path := spool "\favours\" DllCall("GetCurrentProcessId") "-" A_TickCount
     result := Gdip_SaveBitmapToFile(grid, path ".png")
@@ -138,15 +258,22 @@ LinuxFavoursCapture()
     SetTimer, LinuxFavoursDraw, 40
 }
 
-LinuxFavoursDraw()
+LinuxFavoursDraw(restore := 0)
 {
     local
     global vars
     path := vars.favours.path
-    If !path || !FileExist(path ".bmp")
+    If !path
         Return
-    FileMove, % path ".bmp", % path ".view.bmp", 1
-    If ErrorLevel
+    ; Keep the last rendered bitmap until Close so a toggle can recreate
+    ; a lost Wine window without scanning the dimmed icons again.
+    If FileExist(path ".bmp")
+    {
+        FileMove, % path ".bmp", % path ".view.bmp", 1
+        If ErrorLevel
+            Return
+    }
+    Else If !restore || !FileExist(path ".view.bmp")
         Return
     old := "Favours" vars.favours.layer
     vars.favours.layer := !vars.favours.layer
@@ -158,7 +285,6 @@ LinuxFavoursDraw()
     WinSet, TransColor, 800080
     Gui, %guiName%:Show, % "NA x" (vars.client.x + 849) " y" (vars.client.y + 356)
     Gui, %old%:Destroy
-    FileDelete, % path ".view.bmp"
 }
 
 LinuxFavoursCopy()

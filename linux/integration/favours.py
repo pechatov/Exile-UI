@@ -83,7 +83,7 @@ class Offer:
 
 
 def deferred_frame(tile):
-    """A deferred reward has a continuous gold or grey rim on all four sides."""
+    """Check for a continuous gold or grey rim on all four sides."""
     green = tile.getchannel("G")
 
     def lined(image):
@@ -98,6 +98,27 @@ def deferred_frame(tile):
         return True
 
     return lined(green) and lined(green.transpose(Image.Transpose.TRANSPOSE))
+
+
+def defer_seal(green):
+    """The lower-right seal can appear without a frame."""
+    w, h = green.size
+    if w < 25 or h < 18:
+        return False
+    pixels = green.load()
+    # Each side of the seal has a dark groove between two bright strokes.
+    # Allow one pixel of drift from rounding the 70.25 px grid pitch.
+    for x in (w - 22, w - 8):
+        hits = 0
+        for y in range(h - 18, h - 11):
+            groove = min(pixels[x - 1, y], pixels[x, y], pixels[x + 1, y])
+            left = max(pixels[x - 3, y], pixels[x - 2, y])
+            right = max(pixels[x + 2, y], pixels[x + 3, y])
+            if min(left, right) >= max(85, groove + 45):
+                hits += 1
+        if hits < 5:
+            return False
+    return True
 
 
 def fit_icon(im, w, h, preserve_aspect=False):
@@ -119,6 +140,7 @@ class Icon:
     def __init__(self, im, w, h, framed=False, preserve_aspect=False):
         self.small = fit_icon(im, w, h, preserve_aspect)
         self.framed = framed
+        self.gaps = ()
         self.vectors = {}
 
     @cached_property
@@ -202,12 +224,15 @@ def vector(small, framed):
 
 
 @lru_cache(maxsize=256)
-def _socket_indices(width, height, framed, sockets):
+def _masked_indices(width, height, framed, sockets, gaps):
     edge, corner = (2, 7) if framed else (1, 5)
     mask = Image.new("L", (width, height), 0)
     draw = ImageDraw.Draw(mask)
     for sx, sy in sockets:
         draw.ellipse((sx - 8, sy - 8, sx + 7, sy + 7), fill=1)
+    for col, row in gaps:
+        x, y = col * 18, row * 18
+        draw.rectangle((x, y, x + 17, y + 17), fill=1)
     bits = mask.tobytes()
     rgb_idx = []
     gray_idx = []
@@ -235,13 +260,16 @@ def similarity(icon, pattern, gray):
 
 
 def confirmed_similarity(icon, pattern, gray):
-    # A socket can cover the artwork on either side of the comparison.
+    # Sockets and obscured cells can hide artwork in either image.
     # Mask the same vector indices on both sides without copying images.
     sockets = tuple(sorted(set(icon.sockets + pattern.sockets)))
-    if not sockets:
+    if icon.gaps and pattern.gaps and icon.gaps != pattern.gaps:
+        return 0.0
+    gaps = icon.gaps or pattern.gaps
+    if not sockets and not gaps:
         return similarity(icon, pattern, gray)
     framed = icon.framed or pattern.framed
-    s_idx = _socket_indices(*icon.small.size, framed, sockets)[gray]
+    s_idx = _masked_indices(*icon.small.size, framed, sockets, gaps)[gray]
     if not s_idx:
         return similarity(icon, pattern, gray)
     a, _ = icon.vector(framed)[gray]
@@ -475,7 +503,8 @@ def tile_features(tile, w, h, red_background):
     else:
         blue = blue.point(lambda n: max(0, n - 40))
         neutral = 0
-    features = Icon(Image.merge("RGB", (red, green, blue)), w, h, deferred_frame(tile))
+    mask_defer = deferred_frame(tile) or defer_seal(green)
+    features = Icon(Image.merge("RGB", (red, green, blue)), w, h, mask_defer)
     rgb = features.vector(features.framed)[0][0]
     gray = sum(abs(u - v) for u, v in zip(rgb[neutral::3], rgb[1::3])) < 0.04 * sum(
         rgb[1::3]
@@ -483,10 +512,38 @@ def tile_features(tile, w, h, red_background):
     return features, gray
 
 
+def occupied_pixels(im, x, y):
+    a, b, c, d = box(x, y)
+    tile = im.crop((a + 4, b + 4, c - 4, d - 4))
+    if max(hi for lo, hi in tile.getextrema()) < 39:
+        return None
+    thumb = tile.resize((12, 12))
+    pixels = [thumb.getpixel((i % 12, i // 12)) for i in range(144)]
+    if sum(max(p) - min(p) > 13 or max(p) > 45 for p in pixels) > 12:
+        return pixels
+    return None
+
+
+def interior_gap(w, h, missing):
+    # A tooltip can obscure one cell. Require the complete outer rows
+    # and the other column so the remaining cells still fix all four edges.
+    return w == 2 and len(missing) == 1 and 0 < missing[0][1] < h - 1
+
+
 def sample_features(tile, w, h):
     thumb = tile.crop((4, 4, 66, 66)).resize((12, 12))
     pixels = [thumb.getpixel((i % 12, i // 12)) for i in range(144)]
-    return tile_features(tile, w, h, red_slot(pixels))
+    features, gray = tile_features(tile, w, h, red_slot(pixels))
+    if w == 2 and h >= 3:
+        missing = tuple(
+            (x, y)
+            for x in range(w)
+            for y in range(h)
+            if not occupied_pixels(tile, x, y)
+        )
+        if interior_gap(w, h, missing):
+            features.gaps = missing
+    return features, gray
 
 
 RUNIC_PREFIXES = ("Runeforged ", "Runemastered ")
@@ -615,35 +672,35 @@ def scan(im, refs, tessdata, learned=None, *, read_counts=True):
     red_cells = set()
     for y in range(10):
         for x in range(12):
-            a, b, c, d = box(x, y)
-            tile = im.crop((a + 4, b + 4, c - 4, d - 4))
-            if max(hi for lo, hi in tile.getextrema()) < 39:
-                continue
-            thumb = tile.resize((12, 12))
-            pixels = [thumb.getpixel((i % 12, i // 12)) for i in range(144)]
-            if (
-                sum(
-                    1
-                    for r, g, b in pixels
-                    if max(r, g, b) - min(r, g, b) > 13 or max(r, g, b) > 45
-                )
-                > 12
-            ):
+            pixels = occupied_pixels(im, x, y)
+            if pixels:
                 occupied.add((x, y))
                 if red_slot(pixels):
                     red_cells.add((x, y))
     offers = []
     stack_jobs = []
+    detected = occupied.copy()
     sizes = refs.keys() | learned.keys()
     for x, y in sorted(occupied, key=lambda pos: (pos[1], pos[0])):
         if (x, y) not in occupied:
             continue
         candidates, confirmed = [], {}
         for w, h in sizes:
-            if not all((x + i, y + j) in occupied for i in range(w) for j in range(h)):
-                continue
+            missing = tuple(
+                (i, j)
+                for i in range(w)
+                for j in range(h)
+                if (x + i, y + j) not in occupied
+            )
+            if missing:
+                if not interior_gap(w, h, missing):
+                    continue
+                i, j = missing[0]
+                if (x + i, y + j) in detected:  # Already claimed by another offer.
+                    continue
             tile = im.crop(box(x, y, w, h))
             features, gray = tile_features(tile, w, h, (x, y) in red_cells)
+            features.gaps = missing
             for item, pattern, is_gray in learned.get((w, h), {}).values():
                 score = confirmed_similarity(features, pattern, gray or is_gray)
                 key = (w, h, item)
@@ -653,10 +710,12 @@ def scan(im, refs, tessdata, learned=None, *, read_counts=True):
                 framed = features.framed
                 socks = features.sockets
                 coarse_a = features.coarse[gray]
-                c_thresh = 0.42 if socks else 0.72
+                c_thresh = 0.42 if socks or missing else 0.72
                 a_vec = features.vector(framed)[gray][0]
-                if socks:
-                    s_idx = _socket_indices(*features.small.size, framed, socks)[gray]
+                if socks or missing:
+                    s_idx = _masked_indices(
+                        *features.small.size, framed, socks, missing
+                    )[gray]
                     a_list = list(a_vec)
                     for i in s_idx:
                         a_list[i] = 0.0
@@ -1015,25 +1074,30 @@ def identify(offers, rows, text):
         return
     base, name, w, h, group = max(matches, key=lambda row: len(row[0]))
     # The cursor may be anywhere on a multi-cell item. Only accept an
-    # unambiguous placement fully inside occupied cells. In particular,
-    # a neighbouring ambiguous reward is not free space.
+    # unambiguous placement. A neighbouring ambiguous reward is not free space.
     occupied = {cell: o for o in offers for cell in o.cells}
     old = occupied.get((x, y))
-    if old is None:
-        return
     placements = []
+    partial = []
     for left in range(max(0, x - w + 1), min(12 - w, x) + 1):
         for top in range(max(0, y - h + 1), min(10 - h, y) + 1):
             candidate = Offer(left, top, w, h, base, name, group, int(quantity))
             area = candidate.cells
-            if not old.cells <= area or not area <= occupied.keys():
+            if old and not old.cells <= area:
+                continue
+            missing = [(i - left, j - top) for i, j in area - occupied.keys()]
+            if missing and (
+                not interior_gap(w, h, missing) or (old and old.source != "unknown")
+            ):
                 continue
             if all(
                 occupied[cell] is old
                 or (occupied[cell].source == "unknown" and occupied[cell].cells <= area)
-                for cell in area
+                for cell in area & occupied.keys()
             ):
-                placements.append(candidate)
+                (partial if missing else placements).append(candidate)
+    if not placements:
+        placements = partial
     if len(placements) != 1:
         return
     identified = placements[0]

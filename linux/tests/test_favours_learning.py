@@ -113,3 +113,71 @@ class LearningTests(unittest.TestCase):
                     self.assertEqual(
                         [(o.base, o.name) for o in found], [(base, title)]
                     )
+
+    def test_dustbloom_with_one_obscured_cell(self):
+        item = ("Studded Vest", "Dustbloom", "Unique")
+        rows = [("", *item[:2], 2, 3, "Unique")]
+        art = Image.new("RGB", (140, 211))
+        draw = ImageDraw.Draw(art)
+        draw.ellipse((9, 8, 130, 201), fill=(95, 68, 42))
+        draw.rectangle((76, 74, 125, 132), fill=(210, 175, 130))
+        refs = {(2, 3): [(ui.Icon(art, 2, 3), [item])]}
+        clear = Image.new("RGB", ui.GRID)
+        clear.paste(art, (0, ui.box(0, 1)[1]))
+        covered = clear.copy()
+        covered.paste((8, 8, 8), ui.box(1, 2))
+        area = ui.Offer(0, 1, 2, 3).cells
+
+        def check(found):
+            self.assertEqual([(o.cells, o.item) for o in found], [(area, item)])
+
+        check(ui.scan(covered, refs, None))
+        for x, y in area:
+            with self.subTest(cursor=(x, y)):
+                offers = [
+                    ui.Offer(i, j, 1, 1, source="unknown")
+                    for i, j in area - {(1, 2)}
+                ]
+                neighbours = [
+                    ui.Offer(0, 0, 1, 1, source="unknown"),
+                    ui.Offer(1, 0, 1, 1, "Omen of Amelioration"),
+                    ui.Offer(2, 2, 2, 3, "Waxed Jacket", "Gloomform"),
+                    ui.Offer(0, 4, 2, 3, "Gladiator Armour", "Daresso's Defiance"),
+                ]
+                offers.extend(neighbours)
+                copy = f"{x} {y}\nUnique\nDustbloom\nStudded Vest\n1"
+                notice = ui.confirm_copy(offers, rows, copy, {}, covered, {})
+                self.assertIn("Saved and verified", notice)
+                self.assertEqual([o for o in offers if o in neighbours], neighbours)
+                check([o for o in offers if o not in neighbours])
+        learned = ui.learned_icons(rows)
+        check(ui.scan(clear, {}, None, learned))
+        # Comparing two different gaps would discard the entire middle row.
+        clear.paste((8, 8, 8), ui.box(0, 2))
+        self.assertFalse(any(o.base for o in ui.scan(clear, {}, None, learned)))
+        check(ui.scan(clear, refs, None))
+        clear.paste((8, 8, 8), ui.box(1, 2))
+        self.assertFalse(any(o.base for o in ui.scan(clear, refs, None)))
+
+    def test_copy_rejects_unsafe_gaps(self):
+        rows = [("", "Studded Vest", "Dustbloom", 2, 3, "Unique")]
+        area = ui.Offer(0, 1, 2, 3).cells
+        for missing, extra, cursor in [
+            ({(1, 1)}, [], "0 2"),
+            ({(1, 2), (0, 2)}, [], "0 1"),
+            ({(1, 2), (0, 2)}, [ui.Offer(0, 2, 1, 1, "Ring")], "0 2"),
+            ({(1, 2), (0, 2)}, [ui.Offer(0, 2, 1, 1, source="ambiguous")], "1 2"),
+            (
+                {(1, 2)},
+                [ui.Offer(2, y, 1, 1, source="unknown") for y in range(1, 4)],
+                "1 2",
+            ),
+        ]:
+            with self.subTest(missing=missing, extra=extra):
+                offers = [
+                    ui.Offer(x, y, 1, 1, source="unknown") for x, y in area - missing
+                ] + extra
+                original = offers.copy()
+                copy = f"{cursor}\nUnique\nDustbloom\nStudded Vest\n1"
+                self.assertIsNone(ui.identify(offers, rows, copy))
+                self.assertEqual(offers, original)
