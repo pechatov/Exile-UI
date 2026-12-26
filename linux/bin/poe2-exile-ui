@@ -303,7 +303,9 @@ with tempfile.TemporaryDirectory(prefix='ocr-', dir=state) as spool, (state / 's
     workers = [worker]
     inventory = data / 'integration/inventory.py'
     if inventory.is_file():
-        workers.append(subprocess.Popen([sys.executable, '-B', str(inventory), 'serve', spool],
+        ml_python = data.parent / 'exile-ui-ml/venv/bin/python'
+        interpreter = str(ml_python) if os.access(ml_python, os.X_OK) else sys.executable
+        workers.append(subprocess.Popen([interpreter, '-B', str(inventory), 'serve', spool],
                                          stdout=log, stderr=log))
     favours = data / 'integration/favours.py'
     if favours.is_file():
