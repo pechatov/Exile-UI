@@ -81,7 +81,7 @@ class EvaluatorTests(unittest.TestCase):
             for i in range(x, x+w):
                 for j in range(y, y+h):
                     self.assertEqual(inv.footprint(shot, i, j, (w, h)), rect)
-            frame = inv.render({rect: "green"}, self.profile[0]["colors"])
+            frame = inv.render({rect: inv.Frame("green")}, self.profile[0]["colors"])
             self.assertEqual(frame.getpixel((inv.X[x]-18, inv.Y[y]-785)), (72, 238, 148))
             self.assertEqual(frame.getpixel((inv.X[x]-4, inv.Y[y]-771)), inv.KEY)
 
@@ -105,32 +105,32 @@ class EvaluatorTests(unittest.TestCase):
         for col in (8, 9):
             for row in (2, 3, 4):
                 self.assertEqual(inv.footprint(panel, col, row, (2, 3)), sceptre)
-        neighbours = {(9, 0, 2, 2): "red", (10, 2, 1, 3): "yellow", (7, 2, 1, 3): "red"}
+        neighbours = {(9, 0, 2, 2): inv.Frame("red"), (10, 2, 1, 3): inv.Frame("yellow"), (7, 2, 1, 3): inv.Frame("red")}
         frames = neighbours.copy()
         for col, row in [(9, 2), (8, 3), (9, 3), (8, 4)]:
             pos = inv.footprint(panel, col, row, (2, 3), occupied=frames)
             inv.mark_frame(frames, pos, "red")
-            self.assertEqual(frames, {**neighbours, sceptre: "red"})
+            self.assertEqual(frames, {**neighbours, sceptre: inv.Frame("red")})
 
     def test_occupied_cells_and_stale_marks(self):
         # A featureless image gives no evidence outside the existing frames.
         panel = Image.new("RGB", (885, 1140))
-        frames = {(9, 0, 2, 2): "red", (10, 2, 1, 3): "yellow"}
+        frames = {(9, 0, 2, 2): inv.Frame("red"), (10, 2, 1, 3): inv.Frame("yellow")}
         self.assertEqual(inv.footprint(panel, 9, 2, (2, 3), occupied=frames), (8, 2, 2, 3))
         inv.mark_frame(frames, (8, 2, 2, 3), "red")
         inv.mark_frame(frames, (8, 2, 2, 3), "green")
         self.assertEqual(len(frames), 3)
-        self.assertEqual(frames[8, 2, 2, 3], "green")
+        self.assertEqual(frames[8, 2, 2, 3], inv.Frame("green"))
         inv.mark_frame(frames, (8, 3, 1, 1), "gray")
-        self.assertEqual(frames, {(9, 0, 2, 2): "red", (10, 2, 1, 3): "yellow", (8, 3, 1, 1): "gray"})
+        self.assertEqual(frames, {(9, 0, 2, 2): inv.Frame("red"), (10, 2, 1, 3): inv.Frame("yellow"), (8, 3, 1, 1): inv.Frame("gray")})
 
     def test_remove_large_frame_from_any_cell(self):
         for col in range(4, 6):
             for row in range(4):
-                frames = {(4, 0, 2, 4): "red", (6, 0, 1, 1): "green", (4, 4, 2, 1): "gray"}
+                frames = {(4, 0, 2, 4): inv.Frame("red"), (6, 0, 1, 1): inv.Frame("green"), (4, 4, 2, 1): inv.Frame("gray")}
                 self.assertEqual(inv.remove_frame(frames, col, row), (4, 0, 2, 4))
                 self.assertIsNone(inv.remove_frame(frames, col, row))
-                self.assertEqual(frames, {(6, 0, 1, 1): "green", (4, 4, 2, 1): "gray"})
+                self.assertEqual(frames, {(6, 0, 1, 1): inv.Frame("green"), (4, 4, 2, 1): inv.Frame("gray")})
 
     def merchant_shot(self):
         shot = Image.new("RGB", (1770, 1140))
@@ -153,10 +153,10 @@ class EvaluatorTests(unittest.TestCase):
         bag, _, right = views["inventory"]
         self.assertEqual(shop.descriptor(), "shop 22 215 840 840 12 12")
         self.assertEqual(bag.descriptor(), "inventory 2575 787 843 351 12 5")
-        left[0, 0, 2, 2] = "green"
+        left[0, 0, 2, 2] = inv.Frame("green")
         self.assertFalse(right)
-        right[0, 0, 2, 2] = "yellow"
-        self.assertEqual(left[0, 0, 2, 2], "green")
+        right[0, 0, 2, 2] = inv.Frame("yellow")
+        self.assertEqual(left[0, 0, 2, 2], inv.Frame("green"))
         # Switching to Earnings keeps only the backpack active.
         draw.rectangle((250, 130, 340, 160), fill="#ffe694")
         draw.rectangle((350, 130, 520, 160), fill="#654831")
@@ -175,7 +175,7 @@ class EvaluatorTests(unittest.TestCase):
         for col in (10, 11):
             for row in (9, 10, 11):
                 self.assertEqual(inv.footprint(image, col, row, (2, 3), grid), expected)
-        frame = inv.render({expected: "green"}, self.profile[0]["colors"], grid)
+        frame = inv.render({expected: inv.Frame("green")}, self.profile[0]["colors"], grid)
         self.assertEqual(frame.size, (840, 840))
         self.assertEqual(frame.getpixel((702, 632)), (72, 238, 148))
         self.assertEqual(frame.getpixel((837, 837)), (72, 238, 148))
@@ -183,6 +183,62 @@ class EvaluatorTests(unittest.TestCase):
         for col, row in ((12, 0), (0, 12), (-1, 0), (0, -1)):
             with self.assertRaises(ValueError):
                 inv.footprint(image, col, row, (1, 1), grid)
+
+    def test_price_labels(self):
+        for div, ex, label in [(0.00001, .003, "<0.01 ex"), (.125, 37.5, "37.5 ex"),
+                               (1, 300, "1 div"), (12.3456, 3703.68, "12.35 div")]:
+            self.assertEqual(inv.price_label(dict(source="poe.ninja", div=div, ex=ex)), label)
+        self.assertEqual(inv.price_label(dict(source="poe.ninja", div=.5)), "0.5 div")
+        self.assertEqual(inv.price_label(dict(source="POE2FUN", div=5)), "")
+        self.assertEqual(inv.price_label({}), "")
+
+    def test_price_on_one_cell_survives_redraw_and_clears_with_frame(self):
+        frames = {}
+        pos = (0, 0, 1, 1)
+        colors = self.profile[0]["colors"]
+        for grid in (inv.BAG, inv.SHOP):
+            inv.mark_frame(frames, pos, "purple", "2051.31 div")
+            inv.mark_frame(frames, (1, 0, 1, 1), "red")
+            image = inv.render(frames, colors, grid)
+            self.assertEqual(image.getpixel((35, 25)), inv.KEY)
+            self.assertGreater(image.crop((6, 45, 63, 63)).getextrema()[0][1], 200)
+            self.assertEqual(image.crop((76, 45, 133, 63)).getcolors(), [(57*18, inv.KEY)])
+            inv.mark_frame(frames, pos, "green")
+            self.assertEqual(inv.render(frames, colors, grid).getpixel((35, 55)), inv.KEY)
+            inv.remove_frame(frames, 0, 0)
+            self.assertNotIn(pos, frames)
+
+    def test_worker_publishes_stack_total_and_removes_price(self):
+        from poe2_market import favours_prices
+        from test_price_updates import document
+
+        spool = Path(self.temp) / "spool"
+        folder = spool / "inventory"
+        folder.mkdir(parents=True)
+        prices = Path(self.temp) / "prices.db"
+        snapshot = document()
+        snapshot["league"] = self.profile[0]["league"]
+        favours_prices.write_snapshot(snapshot, prices)
+        db = inv.history(Path(self.temp) / "history.db")
+        self.addCleanup(db.close)
+        self.merchant_shot().save(folder / "test_open.job", format="BMP")
+        os.utime(folder / "test_open.job", (1, 1))
+        text = "Item Class: Stackable Currency\nRarity: Currency\nExalted Orb\n--------\nStack Size: 3/20"
+        for order, (action, payload) in enumerate([("1", "inventory 0 0 0\n" + text),
+                                                  ("remove2", "0 0")], 2):
+            path = folder / f"test_{action}.job"
+            path.write_text(payload)
+            os.utime(path, (order, order))
+        with (patch.object(core.market, "PATH", prices), patch.object(inv, "history", return_value=db),
+              patch.object(inv.time, "sleep", side_effect=StopIteration), self.assertLogs(level="INFO") as logs,
+              self.assertRaises(StopIteration)):
+            inv.serve(spool)
+        details = json.loads(db.execute("SELECT details FROM evaluations").fetchone()[0])
+        self.assertAlmostEqual(details["estimate"]["div"], 3 / 315)
+        self.assertIn("source=poe.ninja quantity=3", "\n".join(logs.output))
+        with Image.open(folder / "test_1.bmp") as frame, Image.open(folder / "test_remove2.bmp") as cleared:
+            self.assertGreater(frame.crop((6, 45, 63, 63)).getextrema()[0][1], 200)
+            self.assertEqual(cleared.getpixel((35, 55)), inv.KEY)
 
     def test_model_frame_and_metadata(self):
         spool = Path(self.temp) / "spool"

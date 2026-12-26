@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 import time
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 from poe2_market import evaluate, rules
 from poe2_market.inventory import DATABASE, EQUIPMENT, clean, history, main, record
 
@@ -167,12 +167,53 @@ def footprint(image, col, row, size, grid=BAG, occupied=()):
     return left, top, w, h
 
 
-def mark_frame(frames, pos, color):
+@dataclass(frozen=True)
+class Frame:
+    color: str
+    price: str = ""
+
+
+def price_label(estimate):
+    if estimate.get("source") != "poe.ninja":
+        return ""
+    # Older market revisions only returned the total in divines.
+    if estimate["div"] < 1 and "ex" in estimate:
+        value, currency = estimate["ex"], "ex"
+    else:
+        value, currency = estimate["div"], "div"
+    if value < .01:
+        return "<0.01 " + currency
+    number = f"{value:.2f}".rstrip("0").rstrip(".") if value < 100 else f"{value:.0f}"
+    return f"{number} {currency}"
+
+
+@lru_cache(maxsize=8)
+def price_font(size):
+    try:
+        return ImageFont.truetype("DejaVuSans-Bold.ttf", size)
+    except OSError:
+        return ImageFont.load_default(size=size)
+
+
+def draw_price(draw, area, label):
+    left, _, right, bottom = area
+    width = right - left - 12
+    for size in range(15, 8, -1):
+        font = price_font(size)
+        if font.getlength(label) <= width:
+            break
+    center = (left + right) // 2
+    half = min((right - left) // 2 - 4, int(font.getlength(label) / 2) + 4)
+    draw.rectangle((center-half, bottom-23, center+half, bottom-4), fill="#120f14")
+    draw.text((center, bottom-14), label, anchor="mm", font=font, fill="#fff2cf")
+
+
+def mark_frame(frames, pos, color, price=""):
     # If every possible placement conflicted, discard only the stale marks.
     for other in list(frames):
         if other != pos and overlaps(pos, other):
             del frames[other]
-    frames[pos] = color
+    frames[pos] = Frame(color, price)
 
 
 def remove_frame(frames, col, row):
@@ -186,11 +227,13 @@ def remove_frame(frames, col, row):
 def render(frames, colors, grid=BAG):
     canvas = Image.new("RGB", grid.size, KEY)
     draw = ImageDraw.Draw(canvas)
-    for (x, y, w, h), color in frames.items():
+    for (x, y, w, h), frame in frames.items():
         area = (grid.x[x]-grid.x[0]+1, grid.y[y]-grid.y[0]+1,
                 grid.x[x+w]-grid.x[0]-2, grid.y[y+h]-grid.y[0]-2)
         draw.rectangle(area, outline="#120f14", width=5)
-        draw.rectangle((area[0]+1, area[1]+1, area[2]-1, area[3]-1), outline=colors[color], width=3)
+        draw.rectangle((area[0]+1, area[1]+1, area[2]-1, area[3]-1), outline=colors[frame.color], width=3)
+        if frame.price:
+            draw_price(draw, area, frame.price)
     return canvas
 
 
@@ -234,6 +277,12 @@ def forward_input(stream):
 
 
 def log_evaluation(ident, result, pos):
+    estimate = result["estimate"]
+    if estimate.get("source") == "poe.ninja":
+        logging.info("Evaluation #%s job=%s panel=%s pos=%s base=%r color=%s source=poe.ninja "
+                     "quantity=%s div=%s stamp=%s", ident, result["request_id"], result["panel"],
+                     pos, result["base"], result["color"], result["quantity"], estimate["div"], estimate["stamp"])
+        return
     ml = result.get("ml", {})
     level = logging.INFO
     if ml.get("reason") in ("invalid_item", "unavailable"):
@@ -315,7 +364,7 @@ def process_jobs(spool, trace):
                     pos = footprint(image, int(col), int(row), dimensions(result), grid, frames)
                     ident = record(db, item_text, result, pos)
                     log_evaluation(ident, result, pos)
-                    mark_frame(frames, pos, result["color"])
+                    mark_frame(frames, pos, result["color"], price_label(result["estimate"]))
                     publish_frame(job, grid, frames, profile)
             except Exception:
                 logging.exception("Inventory request failed job=%s evaluation=%s", job.stem, ident)
