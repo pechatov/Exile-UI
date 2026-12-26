@@ -19,7 +19,9 @@ If !token
 armed := 0, session := "", serial := 0, grids := {}, sending := 0, invEnabled := 1
 pendingOpen := "", pendingOx := 0, pendingOy := 0, pendingTries := 0
 SetKeyDelay, 12, 45
+hideoutUntil := 0
 OnMessage(0x8002, "InventoryTrigger")
+OnMessage(0x8003, "InventoryArea")
 InventoryHotkeys(0, 0, 0)
 InventoryProfile()
 SetTimer, InventoryProfile, 1000
@@ -39,10 +41,21 @@ InventoryTrigger(wParam)
     Return 0
 }
 
+InventoryArea(inHideout)
+{
+    global hideoutUntil
+    ; Stop probing if the main process or its log reader goes away.
+    hideoutUntil := inHideout ? A_TickCount + 2500 : 0
+    Return 0
+}
+
 InventoryOpen(isF6)
 {
-    global game, dir, session, invEnabled
+    global game, dir, session, invEnabled, hideoutUntil
     If !invEnabled || !WinActive("ahk_id " game)
+        Return
+    ; In hideouts I can also close the bag. Let the panel watcher handle both directions.
+    If (!isF6 && A_TickCount < hideoutUntil)
         Return
     InventoryClear()
     session := dir DllCall("GetCurrentProcessId") "-" A_TickCount
@@ -160,7 +173,29 @@ InventoryWatch:
         InventoryCheckPanels()
     Else If (session && !WinActive("ahk_id " game))
         InventoryClear()
+    If (invEnabled && A_TickCount < hideoutUntil && !pendingOpen && (!session || (armed && !grids.HasKey("inventory"))))
+        InventoryDetectBag()
 Return
+
+InventoryDetectBag()
+{
+    local
+    global game, session, invEnabled, hideoutUntil
+    If !WinActive("ahk_id " game)
+        Return
+    id := session
+    WinGetPos, ox, oy, width, height, ahk_id %game%
+    If (width != 3440 || height != 1440 || !InventoryPanelVisible("inventory", {corner: ""}, ox, oy))
+        Return
+    If (id != session || !invEnabled || A_TickCount >= hideoutUntil)
+        Return
+    InventoryTrace("hideout inventory detected")
+    ; Keep an open shop and its tab in the same session when the bag appears later.
+    If id
+        InventoryCapture()
+    Else
+        InventoryOpen(1)
+}
 
 ; Tooltips can cover the title. Use the same corner as Exile UI screen checks,
 ; ignoring flat backgrounds that would also match a closed panel.
@@ -414,8 +449,10 @@ InventoryCapture()
 {
     global session, game, pendingOpen, pendingOx, pendingOy, pendingTries
     id := session
-    If (!id || !WinActive("ahk_id " game))
+    If !id
         Return
+    If !WinActive("ahk_id " game)
+        Return InventoryClear()
     WinGetPos, ox, oy, width, height, ahk_id %game%
     If (width != 3440 || height != 1440)
         Return InventoryFailure("unexpected window size " width "x" height)
@@ -460,12 +497,14 @@ InventoryPollReady()
 {
     global session, armed, game, grids, pendingOpen, pendingOx, pendingOy, pendingTries
     id := pendingOpen
-    If (!id || id != session || !WinActive("ahk_id " game))
+    If (!id || id != session)
     {
         SetTimer, InventoryPollReady, Off
         pendingOpen := ""
         Return
     }
+    If !WinActive("ahk_id " game)
+        Return InventoryClear()
     file := id "_open"
     If FileExist(file ".ready")
     {
@@ -480,6 +519,8 @@ InventoryPollReady()
             fields := StrSplit(line, " "), key := fields[1]
             If (fields.Length() != 7 || !(key = "inventory" || key = "shop"))
                 Return InventoryFailure("invalid grid description")
+            If grids.HasKey(key)
+                Continue
             g := {x: pendingOx + fields[2], y: pendingOy + fields[3], w: fields[4], h: fields[5]
                 , cols: fields[6], rows: fields[7], layer: 0, tab: 0, pending: 0, revision: 0, queue: []
                 , ox: pendingOx, oy: pendingOy, misses: 0, paused: 0, bitmap: ""}
