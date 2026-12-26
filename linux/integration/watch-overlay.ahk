@@ -109,6 +109,12 @@ CheckDuplicateFrames()
 DuplicateFrameSources(file)
 {
     local
+    static cachedFile := "", cachedStamp := "", cachedFrames := {}
+    FileGetTime, mtime, %file%
+    FileGetSize, size, %file%
+    stamp := mtime "-" size
+    If (file = cachedFile && stamp = cachedStamp)
+        Return cachedFrames
     frames := {}
     IniRead, sections, %file%
     For _, name in StrSplit(sections, Chr(10), Chr(13))
@@ -128,6 +134,7 @@ DuplicateFrameSources(file)
         key := config["target x-coordinate"] "," config["target y-coordinate"] "," config["frame-width"] "," config["frame-height"]
         frames[key] := {name: name, x: config["source x-coordinate"], y: config["source y-coordinate"]}
     }
+    cachedFile := file, cachedStamp := stamp, cachedFrames := frames
     Return frames
 }
 
@@ -135,24 +142,45 @@ DuplicateFrameMissing(frame, x, y, w, height)
 {
     local
     static points := [[0.15,0.4], [0.75,0.6], [0.35,0.55], [0.55,0.32]]
+    If (w <= 0 || height <= 0)
+        Return false
     dc := DllCall("GetDC", "Ptr", 0, "Ptr")
     If !dc
         Return false
-    different := 0, similar := 0
-    For _, point in points
+    ; Copy both tiny rects into one memory DC (2 BitBlts instead of 8 screen GetPixel round-trips).
+    memDC := DllCall("CreateCompatibleDC", "Ptr", dc, "Ptr")
+    bmp := memDC ? DllCall("CreateCompatibleBitmap", "Ptr", dc, "Int", w * 2, "Int", height, "Ptr") : 0
+    If !bmp
     {
-        dx := Floor(w * point[1]), dy := Floor(height * point[2])
-        a := DllCall("GetPixel", "Ptr", dc, "Int", frame.x + dx, "Int", frame.y + dy, "UInt")
-        b := DllCall("GetPixel", "Ptr", dc, "Int", x + dx, "Int", y + dy, "UInt")
-        If (a = 0xFFFFFFFF || b = 0xFFFFFFFF)
-            Break
-        If (Abs((a & 255) - (b & 255)) + Abs(((a >> 8) & 255) - ((b >> 8) & 255)) + Abs((a >> 16) - (b >> 16)) > 48)
-            different++
-        Else
-            similar++
-        If (similar >= 2 || different >= 3)
-            Break
+        If memDC
+            DllCall("DeleteDC", "Ptr", memDC)
+        DllCall("ReleaseDC", "Ptr", 0, "Ptr", dc)
+        Return false
     }
+    oldBmp := DllCall("SelectObject", "Ptr", memDC, "Ptr", bmp, "Ptr")
+    okA := DllCall("BitBlt", "Ptr", memDC, "Int", 0, "Int", 0, "Int", w, "Int", height, "Ptr", dc, "Int", frame.x, "Int", frame.y, "UInt", 0x00CC0020)
+    okB := DllCall("BitBlt", "Ptr", memDC, "Int", w, "Int", 0, "Int", w, "Int", height, "Ptr", dc, "Int", x, "Int", y, "UInt", 0x00CC0020)
     DllCall("ReleaseDC", "Ptr", 0, "Ptr", dc)
+    different := 0, similar := 0
+    If (okA && okB)
+    {
+        For _, point in points
+        {
+            dx := Floor(w * point[1]), dy := Floor(height * point[2])
+            a := DllCall("GetPixel", "Ptr", memDC, "Int", dx, "Int", dy, "UInt")
+            b := DllCall("GetPixel", "Ptr", memDC, "Int", w + dx, "Int", dy, "UInt")
+            If (a = 0xFFFFFFFF || b = 0xFFFFFFFF)
+                Break
+            If (Abs((a & 255) - (b & 255)) + Abs(((a >> 8) & 255) - ((b >> 8) & 255)) + Abs((a >> 16) - (b >> 16)) > 48)
+                different++
+            Else
+                similar++
+            If (similar >= 2 || different >= 3)
+                Break
+        }
+    }
+    DllCall("SelectObject", "Ptr", memDC, "Ptr", oldBmp, "Ptr")
+    DllCall("DeleteObject", "Ptr", bmp)
+    DllCall("DeleteDC", "Ptr", memDC)
     Return different >= 3
 }

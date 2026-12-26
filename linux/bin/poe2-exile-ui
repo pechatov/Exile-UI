@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Steam launch wrapper: shared host XWayland session for PoE2, Exile UI, and Exiled Exchange 2."""
+import ctypes
 import os
 from pathlib import Path
 import re
@@ -10,6 +11,9 @@ import sys
 import tempfile
 import threading
 import time
+
+# Evdev X11 keycodes for W, A, S, D (layout-independent).
+WASD_KEYCODES = (25, 38, 39, 40)
 
 data = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share')) / 'exile-ui'
 state = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')) / 'exile-ui'
@@ -65,7 +69,141 @@ def sync_wine_desktop_title(stop_event, log):
             return
         except subprocess.SubprocessError:
             pass
-        stop_event.wait(5.0 if seen else 0.5)
+        stop_event.wait(30.0 if seen else 0.5)
+
+
+class _XKeyboardState(ctypes.Structure):
+    _fields_ = [
+        ('key_click_percent', ctypes.c_int),
+        ('bell_percent', ctypes.c_int),
+        ('bell_pitch', ctypes.c_uint),
+        ('bell_duration', ctypes.c_uint),
+        ('led_mask', ctypes.c_ulong),
+        ('global_auto_repeat', ctypes.c_int),
+        ('auto_repeats', ctypes.c_ubyte * 32),
+    ]
+
+
+class _XKeyboardControl(ctypes.Structure):
+    _fields_ = [
+        ('key_click_percent', ctypes.c_int),
+        ('bell_percent', ctypes.c_int),
+        ('bell_pitch', ctypes.c_int),
+        ('bell_duration', ctypes.c_int),
+        ('led', ctypes.c_int),
+        ('led_mode', ctypes.c_int),
+        ('key', ctypes.c_int),
+        ('auto_repeat_mode', ctypes.c_int),
+    ]
+
+
+def manage_wasd_autorepeat(stop_event, log):
+    """Disable X11 key auto-repeat on WASD while PoE2 is focused in XWayland.
+
+    XWayland can flush an auto-repeat KeyPress and the real KeyRelease in the
+    same millisecond (0ms delta), causing Wine/PoE2 to miss KeyRelease and
+    leave movement keys stuck down. Movement keys never need OS key-repeat;
+    restore the original per-key repeat bits on unfocus and on exit.
+    """
+    if os.environ.get('POE2_KEEP_WASD_REPEAT') == '1':
+        return
+    display_name = os.environ.get('DISPLAY', '').encode()
+    if not display_name:
+        return
+    try:
+        libx11 = ctypes.CDLL('libX11.so.6')
+    except OSError:
+        return
+
+    c_void_p = ctypes.c_void_p
+    c_ulong = ctypes.c_ulong
+    c_int = ctypes.c_int
+    c_char_p = ctypes.c_char_p
+
+    libx11.XOpenDisplay.argtypes = [c_char_p]
+    libx11.XOpenDisplay.restype = c_void_p
+    libx11.XCloseDisplay.argtypes = [c_void_p]
+    libx11.XCloseDisplay.restype = c_int
+    libx11.XSync.argtypes = [c_void_p, c_int]
+    libx11.XFree.argtypes = [c_void_p]
+    libx11.XGetKeyboardControl.argtypes = [c_void_p, ctypes.POINTER(_XKeyboardState)]
+    libx11.XChangeKeyboardControl.argtypes = [
+        c_void_p, c_ulong, ctypes.POINTER(_XKeyboardControl)
+    ]
+    libx11.XGetInputFocus.argtypes = [
+        c_void_p, ctypes.POINTER(c_ulong), ctypes.POINTER(c_int)
+    ]
+    libx11.XFetchName.argtypes = [c_void_p, c_ulong, ctypes.POINTER(c_char_p)]
+    libx11.XFetchName.restype = c_int
+    err_handler = ctypes.CFUNCTYPE(c_int, c_void_p, c_void_p)(lambda _d, _e: 0)
+    libx11.XSetErrorHandler.argtypes = [type(err_handler)]
+    libx11.XSetErrorHandler(err_handler)
+
+    dpy = libx11.XOpenDisplay(display_name)
+    if not dpy:
+        return
+
+    kb_mask = (1 << 6) | (1 << 7)  # KBKey | KBAutoRepeatMode
+    orig_on = []
+    suppressed = False
+    name_cache = {}
+
+    def set_repeat(keycodes, enabled):
+        mode = 1 if enabled else 0  # AutoRepeatModeOn / AutoRepeatModeOff
+        for kc in keycodes:
+            ctrl = _XKeyboardControl(key=kc, auto_repeat_mode=mode)
+            libx11.XChangeKeyboardControl(dpy, kb_mask, ctypes.byref(ctrl))
+        libx11.XSync(dpy, 0)
+
+    def focus_is_poe():
+        foc = c_ulong(0)
+        rev = c_int(0)
+        libx11.XGetInputFocus(dpy, ctypes.byref(foc), ctypes.byref(rev))
+        wid = foc.value
+        if wid <= 1:
+            return False
+        cached = name_cache.get(wid)
+        if cached is not None:
+            return cached
+        ptr = c_char_p()
+        title = ''
+        if libx11.XFetchName(dpy, wid, ctypes.byref(ptr)) and ptr.value:
+            title = ptr.value.decode('utf-8', 'replace')
+            libx11.XFree(ptr)
+        is_poe = title in ('Path of Exile 2', 'ExileUI - Wine desktop')
+        if title:
+            if len(name_cache) > 64:
+                name_cache.clear()
+            name_cache[wid] = is_poe
+        return is_poe
+
+    try:
+        st = _XKeyboardState()
+        libx11.XGetKeyboardControl(dpy, ctypes.byref(st))
+        orig_on = [
+            kc for kc in WASD_KEYCODES
+            if st.auto_repeats[kc >> 3] & (1 << (kc & 7))
+        ]
+        if not orig_on:
+            return
+        log.write(f'[poe2-exile-ui] Managing X11 WASD auto-repeat for keycodes {orig_on}\n')
+        log.flush()
+        while not stop_event.is_set():
+            want_off = focus_is_poe()
+            if want_off != suppressed:
+                set_repeat(orig_on, not want_off)
+                suppressed = want_off
+            stop_event.wait(0.25)
+    except Exception as exc:
+        log.write(f'[poe2-exile-ui] WASD auto-repeat guard warning: {exc}\n')
+        log.flush()
+    finally:
+        if suppressed and orig_on:
+            try:
+                set_repeat(orig_on, True)
+            except Exception:
+                pass
+        libx11.XCloseDisplay(dpy)
 
 
 def maybe_start_exiled_exchange(log):
@@ -177,6 +315,10 @@ with tempfile.TemporaryDirectory(prefix='ocr-', dir=state) as spool, (state / 's
         target=sync_wine_desktop_title, args=(stop_title_sync, log), daemon=True,
     )
     title_thread.start()
+    repeat_thread = threading.Thread(
+        target=manage_wasd_autorepeat, args=(stop_title_sync, log), daemon=True,
+    )
+    repeat_thread.start()
     result_code = 0
 
     def handle_stop(signum, _frame):
@@ -191,6 +333,7 @@ with tempfile.TemporaryDirectory(prefix='ocr-', dir=state) as spool, (state / 's
     finally:
         stop_title_sync.set()
         title_thread.join(timeout=2)
+        repeat_thread.join(timeout=2)
         for child in workers:
             child.terminate()
         for child in workers:

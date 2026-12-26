@@ -250,7 +250,11 @@ Cloneframes_Show()
 {
 	local
 	global vars, settings
+	static cache := {}
 
+	screenDC := 0
+	Try
+	{
 	For cloneframe, val in vars.cloneframes.list
 	{
 		If !(vars.cloneframes.editing && cloneframe = vars.cloneframes.editing) && (!val.enable || (cloneframe = "settings_cloneframe")
@@ -269,11 +273,30 @@ Cloneframes_Show()
 
 		If !WinExist("ahk_id " vars.hwnd.cloneframes[cloneframe])
 			Gui, % "cloneframe_" StrReplace(cloneframe, " ", "_") ": Show", NA
-		pBitmap := Gdip_BitmapFromScreen(vars.monitor.x + val.xSource "|" vars.monitor.y + val.ySource "|" val.width "|" val.height)
-		width := val.width* val.xScale/100, height := val.height* val.yScale/100
-		hbmBitmap := CreateDIBSection(width, height), hdcBitmap := CreateCompatibleDC(), obmBitmap := SelectObject(hdcBitmap, hbmBitmap), gBitmap := Gdip_GraphicsFromHDC(hdcBitmap)
-		Gdip_SetInterpolationMode(gBitmap, 0)
-		Gdip_DrawImage(gBitmap, pBitmap, 0, 0, width, height, 0, 0, val.width, val.height, 0.2 + 0.16* val.opacity)
+		If !screenDC
+			screenDC := GetDC()
+		sw := val.width, sh := val.height
+		width := Round(val.width * val.xScale / 100), height := Round(val.height * val.yScale / 100)
+		If (sw <= 0 || sh <= 0 || width <= 0 || height <= 0)
+			Continue
+		surf := cache[cloneframe]
+		If !IsObject(surf) || (surf.sw != sw || surf.sh != sh || surf.dw != width || surf.dh != height)
+		{
+			If IsObject(surf)
+			{
+				SelectObject(surf.shdc, surf.sobm), DeleteObject(surf.shbm), DeleteDC(surf.shdc)
+				Gdip_DeleteGraphics(surf.g), SelectObject(surf.dhdc, surf.dobm), DeleteObject(surf.dhbm), DeleteDC(surf.dhdc)
+			}
+			shdc := CreateCompatibleDC(), shbm := CreateDIBSection(sw, sh, shdc), sobm := SelectObject(shdc, shbm)
+			dhdc := CreateCompatibleDC(), dhbm := CreateDIBSection(width, height, dhdc), dobm := SelectObject(dhdc, dhbm)
+			g := Gdip_GraphicsFromHDC(dhdc)
+			Gdip_SetInterpolationMode(g, 0)
+			Gdip_SetCompositingMode(g, 1)
+			surf := cache[cloneframe] := {"sw": sw, "sh": sh, "dw": width, "dh": height, "shdc": shdc, "shbm": shbm, "sobm": sobm, "dhdc": dhdc, "dhbm": dhbm, "dobm": dobm, "g": g}
+		}
+		BitBlt(surf.shdc, 0, 0, sw, sh, screenDC, vars.monitor.x + val.xSource, vars.monitor.y + val.ySource)
+		pBitmap := Gdip_CreateBitmapFromHBITMAP(surf.shbm)
+		Gdip_DrawImage(surf.g, pBitmap, 0, 0, width, height, 0, 0, sw, sh, 0.2 + 0.16 * val.opacity)
 		If vars.cloneframes.editing && (cloneframe = vars.cloneframes.editing)
 		{
 			If !IsObject(vars.hwnd.cloneframe_borders)
@@ -317,12 +340,14 @@ Cloneframes_Show()
 				Gui, cloneframe_border2: Show, % "NA x"vars.monitor.x + val.xTarget - 12 " y"vars.monitor.y + val.yTarget - 12 " AutoSize"
 			}
 		}
-		UpdateLayeredWindow(vars.hwnd.cloneframes[cloneframe], hdcBitmap, vars.monitor.x + val.xTarget, vars.monitor.y + val.yTarget, width, height)
+		UpdateLayeredWindow(vars.hwnd.cloneframes[cloneframe], surf.dhdc, vars.monitor.x + val.xTarget, vars.monitor.y + val.yTarget, width, height)
 		Gdip_DisposeImage(pBitmap)
-		SelectObject(hdcBitmap, obmBitmap)
-		DeleteObject(hbmBitmap)
-		DeleteDC(hdcBitmap)
-		Gdip_DeleteGraphics(gBitmap)
+	}
+	}
+	Finally
+	{
+		If screenDC
+			ReleaseDC(screenDC)
 	}
 }
 

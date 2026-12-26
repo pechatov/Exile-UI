@@ -90,7 +90,7 @@ Hotkeys_ESC()
 	LinuxFavoursClose()
 	If vars.hwnd.settings.main && WinActive("ahk_id " vars.hwnd.settings.main)
 	{
-		KeyWait, ESC
+		LinuxKeyWait("ESC")
 		Settings_menuClose()
 		Return
 	}
@@ -98,15 +98,14 @@ Hotkeys_ESC()
 	If vars.hwnd.radial.main && WinExist("ahk_id " vars.hwnd.radial.main)
 	{
 		LLK_Overlay(vars.hwnd.radial.main, "destroy"), vars.hwnd.radial.main := ""
-		KeyWait, ESC
+		LinuxKeyWait("ESC")
 		Return
 	}
 	KeyWait, ESC, T0.25
 	If ErrorLevel
 	{
 		Gui_MenuWidget()
-		KeyWait, ESC
-		KeyWait, SC001
+		LinuxKeyWait("ESC")
 		Sleep 200
 		Return
 	}
@@ -228,7 +227,10 @@ Hotkeys_ESC()
 		If !consumed || passESC
 		{
 			SendInput, {Blind}{ESC down}
-			KeyWait, ESC
+			If GetKeyState("ESC", "P")
+				LinuxKeyWait("ESC")
+			Else
+				Sleep, 25
 			SendInput, {Blind}{ESC up}
 		}
 	}
@@ -237,10 +239,13 @@ Hotkeys_ESC()
 		If vars.hwnd.async_pricing.main && WinExist("ahk_id " vars.hwnd.async_pricing.main)
 			AsyncTradeReprice("close")
 		SendInput, {Blind}{ESC down}
-		KeyWait, ESC
+		If GetKeyState("ESC", "P")
+			LinuxKeyWait("ESC")
+		Else
+			Sleep, 25
 		SendInput, {Blind}{ESC up}
 	}
-	KeyWait, ESC
+	LinuxKeyWait("ESC")
 }
 
 Hotkeys_RemoveModifiers(hotkey)
@@ -360,10 +365,13 @@ Hotkeys_Tab()
 	If !settings.hotkeys.tabblock && !active
 	{
 		SendInput, % "{Blind}{" vars.hotkeys.tab " DOWN}"
-		KeyWait, % vars.hotkeys.tab
+		If GetKeyState(vars.hotkeys.tab, "P")
+			LinuxKeyWait(vars.hotkeys.tab)
+		Else
+			Sleep, 25
 		SendInput, % "{Blind}{" vars.hotkeys.tab " UP}"
 	}
-	Else KeyWait, % vars.hotkeys.tab
+	Else LinuxKeyWait(vars.hotkeys.tab)
 
 	If longpress
 		Leveltracker_PobSkilltree("close")
@@ -420,7 +428,7 @@ Hotkeys_Tab()
 	If InStr(active, " lab") && WinExist("ahk_id "vars.hwnd.lab.main)
 		LLK_Overlay(vars.hwnd.lab.main, "destroy"), LLK_Overlay(vars.hwnd.lab.button, "destroy"), vars.lab.toggle := 0
 
-	If active && !settings.general.dev
+	If active && !settings.general.dev && !WinActive("ahk_group poe_window")
 		WinActivate, ahk_group poe_window
 	Sleep 100
 }

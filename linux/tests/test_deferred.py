@@ -102,3 +102,40 @@ class DeferredTests(unittest.TestCase):
         draw.rectangle((34, 16, 38, 17), fill="white")
         self.assertEqual(ui.stack(tile, "."), 1)
         run.assert_not_called()
+
+    def test_socketed_item_matches_catalogue_ref(self):
+        art = Image.new("RGB", (141, 211))
+        draw = ImageDraw.Draw(art)
+        draw.rectangle((18, 12, 122, 198), fill=(110, 80, 50))
+        draw.ellipse((35, 30, 105, 95), fill=(180, 130, 60))
+        tile = in_grid(art, framed=False)
+        tdraw = ImageDraw.Draw(tile)
+        # Draw an empty equipment socket centered on the artwork (matching Icon.sockets geometry).
+        tdraw.ellipse((44, 78, 96, 130), fill=(150, 135, 115))
+        tdraw.ellipse((51, 85, 89, 123), fill=(15, 14, 12))
+        grid = Image.new("RGB", ui.GRID)
+        grid.paste(tile, (0, 0))
+        refs = {(2, 3): [(ui.Icon(art, 2, 3, preserve_aspect=True), [("Coat", "Socketed", "Unique")])]}
+        offers = ui.scan(grid, refs, None, read_counts=False)
+        self.assertEqual(
+            [(o.x, o.y, o.w, o.h, o.name) for o in offers],
+            [(0, 0, 2, 3, "Socketed")],
+        )
+
+    def test_mismatched_aspect_catalogue_icon_matches_centered_tile(self):
+        # Mirrors 2x3 Foci whose poe2db artwork is square (212x212) and centered in-game.
+        square_art = Image.new("RGB", (212, 212), (0, 0, 0))
+        draw = ImageDraw.Draw(square_art)
+        draw.ellipse((24, 24, 188, 188), fill=(140, 110, 70))
+        draw.rectangle((70, 50, 142, 162), fill=(210, 160, 80))
+        slot = Image.new("RGB", (141, 211), (0, 0, 0))
+        centered = square_art.resize((141, 141), Image.Resampling.BILINEAR)
+        slot.paste(centered, (0, 35))
+        grid = Image.new("RGB", ui.GRID)
+        grid.paste(in_grid(slot, framed=False), (0, 0))
+        refs = {(2, 3): [(ui.Icon(square_art, 2, 3, preserve_aspect=True), [("Focus", "Centered", "Unique")])]}
+        offers = ui.scan(grid, refs, None, read_counts=False)
+        self.assertEqual(
+            [(o.x, o.y, o.w, o.h, o.name) for o in offers],
+            [(0, 0, 2, 3, "Centered")],
+        )

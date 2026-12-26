@@ -4,6 +4,39 @@ LinuxSettings()
     Settings_menu("general", 0, 0)
 }
 
+; Wait for physical key release, but break immediately if PoE loses focus
+; or after maxMs so synthetic key-up events and hotkey states never deadlock.
+LinuxKeyWait(key, maxMs := 10000)
+{
+    local
+    If (key = "")
+        Return
+    start := A_TickCount
+    While GetKeyState(key, "P") && WinActive("ahk_group poe_ahk_window") && (A_TickCount - start < maxMs)
+        Sleep, 10
+}
+
+; Send Ctrl+C without releasing/re-pressing held Shift/Alt modifiers (which
+; can leave modifiers stuck down in Wine when SendInput falls back to SendEvent).
+LinuxCopyItem()
+{
+    local
+    pressedCtrl := !GetKeyState("Ctrl", "P")
+    Try
+    {
+        If pressedCtrl
+            SendInput, {Blind}{LControl down}
+        SendInput, {Blind}{SC02E down}
+        Sleep, 20
+        SendInput, {Blind}{SC02E up}
+    }
+    Finally
+    {
+        If pressedCtrl
+            SendInput, {Blind}{LControl up}
+    }
+}
+
 ; Wine paints later-added background controls (disabled full progress bars in v1.65
 ; and Gui_BackgroundPanel SS_BITMAP Pic controls in v1.66+) above the labels/icons
 ; they decorate. Hide those overlapping backgrounds while preserving text, icons,
@@ -12,7 +45,7 @@ LinuxPaint()
 {
     local
     global vars
-    static pid := DllCall("GetCurrentProcessId")
+    static pid := DllCall("GetCurrentProcessId"), painted := {}
     LinuxCampaign()
     request := A_ScriptDir "\..\settings.request"
     If FileExist(request)
@@ -21,13 +54,18 @@ LinuxPaint()
         LinuxSettings()
     }
     WinGet, windows, List, ahk_pid %pid%
+    alive := {}
     Loop, %windows%
     {
         hwnd := windows%A_Index%, changed := 0, labels := [], pics := [], backgrounds := []
+        alive[hwnd] := 1
         If (hwnd = vars.hwnd.iteminfo.main) || (hwnd = vars.hwnd.stash.main) || (hwnd = vars.hwnd.actdecoder.main)
             Continue
         WinGetPos,,, winW, winH, ahk_id %hwnd%
         WinGet, controls, ControlListHwnd, ahk_id %hwnd%
+        sig := winW "," winH "," StrLen(controls)
+        If (painted[hwnd] = sig)
+            Continue
         Loop, Parse, controls, `n
         {
             control := A_LoopField
@@ -96,7 +134,14 @@ LinuxPaint()
         }
         If changed
             WinSet, Redraw,, ahk_id %hwnd%
+        painted[hwnd] := sig
     }
+    stale := []
+    For hwnd in painted
+        If !alive.HasKey(hwnd)
+            stale.Push(hwnd)
+    For _, hwnd in stale
+        painted.Delete(hwnd)
 }
 
 LinuxCampaign()
@@ -171,10 +216,18 @@ LinuxPruneHotkeys()
     mapmods := (mapinfo || (vars.hwnd.settings.main && WinExist("ahk_id " vars.hwnd.settings.main))) ? 1 : 0
     iteminfo := ((vars.hwnd.iteminfo.main && WinExist("ahk_id " vars.hwnd.iteminfo.main)) || (vars.hwnd.iteminfo_markers.1 && WinExist("ahk_id " vars.hwnd.iteminfo_markers.1))) ? 1 : 0
     itemcmp := (settings.features.iteminfo && settings.iteminfo.compare) ? 1 : 0
-    maptracker := (vars.hwnd.maptracker.main && WinExist("ahk_id " vars.hwnd.maptracker.main)) ? 1 : 0
+    maptracker := (vars.hwnd.maptracker.main && vars.general.wMouse = vars.hwnd.maptracker.main && WinExist("ahk_id " vars.hwnd.maptracker.main)) ? 1 : 0
     notepad := ((vars.hwnd.notepad.main && WinExist("ahk_id " vars.hwnd.notepad.main)) || (IsObject(vars.hwnd.notepad_widgets) && vars.hwnd.notepad_widgets.Count())) ? 1 : 0
     searchctx := (vars.hwnd.searchstrings_context && WinExist("ahk_id " vars.hwnd.searchstrings_context)) ? 1 : 0
     omnictx := (vars.hwnd.omni_context.main && WinExist("ahk_id " vars.hwnd.omni_context.main)) ? 1 : 0
+    async := (vars.hwnd.async.main && WinExist("ahk_id " vars.hwnd.async.main)) ? 1 : 0
+    anoints := (vars.hwnd.anoints.main && WinExist("ahk_id " vars.hwnd.anoints.main)) ? 1 : 0
+    statlas := (vars.hwnd.statlas.main && WinExist("ahk_id " vars.hwnd.statlas.main)) ? 1 : 0
+    searchscroll := (vars.tooltip_mouse.name = "searchstring") ? 1 : 0
+    snipwin := (vars.hwnd.snip.main && WinExist("ahk_id " vars.hwnd.snip.main)) ? 1 : 0
+    mapkills := (settings.maptracker.kills && settings.features.maptracker) ? 1 : 0
+    tabhold := (settings.hotkeys.tabblock || settings.qol.notepad || settings.qol.alarm || settings.features.actdecoder || settings.features.leveltracker || (settings.features.mapinfo && settings.mapinfo.tabtoggle) || settings.features.maptracker || settings.qol.lab) ? 1 : 0
+    inv := settings.features.inventory ? 1 : 0
 
     If (prev.snip != snip)
     {
@@ -382,6 +435,9 @@ LinuxPruneHotkeys()
     If (prev.stash != stash)
     {
         prev.stash := stash
+        Hotkey, If, LinuxStashHeader()
+        LinuxSetHotkeys(["~WheelUp", "~WheelDown"], stash)
+
         Hotkey, If, vars.hwnd.stash.main && WinExist("ahk_id " vars.hwnd.stash.main) && InStr(vars.stash.hover`, "tab_")
         LinuxSetHotkeys(["*~LButton"], stash)
 
@@ -465,6 +521,65 @@ LinuxPruneHotkeys()
         prev.omnictx := omnictx
         Hotkey, If, vars.hwnd.omni_context.main && WinExist("ahk_id " vars.hwnd.omni_context.main) && (vars.general.wMouse = vars.hwnd.poe_client)
         LinuxSetHotkeys(["~LButton"], omnictx)
+    }
+
+    If (prev.async != async)
+    {
+        prev.async := async
+        Hotkey, If, vars.hwnd.async.main && WinExist("ahk_id " vars.hwnd.async.main)
+        LinuxSetHotkeys(["~SC038"], async)
+    }
+
+    If (prev.anoints != anoints)
+    {
+        prev.anoints := anoints
+        Hotkey, If, vars.hwnd.anoints.main && (vars.general.wMouse = vars.hwnd.anoints.main) && IsNumber(SubStr(LLK_HasVal(vars.hwnd.anoints`, vars.general.cMouse)`, 1`, 1))
+        LinuxSetHotkeys(["WheelUp", "WheelDown"], anoints)
+    }
+
+    If (prev.statlas != statlas)
+    {
+        prev.statlas := statlas
+        Hotkey, If, vars.hwnd.statlas.main && (vars.general.cMouse = vars.hwnd.statlas.tier)
+        LinuxSetHotkeys(["WheelUp", "WheelDown"], statlas)
+
+        Hotkey, If, vars.hwnd.statlas.main
+        LinuxSetHotkeys(["WheelUp", "WheelDown"], statlas)
+    }
+
+    If (prev.searchscroll != searchscroll)
+    {
+        prev.searchscroll := searchscroll
+        Hotkey, If, (vars.tooltip_mouse.name = "searchstring")
+        LinuxSetHotkeys(["SC001", "WheelUp", "WheelDown"], searchscroll)
+    }
+
+    If (prev.snipwin != snipwin)
+    {
+        prev.snipwin := snipwin
+        Hotkey, If, WinActive("ahk_id "vars.hwnd.snip.main)
+        LinuxSetHotkeys(["SC001", "*Up", "*Down", "*Left", "*Right"], snipwin)
+    }
+
+    If (prev.mapkills != mapkills)
+    {
+        prev.mapkills := mapkills
+        Hotkey, If, settings.maptracker.kills && settings.features.maptracker && (vars.maptracker.refresh_kills = 1)
+        LinuxSetHotkeys([Hotkeys_Convert(settings.hotkeys.omnikey)], mapkills)
+    }
+
+    If (prev.tabhold != tabhold)
+    {
+        prev.tabhold := tabhold
+        Hotkey, IfWinActive, ahk_group poe_ahk_window
+        LinuxSetHotkeys([Hotkeys_Convert(settings.hotkeys.tab)], tabhold)
+    }
+
+    If (prev.inv != inv)
+    {
+        prev.inv := inv
+        Hotkey, IfWinActive, ahk_group poe_window
+        LinuxSetHotkeys(["~SC017", "F6"], inv)
     }
 
     Hotkey, If

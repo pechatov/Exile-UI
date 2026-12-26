@@ -174,11 +174,11 @@ class RestoreTests(unittest.TestCase):
             expr = raw.replace("`,", ",")
             self.assertIn("#If " + expr, if_lines)
             pruned_set.add("#If " + expr)
-        # Every #If hotkey on WASD/QER/Shift/Space/1-5/mouse buttons in modules/hotkeys.ahk must be pruned.
+        # Every #If hotkey on combat/mouse/alt/wheel/esc keys in modules/hotkeys.ahk must be pruned.
         combat_keys = {
             "SC011", "SC01E", "SC01F", "SC020", "SC010", "SC012", "SC013",
-            "SC039", "SC02A", "SC002", "SC003", "SC004", "SC005", "SC006",
-            "LButton", "RButton", "MButton",
+            "SC039", "SC02A", "SC038", "SC001", "SC002", "SC003", "SC004", "SC005", "SC006",
+            "LButton", "RButton", "MButton", "WheelUp", "WheelDown",
         }
         ctx = ""
         for s in logical_lines:
@@ -190,3 +190,21 @@ class RestoreTests(unittest.TestCase):
                 base = key.lstrip("~*$!^+<>#").split()[0]
                 if base in combat_keys:
                     self.assertIn(ctx, pruned_set, f"Unpruned combat #If hotkey: {key} under {ctx}")
+        # Prevent Wine hook stalls and stuck keys from Critical timers or non-Blind sends.
+        omni_ahk = (repo / "modules/omni-key.ahk").read_text(encoding="utf-8-sig")
+        self.assertIn("LinuxKeyWait(", hotkeys_ahk)
+        self.assertIn("LinuxKeyWait(", omni_ahk)
+        self.assertIn("LinuxCopyItem()", omni_ahk)
+        self.assertNotIn("Critical", favours_ahk)
+        self.assertNotIn("Critical", inventory_ahk)
+        self.assertNotIn("SendEvent, ^{c}", inventory_ahk)
+        self.assertIn('OnMessage(0x8002, "InventoryTrigger")', inventory_ahk)
+        self.assertIn("InventoryDismissKeyDown(", inventory_ahk)
+        self.assertNotIn("~*SC020", inventory_ahk)
+        self.assertIn("+E0x08000000", inventory_ahk)
+        self.assertIn("+E0x08000000", favours_ahk)
+        self.assertIn("LinuxInventoryTrigger(", favours_ahk)
+        launcher = (repo / "linux/bin/poe2-exile-ui").read_text(encoding="utf-8")
+        self.assertIn("manage_wasd_autorepeat", launcher)
+        launch_ahk = (repo / "linux/integration/launch.ahk").read_text(encoding="utf-8-sig")
+        self.assertIn("WaitForSingleObject", launch_ahk)

@@ -100,11 +100,45 @@ def deferred_frame(tile):
     return lined(green) and lined(green.transpose(Image.Transpose.TRANSPOSE))
 
 
+def fit_icon(im, w, h, preserve_aspect=False):
+    tw, th = 18 * w, 18 * h
+    iw, ih = im.size
+    if not preserve_aspect or not iw or not ih or abs((iw / ih) - (w / h)) / (w / h) <= 0.06:
+        return im.resize((tw, th), Image.Resampling.BILINEAR)
+    # PoE 2 centers mismatched artwork (e.g. 2x3 Foci or 2x4 Quarterstaves)
+    # inside the slot without stretching it.
+    scale = min(tw / iw, th / ih)
+    nw, nh = max(1, round(iw * scale)), max(1, round(ih * scale))
+    resized = im.resize((nw, nh), Image.Resampling.BILINEAR)
+    canvas = Image.new("RGB", (tw, th), (0, 0, 0))
+    canvas.paste(resized, ((tw - nw + 1) // 2, (th - nh + 1) // 2))
+    return canvas
+
+
 class Icon:
-    def __init__(self, im, w, h, framed=False):
-        self.small = im.resize((18 * w, 18 * h), Image.Resampling.BILINEAR)
+    def __init__(self, im, w, h, framed=False, preserve_aspect=False):
+        self.small = fit_icon(im, w, h, preserve_aspect)
         self.framed = framed
         self.vectors = {}
+
+    @cached_property
+    def coarse(self):
+        """Low-resolution inner-box unit vectors for fast coarse candidate filtering."""
+        tw, th = self.small.size
+        w, h = max(1, tw // 18), max(1, th // 18)
+        inner = self.small.crop((2, 2, tw - 2, th - 2)) if tw > 6 and th > 6 else self.small
+        raw = inner.resize((6 * w, 6 * h), Image.Resampling.BILINEAR).tobytes()
+        rgb = list(raw)
+        gray = [
+            (3 * raw[i] + 6 * raw[i + 1] + raw[i + 2]) // 10
+            for i in range(0, len(raw), 3)
+        ]
+        nr = math.sqrt(math.sumprod(rgb, rgb)) or 1.0
+        ng = math.sqrt(math.sumprod(gray, gray)) or 1.0
+        return (
+            tuple(v / nr for v in rgb),
+            tuple(v / ng for v in gray),
+        )
 
     @cached_property
     def sockets(self):
@@ -146,20 +180,51 @@ def vector(small, framed):
     # into the artwork than the ordinary bottom-right corner ornament.
     edge, corner = (2, 7) if framed else (1, 5)
     width, height = small.size
-    pixels = small.load()
-    data = [
-        v
-        for y in range(edge, height - edge)
-        for x in range(edge, width - edge)
-        if not (x < 5 and y < 5 or x >= width - corner and y >= height - corner)
-        for v in pixels[x, y]
-    ]
+    raw = small.tobytes()
+    data = []
+    gray = []
+    for y in range(edge, height - edge):
+        x_start = 5 if y < 5 else edge
+        x_end = width - corner if y >= height - corner else width - edge
+        row_off = y * width * 3
+        seg = raw[row_off + x_start * 3 : row_off + x_end * 3]
+        data.extend(seg)
+        for i in range(0, len(seg), 3):
+            gray.append((3 * seg[i] + 6 * seg[i + 1] + seg[i + 2]) // 10)
     # PoE desaturates unaffordable rewards. Compare those to the same
     # luminance projection of the catalogue, keeping colour for the rest.
-    gray = [
-        (3 * r + 6 * g + b) // 10 for r, g, b in zip(data[::3], data[1::3], data[2::3])
-    ]
-    return tuple((v, math.sqrt(math.sumprod(v, v)) or 1) for v in (data, gray))
+    nd = math.sqrt(math.sumprod(data, data)) or 1.0
+    ng = math.sqrt(math.sumprod(gray, gray)) or 1.0
+    return (
+        (tuple(v / nd for v in data), 1.0),
+        (tuple(v / ng for v in gray), 1.0),
+    )
+
+
+@lru_cache(maxsize=256)
+def _socket_indices(width, height, framed, sockets):
+    edge, corner = (2, 7) if framed else (1, 5)
+    mask = Image.new("L", (width, height), 0)
+    draw = ImageDraw.Draw(mask)
+    for sx, sy in sockets:
+        draw.ellipse((sx - 8, sy - 8, sx + 7, sy + 7), fill=1)
+    bits = mask.tobytes()
+    rgb_idx = []
+    gray_idx = []
+    gi = 0
+    for y in range(edge, height - edge):
+        x_start = 5 if y < 5 else edge
+        x_end = width - corner if y >= height - corner else width - edge
+        row_off = y * width
+        for x in range(x_start, x_end):
+            if bits[row_off + x]:
+                gray_idx.append(gi)
+                ri = gi * 3
+                rgb_idx.append(ri)
+                rgb_idx.append(ri + 1)
+                rgb_idx.append(ri + 2)
+            gi += 1
+    return tuple(rgb_idx), tuple(gray_idx)
 
 
 def similarity(icon, pattern, gray):
@@ -171,20 +236,22 @@ def similarity(icon, pattern, gray):
 
 def confirmed_similarity(icon, pattern, gray):
     # A socket can cover the artwork on either side of the comparison.
-    # Mask the same pixels on both sides to compare the visible artwork.
-    sockets = set(icon.sockets + pattern.sockets)
+    # Mask the same vector indices on both sides without copying images.
+    sockets = tuple(sorted(set(icon.sockets + pattern.sockets)))
     if not sockets:
         return similarity(icon, pattern, gray)
     framed = icon.framed or pattern.framed
-    vectors = []
-    for ref in (icon, pattern):
-        small = ref.small.copy()
-        draw = ImageDraw.Draw(small)
-        for x, y in sockets:
-            draw.ellipse((x - 8, y - 8, x + 7, y + 7), fill=0)
-        vectors.append(vector(small, framed)[gray])
-    (a, norm), (b, length) = vectors
-    return math.sumprod(a, b) / (norm * length)
+    s_idx = _socket_indices(*icon.small.size, framed, sockets)[gray]
+    if not s_idx:
+        return similarity(icon, pattern, gray)
+    a, _ = icon.vector(framed)[gray]
+    b, _ = pattern.vector(framed)[gray]
+    dot = math.sumprod(a, b) - sum(a[i] * b[i] for i in s_idx)
+    na_sq = 1.0 - sum(a[i] * a[i] for i in s_idx)
+    nb_sq = 1.0 - sum(b[i] * b[i] for i in s_idx)
+    if na_sq <= 1e-9 or nb_sq <= 1e-9:
+        return 0.0
+    return dot / math.sqrt(na_sq * nb_sq)
 
 
 def library(rows):
@@ -199,7 +266,7 @@ def library(rows):
             continue
         bg = Image.new("RGB", im.size)
         bg.paste(im, (0, 0), im)
-        result[w, h].append((Icon(bg, w, h), sorted(set(names))))
+        result[w, h].append((Icon(bg, w, h, preserve_aspect=True), sorted(set(names))))
     return result
 
 
@@ -566,6 +633,7 @@ def scan(im, refs, tessdata, learned=None, *, read_counts=True):
                 if red_slot(pixels):
                     red_cells.add((x, y))
     offers = []
+    stack_jobs = []
     sizes = refs.keys() | learned.keys()
     for x, y in sorted(occupied, key=lambda pos: (pos[1], pos[0])):
         if (x, y) not in occupied:
@@ -580,10 +648,36 @@ def scan(im, refs, tessdata, learned=None, *, read_counts=True):
                 score = confirmed_similarity(features, pattern, gray or is_gray)
                 key = (w, h, item)
                 confirmed[key] = max(score, confirmed.get(key, 0))
-            for pattern, names in refs.get((w, h), ()):
-                score = similarity(features, pattern, gray)
-                if score > 0.89:
-                    candidates.append((score, w, h, names))
+            size_refs = refs.get((w, h))
+            if size_refs:
+                framed = features.framed
+                socks = features.sockets
+                coarse_a = features.coarse[gray]
+                c_thresh = 0.42 if socks else 0.72
+                a_vec = features.vector(framed)[gray][0]
+                if socks:
+                    s_idx = _socket_indices(*features.small.size, framed, socks)[gray]
+                    a_list = list(a_vec)
+                    for i in s_idx:
+                        a_list[i] = 0.0
+                    na = math.sqrt(math.sumprod(a_list, a_list)) or 1.0
+                    a_masked = tuple(v / na for v in a_list)
+                else:
+                    s_idx = ()
+                    a_masked = a_vec
+                for pattern, names in size_refs:
+                    if math.sumprod(coarse_a, pattern.coarse[gray]) < c_thresh:
+                        continue
+                    b_vec = pattern.vector(framed)[gray][0]
+                    if s_idx:
+                        nb_sq = 1.0 - sum(b_vec[i] * b_vec[i] for i in s_idx)
+                        if nb_sq <= 1e-9:
+                            continue
+                        score = math.sumprod(a_masked, b_vec) / math.sqrt(nb_sq)
+                    else:
+                        score = math.sumprod(a_masked, b_vec)
+                    if score > 0.87:
+                        candidates.append((score, w, h, names))
         best = max(confirmed.values(), default=0)
         # The same reward may have several confirmed appearances. Only
         # distinct identities or footprints compete for the winning margin.
@@ -592,16 +686,17 @@ def scan(im, refs, tessdata, learned=None, *, read_counts=True):
                 (score, w, h, [item]) for (w, h, item), score in confirmed.items()
             ]
         candidates.sort(reverse=True)
-        if (
-            not candidates
-            or candidates[0][0] < 0.925
-            or len(candidates) > 1
-            and candidates[0][0] - candidates[1][0] < 0.014
-        ):
+        if not candidates:
             continue
-        score, w, h, names = candidates[0]
+        top_score, w, h, names = candidates[0]
+        gap = top_score - candidates[1][0] if len(candidates) > 1 else top_score
+        accepted = (top_score >= 0.925 and gap >= 0.014) or (
+            w * h >= 2 and top_score >= 0.90 and gap >= 0.05
+        )
+        if not accepted:
+            continue
         occupied.difference_update((x + i, y + j) for i in range(w) for j in range(h))
-        log.debug("Favours %d,%d %.3f %s", x, y, score, names[:2])
+        log.debug("Favours %d,%d %.3f %s", x, y, top_score, names[:2])
         if len(names) != 1:
             offers.append(Offer(x, y, w, h, source="ambiguous"))
             continue
@@ -618,8 +713,20 @@ def scan(im, refs, tessdata, learned=None, *, read_counts=True):
             )
             or offer.group.startswith("Uncut")
         ):
-            offer.count = stack(im.crop(box(x, y, w, h)), tessdata)
+            stack_jobs.append((offer, im.crop(box(x, y, w, h))))
         offers.append(offer)
+    if len(stack_jobs) == 1:
+        offer, tile = stack_jobs[0]
+        offer.count = stack(tile, tessdata)
+    elif len(stack_jobs) > 1:
+        with ThreadPoolExecutor(
+            max_workers=min(4, len(stack_jobs)), thread_name_prefix="favours-ocr"
+        ) as ocr_pool:
+            counts = list(
+                ocr_pool.map(lambda job: stack(job[1], tessdata), stack_jobs)
+            )
+        for (offer, _), count in zip(stack_jobs, counts):
+            offer.count = count
     offers.extend(unknown_offers(im, occupied, red_cells))
     return sorted(offers, key=lambda o: (o.y, o.x))
 
@@ -1183,12 +1290,28 @@ def serve(spool, tessdata, trade):
         history.close()
 
 
+def _preload_catalogue(trade):
+    rows = catalogue(trade)
+    if not any(icon_path(r[0]).exists() for r in rows):
+        return None
+    refs = library(rows)
+    for items in refs.values():
+        for pattern, _ in items:
+            _ = pattern.coarse
+            pattern.vector(False)
+            pattern.vector(True)
+    rows.extend(copy_only_rows(rows))
+    learned = learned_icons(rows)
+    return rows, refs, learned
+
+
 def run_session(spool, tessdata, trade, pool, history):
     folder = spool / "favours"
     folder.mkdir(mode=0o700, exist_ok=True)
-    rows = refs = current = updates = grid = None
+    rows = refs = learned = current = updates = grid = None
+    preload = pool.submit(_preload_catalogue, trade)
     while spool.is_dir():
-        time.sleep(0.12)
+        time.sleep(0.025)
         frame = next(folder.glob("*.scan"), None)
         if frame != current:
             if updates:
@@ -1211,6 +1334,15 @@ def run_session(spool, tessdata, trade, pool, history):
                 with Image.open(png) as bitmap:
                     grid = bitmap.convert("RGB")
                 png.unlink(missing_ok=True)
+                if refs is None:
+                    if preload is not None:
+                        try:
+                            loaded = preload.result()
+                        except Exception:
+                            loaded = None
+                        preload = None
+                        if loaded is not None:
+                            rows, refs, learned = loaded
                 if refs is None:
                     rows = catalogue(trade)
                     if not any(icon_path(r[0]).exists() for r in rows):
