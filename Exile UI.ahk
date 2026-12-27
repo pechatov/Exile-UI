@@ -609,6 +609,7 @@ Init_general()
 	settings.general.animations := {"enable": (!Blank(check := ui.settings.animations) ? check : 1), "trans": 55}
 	settings.features.favours := ini.features["enable favours"] != "0"
 	settings.features.inventory := ini.features["enable inventory"] != "0"
+	settings.features.inventoryHideout := ini.features["inventory in hideout"] != "0"
 	settings.features.browser := !Blank(check := ini.settings["enable browser features"]) ? check : 1
 	settings.features.runeshaping := !Blank(check := ini.features["enable rune-ninja"]) ? check : 0
 	settings.features.sanctum := !Blank(check := ini.features["enable sanctum planner"]) ? check : 0

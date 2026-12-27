@@ -357,6 +357,7 @@ Log_Loop(mode := 0)
 		vars.mapinfo.active_map.name := Lang_Trans("maps_logbook") ": " vars.log.areaname, vars.mapinfo.active_map.expedition_filter := 1
 	}
 
+	LinuxInventorySync()
 	Maptracker_Timer()
 	Leveltracker_Timer()
 	}

@@ -6,22 +6,6 @@ SC03E::LinuxFavoursRequest(1)
 F6::LinuxInventoryTrigger(1)
 #IfWinActive
 
-LinuxInventoryTrigger(isF6 := 0)
-{
-    local
-    global vars, settings
-    static invHwnd := 0
-    If !settings.features.inventory || !WinActive("ahk_id " vars.hwnd.poe_client)
-        Return
-    prevHidden := A_DetectHiddenWindows
-    DetectHiddenWindows, On
-    If (!invHwnd || !WinExist("ahk_id " invHwnd))
-        invHwnd := WinExist("linux-inventory.ahk - AutoHotkey ahk_class AutoHotkey")
-    If invHwnd
-        PostMessage, 0x8002, %isF6%, 0,, ahk_id %invHwnd%
-    DetectHiddenWindows, %prevHidden%
-}
-
 LinuxLeftButtonUp()
 {
     If LinuxStashHeader()
