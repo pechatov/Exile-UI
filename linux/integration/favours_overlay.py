@@ -4,6 +4,8 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw
 
+from inventory_buttons import BagButtons
+
 COLOR_KEY = (128, 0, 128)
 SIZE = (1410, 703)
 ORIGIN = (849, 356)
@@ -51,10 +53,12 @@ class GamescopeOverlay:
         self.window = self.current = None
         self.layers = {}
         self.dirty = False
+        self.buttons = None
 
-    def watch_windows(self):
+    def watch_windows(self, folder=None):
         from Xlib import X
 
+        self.folder = folder
         root = self.display.screen().root
         root.change_attributes(event_mask=X.SubstructureNotifyMask)
         self.steam_game = self.display.intern_atom("STEAM_GAME")
@@ -73,6 +77,9 @@ class GamescopeOverlay:
                 self.pending[event.window.id] = event.window
             elif event.type in (X.UnmapNotify, X.DestroyNotify):
                 xid = event.window.id
+                if self.buttons and xid == self.buttons.badge:
+                    self.buttons.close()
+                    self.buttons = None
                 pending.pop(xid, None)
                 self.pending.pop(xid, None)
                 if self.layers.pop(xid, None) is not None:
@@ -102,7 +109,13 @@ class GamescopeOverlay:
                     continue
                 # AHK replaces these windows whenever their content changes.
                 # Copy only named, click-through windows, once per mapping.
-                if title in ("linux-inventory.ahk", "Exile UI: Stash prices") and style.value[0] & 0x20:
+                bag = BagButtons.parse(title, window.id, self.folder)
+                if (bag or title in ("linux-inventory.ahk", "Exile UI: Stash prices")) and style.value[0] & 0x20:
+                    if bag:
+                        if self.buttons:
+                            self.buttons.close()
+                        self.buttons = bag
+                        bag.start()
                     window.delete_property(self.steam_game)
                     layer = shaped_layer(window, (geo.width, geo.height))
                     self.layers[window.id] = ((geo.x, geo.y), layer)
@@ -194,5 +207,7 @@ class GamescopeOverlay:
         self.current = version
 
     def close(self):
+        if self.buttons:
+            self.buttons.close()
         self.hide()
         self.display.close()

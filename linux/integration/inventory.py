@@ -120,17 +120,61 @@ def overlaps(first, second):
     return x < a + width and a < x + w and y < b + height and b < y + h
 
 
+def cell_background(pixels, left, top):
+    """Sample the interior, clear of frame borders and grid lines."""
+    green = dark = 0
+    # 11 x 11 samples in a 70-71 px cell. Even a narrow weapon with no
+    # artwork in one corner still has a red, blue or green background there.
+    for x in range(left+8, left+63, 5):
+        for y in range(top+8, top+63, 5):
+            r, g, b = pixels[x, y][:3]
+            green += 25 <= g <= 85 and max(r, b) <= 15
+            dark += max(r, g, b) < 25
+    if green >= 8:
+        return "hover"
+    if dark >= 110:
+        return "empty"
+    return "item"
+
+
 def footprint(image, col, row, size, grid=BAG, occupied=()):
-    """Prefer free cells and avoid crossing intact grid lines."""
+    """Locate an item on the current grid or, for older clients, the opening panel."""
     w, h = size
     cols, rows = len(grid.x)-1, len(grid.y)-1
     if not (0 <= col < cols and 0 <= row < rows and 1 <= w <= 2 and 1 <= h <= 4):
         raise ValueError("Invalid inventory cell")
+    candidates = [(x, y) for x in range(max(0, col-w+1), min(col, cols-w)+1)
+                  for y in range(max(0, row-h+1), min(row, rows-h)+1)]
+    if len(candidates) == 1:
+        return *candidates[0], w, h
+
     pixels = image.load()
+    xs, ys = grid.x, grid.y
+    empty = {}
+    if image.size == grid.size:
+        xs = tuple(x - xs[0] for x in xs)
+        ys = tuple(y - ys[0] for y in ys)
+
+        @lru_cache(None)
+        def background(i, j):
+            return cell_background(pixels, xs[i], ys[j])
+
+        # On a fresh capture PoE highlights the hovered item in green. Accept
+        # only a unique match of the known size containing the copied cell.
+        matches = []
+        for x, y in candidates:
+            cells = [background(i, j) for i in range(x, x+w) for j in range(y, y+h)]
+            empty[x, y] = cells.count("empty")
+            if cells.count("hover") == w*h:
+                matches.append((x, y))
+        if len(matches) == 1:
+            return *matches[0], w, h
+        # A previous frame at the cursor may belong to a replaced item.
+        occupied = [rect for rect in occupied if not overlaps(rect, (col, row, 1, 1))]
 
     @lru_cache(None)
     def seam(vertical, index, segment):
-        edges, spans = (grid.x, grid.y) if vertical else (grid.y, grid.x)
+        edges, spans = (xs, ys) if vertical else (ys, xs)
         if index in (0, len(edges)-1):
             return 20
 
@@ -166,10 +210,8 @@ def footprint(image, col, row, size, grid=BAG, occupied=()):
                         for j in range(y+1, y+h))
         rect = (x, y, w, h)
         free = all(other == rect or not overlaps(rect, other) for other in occupied)
-        return free, -dividers, vertical + horizontal
+        return free, -empty.get(pos, 0), -dividers, vertical + horizontal
 
-    candidates = [(x, y) for x in range(max(0, col-w+1), min(col, cols-w)+1)
-                  for y in range(max(0, row-h+1), min(row, rows-h)+1)]
     left, top = max(candidates, key=score)
     return left, top, w, h
 
@@ -328,6 +370,7 @@ def process_jobs(spool, trace):
         forward_input(trace)
         for job in sorted(folder.glob("*.job"), key=lambda p: p.stat().st_mtime_ns):
             item_text = ident = None
+            snapshot = job.with_suffix(".grid.bmp")
             try:
                 session, action = job.stem.split("_", 1)
                 if action == "open":
@@ -375,6 +418,11 @@ def process_jobs(spool, trace):
                     grid, image, frames = views[name]
                     result = router.evaluate(item_text, profile) if router else evaluate(item_text, profile)
                     result.update(panel=name, request_id=job.stem)
+                    if snapshot.exists():
+                        with Image.open(snapshot) as current:
+                            if current.size != grid.size:
+                                raise ValueError("Unexpected inventory grid dimensions")
+                            image = current.convert("RGB")
                     pos = footprint(image, int(col), int(row), dimensions(result), grid, frames)
                     ident = record(db, item_text, result, pos)
                     log_evaluation(ident, result, pos)
@@ -386,6 +434,7 @@ def process_jobs(spool, trace):
                     logging.error("Unsaved item job=%s text=%r", job.stem, item_text,
                                   extra={"private_item": True})
             finally:
+                snapshot.unlink(missing_ok=True)
                 job.unlink(missing_ok=True)
         time.sleep(0.025)
 

@@ -85,6 +85,73 @@ class EvaluatorTests(unittest.TestCase):
             self.assertEqual(frame.getpixel((inv.X[x]-18, inv.Y[y]-785)), (72, 238, 148))
             self.assertEqual(frame.getpixel((inv.X[x]-4, inv.Y[y]-771)), inv.KEY)
 
+    def test_fresh_grid_avoids_empty_row_under_diagonal_weapon(self):
+        # The handle leaves the inner grid visible. The old frame extends
+        # one row below the club, over two nearly black empty cells.
+        image = Image.new("RGB", inv.BAG.size, "#070707")
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((70, 0, 209, 209), fill="#000032")
+        draw.line((182, 20, 82, 189), width=12, fill="#aa9977")
+        draw.line((70, 70, 209, 70), fill="#604020")
+        for i in (1, 2):
+            for j in range(3):
+                with self.subTest(col=i, row=j):
+                    self.assertEqual(inv.footprint(image, i, j, (2, 3), occupied=[(1, 1, 2, 3)]),
+                                     (1, 0, 2, 3))
+
+    def test_hover_must_match_size_and_copied_cell(self):
+        image = Image.new("RGB", inv.BAG.size, "#000032")
+        draw = ImageDraw.Draw(image)
+        # With no useful seams the green background identifies the whole item.
+        draw.rectangle((140, 70, 279, 279), fill="#002a00")
+        draw.rectangle((149, 82, 274, 137), fill="#888888")
+        for i in (2, 3):
+            for j in (1, 2, 3):
+                self.assertEqual(inv.footprint(image, i, j, (2, 3)), (2, 1, 2, 3))
+        # The cursor has already moved to a neighbour by capture time.
+        self.assertNotEqual(inv.footprint(image, 1, 1, (2, 3)), (2, 1, 2, 3))
+        # Multiple matching rectangles must fall back to the actual dividers.
+        draw.rectangle((70, 0, 279, 279), fill="#002a00")
+        draw.rectangle((140, 70, 280, 280), outline="#604020")
+        self.assertEqual(inv.footprint(image, 2, 1, (2, 3)), (2, 1, 2, 3))
+
+    def test_replacement_uses_its_own_capture_and_retains_other_frames(self):
+        spool = Path(self.temp) / "spool"
+        folder = spool / "inventory"
+        folder.mkdir(parents=True)
+        db = inv.history(Path(self.temp) / "test.sqlite3")
+        self.addCleanup(db.close)
+        opening = self.merchant_shot()
+        draw = ImageDraw.Draw(opening)
+        draw.rectangle((885+inv.X[1], inv.Y[1], 885+inv.X[3], inv.Y[4]), outline="#604020")
+        _, old, _ = inv.panels(opening)["inventory"]
+        self.assertEqual(inv.footprint(old, 2, 1, (2, 3)), (1, 1, 2, 3))
+        opening.save(folder / "test_open.job", format="BMP")
+        os.utime(folder / "test_open.job", (1, 1))
+        ring = gear("Rings", (1, "+80 to maximum Life"))
+        mace = gear("One Hand Maces", (1, "Adds 127 to 213 Fire Damage"))
+        (folder / "test_1.job").write_text("inventory 10 0 0\n" + ring)
+        os.utime(folder / "test_1.job", (2, 2))
+        for n, top in ((2, 1), (3, 0)):
+            current = Image.new("RGB", inv.BAG.size)
+            ImageDraw.Draw(current).rectangle((70, 70*top, 209, 70*top+209), fill="#000032")
+            current.save(folder / f"test_{n}.grid.bmp")
+            job = folder / f"test_{n}.job"
+            job.write_text("inventory 2 1 0\n" + mace)
+            os.utime(job, (n+1, n+1))
+        (folder / "stale_4.grid.bmp").write_bytes(b"unused")
+        (folder / "stale_4.job").write_text("inventory 2 1 0\n" + mace)
+        with (patch.object(inv, "history", return_value=db), patch.object(inv, "Router", None),
+              patch.object(inv.time, "sleep", side_effect=StopIteration), self.assertRaises(StopIteration)):
+            inv.serve(spool)
+        positions = [json.loads(p) for p, in db.execute("SELECT position FROM evaluations ORDER BY id")]
+        self.assertEqual(positions, [[10, 0, 1, 1], [1, 1, 2, 3], [1, 0, 2, 3]])
+        self.assertFalse(list(folder.glob("*.grid.bmp")))
+        with Image.open(folder / "test_3.bmp") as frame:
+            self.assertNotEqual(frame.getpixel((72, 2)), inv.KEY)
+            self.assertEqual(frame.getpixel((72, 249)), inv.KEY)
+            self.assertNotEqual(frame.getpixel((704, 2)), inv.KEY)
+
     def test_raiment_next_to_staff_on_tinted_cells(self):
         # Flowing Raiment beside Chiming Staff. The divider's red component
         # (60) nearly matches the background of the unusable staff (61).

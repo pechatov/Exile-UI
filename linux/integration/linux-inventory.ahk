@@ -93,12 +93,43 @@ InventoryWatchMouse()
     If !armed
         Return
     focused := WinActive("ahk_id " game)
-    over := focused && (InventoryInside() || InventoryTabHit())
+    key := focused ? InventoryInside() : ""
+    g := grids.inventory
+    native := g.buttons && FileExist(g.buttons)
+    ; A drag can start outside the bag. Only clear a frame on release if
+    ; the press itself was inside, even when the pointer has since left.
+    held := InventoryLeftHeld()
+    If (native && focused && held && !g.held && key = "inventory")
+        InventoryLeftDown()
+    If (g.held && !held && IsObject(g.click) && native)
+        InventoryLeftClick()
+    If IsObject(g)
+        g.held := !!held
+    over := focused && ((key && !(native && key = "inventory")) || InventoryTabHit())
     ; Never arm halfway through a drag. A click that began on an item must
     ; still deliver its release if the cursor moves out of the grid.
-    If (focused && (over || IsObject(grids.inventory.click)) && InventoryLeftHeld())
+    If (focused && (over || IsObject(g.click)) && held)
         Return
     InventoryHotkeys(over, 1, grids.HasKey("shop"))
+    If (native && FileExist(g.buttons ".press"))
+        InventorySidePress(g)
+}
+
+InventorySidePress(g)
+{
+    global session, sending, grids
+    path := g.buttons ".press"
+    FileRead, data, %path%
+    FileDelete, %path%
+    If (sending || !RegExMatch(data, "^(8|9) (\d+) (\d+)$", hit))
+        Return
+    ; Never copy a different item if the pointer moved during delivery.
+    If (grids.inventory != g || InventoryCell(col, row) != "inventory")
+        Return
+    If (col != Floor((hit2 - g.x) * g.cols / g.w) || row != Floor((hit3 - g.y) * g.rows / g.h))
+        Return
+    InventoryTrace(hit1 = 8 ? "XButton1" : "XButton2")
+    InventoryCopy(session, 1)
 }
 
 InventoryLeftHeld()
@@ -651,10 +682,26 @@ InventoryCopy(id, sendCopy)
         Sleep, 12
     If (session != id || grids[key] != g || tab != g.tab || revision != g.revision || !WinActive("ahk_id " game))
         Return
-    InventoryQueueFrame(key, g, col, row, item)
+    ; Items can move or replace one another without reopening the backpack.
+    ; Only capture the grid on an explicit evaluation, never during a drag.
+    shot := 0
+    If (key = "inventory" && !RegExMatch(item, "^Item Class: (Stackable Currency|Rings|Amulets)\n"))
+    {
+        If InventoryLeftHeld()
+            Return
+        shot := LinuxGameBitmap(g.x, g.y, g.w, g.h)
+        If (shot <= 0)
+            Return InventoryTrace("ERROR inventory grid capture failed")
+        If (session != id || grids[key] != g || revision != g.revision || !WinActive("ahk_id " game) || InventoryLeftHeld())
+        {
+            Gdip_DisposeImage(shot)
+            Return
+        }
+    }
+    InventoryQueueFrame(key, g, col, row, item, shot)
 }
 
-InventoryQueueFrame(key, g, col, row, item := "")
+InventoryQueueFrame(key, g, col, row, item := "", shot := 0)
 {
     global session, serial
     action := item = "" ? "remove" : ""
@@ -663,12 +710,26 @@ InventoryQueueFrame(key, g, col, row, item := "")
         payload := key " " payload " " g.tab Chr(10) item
     file := session "_" action (++serial)
     SplitPath, file, requestId
+    ; The .job rename publishes the text and its matching snapshot together.
+    If shot
+    {
+        err := Gdip_SaveBitmapToFile(shot, file ".grid.bmp")
+        Gdip_DisposeImage(shot)
+        If err
+        {
+            FileDelete, % file ".grid.bmp"
+            Return InventoryTrace("ERROR cannot save grid job=" requestId)
+        }
+    }
     FileAppend, % payload, % file ".copy", UTF-8-RAW
+    If !ErrorLevel
+        FileMove, % file ".copy", % file ".job"
     If ErrorLevel
-        Return InventoryTrace("ERROR cannot write job=" requestId)
-    FileMove, % file ".copy", % file ".job"
-    If ErrorLevel
+    {
+        FileDelete, % file ".copy"
+        FileDelete, % file ".grid.bmp"
         Return InventoryTrace("ERROR cannot queue job=" requestId)
+    }
     InventoryTrace((action ? action : "copied") " " key " " col "," row " job=" requestId)
     g.queue.Push({file: file, tab: g.tab, start: A_TickCount})
     SetTimer, InventoryPollFrames, -12
@@ -735,7 +796,16 @@ InventoryBadge(key, g)
     Gui, %key%Badge:Margin, 9, 4
     Gui, %key%Badge:Font, s11 cFFCE78 Bold, Arial
     Gui, %key%Badge:Add, Text,, ALT / M4/5   EVALUATE
-    Gui, %key%Badge:Show, % "NA x" (g.x + g.w - 210) " y" (g.y + g.h + 17)
+    title := A_ScriptName
+    folder := LinuxCaptureFolder()
+    If (key = "inventory" && FileExist(folder "\overlay"))
+    {
+        id := DllCall("GetCurrentProcessId") "-" A_TickCount
+        g.buttons := folder "\bag-" id
+        g.held := !!InventoryLeftHeld()
+        title := "Exile UI: Bag " id " " g.x " " g.y " " g.w " " g.h
+    }
+    Gui, %key%Badge:Show, % "NA x" (g.x + g.w - 210) " y" (g.y + g.h + 17), %title%
 }
 
 InventoryShowFrame(key, g)

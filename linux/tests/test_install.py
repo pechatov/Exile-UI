@@ -153,7 +153,12 @@ class RestoreTests(unittest.TestCase):
         self.assertIn("InventoryHotkeys(0, 1,", inventory_ahk)
         self.assertNotIn("InventoryHotkeys(1, 1,", inventory_ahk)
         self.assertIn("SetTimer, InventoryWatchMouse,", inventory_ahk)
-        self.assertIn("InventoryInside() || InventoryTabHit()", inventory_ahk)
+        self.assertIn('!(native && key = "inventory")', inventory_ahk)
+        self.assertIn('native := g.buttons && FileExist(g.buttons)', inventory_ahk)
+        self.assertIn('held && !g.held && key = "inventory"', inventory_ahk)
+        self.assertIn("g.held && !held && IsObject(g.click)", inventory_ahk)
+        self.assertIn("InventorySidePress(g)", inventory_ahk)
+        self.assertIn("|| InventoryTabHit()", inventory_ahk)
         self.assertIn("InventoryHotkeys(over, 1,", inventory_ahk)
         # A single registered mouse hotkey makes Wine forward every movement,
         # even when the #If predicate only accepts clicks over the grid.

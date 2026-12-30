@@ -81,6 +81,21 @@ class GamescopeTests(unittest.TestCase):
         self.overlay.update(self.path)
         self.window.destroy.assert_called_once()
 
+    def test_backpack_buttons_follow_badge_not_replaced_item_frames(self):
+        self.display.screen.return_value.root.query_tree.return_value.children = []
+        self.overlay.watch_windows(self.path)
+        buttons = self.overlay.buttons = Mock(badge=42)
+        for xid in (43, 42):
+            self.display.pending_events.side_effect = [1, 0]
+            self.display.next_event.return_value = SimpleNamespace(
+                type=sys.modules["Xlib"].X.UnmapNotify, window=SimpleNamespace(id=xid)
+            )
+            self.overlay.route_windows()
+            if xid == 43:
+                buttons.close.assert_not_called()
+        buttons.close.assert_called_once()
+        self.assertIsNone(self.overlay.buttons)
+
     def test_overlay_is_click_through_and_covers_complete_frame(self):
         self.publish()
         self.assertEqual(self.window.change_property.call_args.args[0], "GAMESCOPE_EXTERNAL_OVERLAY")

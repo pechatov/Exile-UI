@@ -146,7 +146,7 @@ def serve_capture(spool):
     try:
         try:
             overlay = GamescopeOverlay()
-            overlay.watch_windows()
+            overlay.watch_windows(folder)
             marker.touch()
         except Exception:
             log.exception("Cannot open Gamescope overlay, falling back to Wine")
