@@ -3,6 +3,7 @@
 #SingleInstance Force
 #Requires AutoHotkey >=1.1.36 <2 64-bit
 #IfTimeout 100
+#Include %A_ScriptDir%\linux-capture.ahk
 #Include %A_ScriptDir%\..\app\data\External Functions.ahk
 #Include %A_ScriptDir%\..\app\modules\profile-path.ahk
 SetBatchLines, -1
@@ -84,27 +85,57 @@ Return
 Return
 #If
 
-; Enable session hooks only while an inventory/shop panel is open.
-InventoryHotkeys(sessionOn, armedOn, shopOn)
+; Even an inactive #If mouse binding sends every motion through Wine's hook.
+; Keep keyboard shortcuts armed, but unregister all mouse buttons over the Atlas.
+InventoryWatchMouse()
+{
+    global armed, game, grids
+    If !armed
+        Return
+    focused := WinActive("ahk_id " game)
+    over := focused && (InventoryInside() || InventoryTabHit())
+    ; Never arm halfway through a drag. A click that began on an item must
+    ; still deliver its release if the cursor moves out of the grid.
+    If (focused && (over || IsObject(grids.inventory.click)) && InventoryLeftHeld())
+        Return
+    InventoryHotkeys(over, 1, grids.HasKey("shop"))
+}
+
+InventoryLeftHeld()
+{
+    Return DllCall("GetAsyncKeyState", "Int", 0x01, "Short") & 0x8000
+}
+
+InventoryHotkeys(mouseOn, armedOn, shopOn)
 {
     local
-    static sState := -1, aState := -1, tState := -1
-    If (sessionOn != sState)
+    static mouse := -1, wheel := -1, aState := -1, tState := -1
+    If (mouseOn != mouse)
     {
-        sState := sessionOn
-        mode := sessionOn ? "On" : "Off"
+        mouse := mouseOn
+        mode := mouseOn ? "On" : "Off"
         Hotkey, IfWinActive, ahk_class POEWindowClass
         Hotkey, ~*LButton, InventoryLeftDown, %mode%
         Hotkey, ~*LButton Up, InventoryLeftClick, %mode%
+        Hotkey, If, InventoryInside()
+        Hotkey, *XButton1, %mode%
+        Hotkey, *XButton2, %mode%
+        Hotkey, If
+    }
+    If (wheel != (mouseOn && shopOn))
+    {
+        wheel := mouseOn && shopOn
+        mode := wheel ? "On" : "Off"
+        Hotkey, IfWinActive, ahk_class POEWindowClass
+        Hotkey, ~*WheelUp, InventoryShopWheel, %mode%
+        Hotkey, ~*WheelDown, InventoryShopWheel, %mode%
         Hotkey, IfWinActive
     }
     If (armedOn != aState)
     {
         aState := armedOn
         mode := armedOn ? "On" : "Off"
-        Hotkey, If, InventoryInside()
-        Hotkey, *XButton1, %mode%
-        Hotkey, *XButton2, %mode%
+        SetTimer, InventoryWatchMouse, % armedOn ? 15 : "Off"
         Hotkey, If, !sending && InventoryInside()
         Hotkey, ~$LAlt, %mode%
         Hotkey, ~$RAlt, %mode%
@@ -116,8 +147,6 @@ InventoryHotkeys(sessionOn, armedOn, shopOn)
         tState := shopOn
         mode := shopOn ? "On" : "Off"
         Hotkey, IfWinActive, ahk_class POEWindowClass
-        Hotkey, ~*WheelUp, InventoryShopWheel, %mode%
-        Hotkey, ~*WheelDown, InventoryShopWheel, %mode%
         Hotkey, ~*Left, InventoryTab, %mode%
         Hotkey, ~*Right, InventoryTab, %mode%
         Hotkey, IfWinActive
@@ -169,6 +198,9 @@ InventoryShopWheel()
 InventoryWatch:
     If !WinExist("ahk_id " game) || !FileExist(spool)
         ExitApp
+    ; Defer automatic panel captures until the drag ends.
+    If InventoryLeftHeld() && WinActive("ahk_id " game)
+        Return
     If armed
         InventoryCheckPanels()
     Else If (session && !WinActive("ahk_id " game))
@@ -185,7 +217,7 @@ InventoryDetectBag()
         Return
     id := session
     WinGetPos, ox, oy, width, height, ahk_id %game%
-    If (width != 3440 || height != 1440 || !InventoryPanelVisible("inventory", {corner: ""}, ox, oy))
+    If (width != 3440 || height != 1440 || InventoryPanelVisible("inventory", {corner: ""}, ox, oy) != 1)
         Return
     If (id != session || !invEnabled || A_TickCount >= hideoutUntil)
         Return
@@ -201,7 +233,7 @@ InventoryDetectBag()
 ; ignoring flat backgrounds that would also match a closed panel.
 InventoryCorner(ox, oy)
 {
-    bmp := Gdip_BitmapFromScreen((ox + 3424) "|" oy "|16|16")
+    bmp := LinuxGameBitmap(ox + 3424, oy, 16, 16)
     If (bmp <= 0)
         Return ""
     a := Gdip_GetPixel(bmp, 15, 0), b := Gdip_GetPixel(bmp, 15, 6)
@@ -224,9 +256,9 @@ InventoryPanelVisible(key, g, ox, oy)
     bag := key = "inventory"
     left := bag ? 320 : 250
     x := ox + (bag ? 2555 : 0) + left
-    bmp := Gdip_BitmapFromScreen(x "|" (oy + 80) (bag ? "|240|28" : "|310|84"))
+    bmp := LinuxGameBitmap(x, oy + 80, bag ? 240 : 310, bag ? 28 : 84)
     If (bmp <= 0)
-        Return 0
+        Return -1
     gold := 0, ink := 0
     For _, p in (bag ? bagGold : shopGold)
     {
@@ -271,7 +303,14 @@ InventoryCheckPanels()
     closed := []
     For key, g in grids
     {
-        If !active
+        If active && (width != 3440 || height != 1440 || ox != g.ox || oy != g.oy)
+            Return InventoryClear("window changed")
+        ; Gamescope can keep Wine focused while another host window is active.
+        ; An unavailable capture must not discard previously evaluated items.
+        visible := active ? InventoryPanelVisible(key, g, ox, oy) : -1
+        If (id != session)
+            Return
+        If (visible < 0)
         {
             If !g.paused
             {
@@ -280,11 +319,6 @@ InventoryCheckPanels()
             }
             Continue
         }
-        If (width != 3440 || height != 1440 || ox != g.ox || oy != g.oy)
-            Return InventoryClear("window changed")
-        visible := InventoryPanelVisible(key, g, ox, oy)
-        If (id != session)
-            Return
         If !visible
         {
             ; Ignore brief occlusion and transition frames.
@@ -312,7 +346,7 @@ InventoryCheckPanels()
         InventoryHidePanel(key, grids.Delete(key))
     }
     armed := grids.Count()
-    InventoryHotkeys(1, 1, grids.HasKey("shop") ? 1 : 0)
+    InventoryWatchMouse()
 }
 
 InventoryInside()
@@ -364,7 +398,7 @@ InventoryTabHit()
     MouseGetPos, mx, my
     g := grids.shop
     ; The coloured tabs sit between the Shop/Earnings selector and the grid.
-    Return (mx >= g.x && mx < g.x + g.w && my >= g.y - 47 && my < g.y)
+    Return (!g.paused && !g.misses && mx >= g.x && mx < g.x + g.w && my >= g.y - 47 && my < g.y)
 }
 
 InventoryTab()
@@ -399,7 +433,7 @@ InventoryRefreshShop()
     If (width != 3440 || height != 1440)
         Return InventoryFailure("unexpected window size " width "x" height)
     file := session "_tab" g.tab
-    shot := Gdip_BitmapFromScreen(ox "|" oy "|885|1140")
+    shot := LinuxGameBitmap(ox, oy, 885, 1140)
     If (shot <= 0)
         Return InventoryFailure("screen capture failed")
     err := Gdip_SaveBitmapToFile(shot, file ".bmp")
@@ -457,8 +491,8 @@ InventoryCapture()
     If (width != 3440 || height != 1440)
         Return InventoryFailure("unexpected window size " width "x" height)
     ; Capture only the two 885x1140 edge panels instead of the full 3440x1140 screen.
-    leftShot := Gdip_BitmapFromScreen(ox "|" oy "|885|1140")
-    rightShot := leftShot > 0 ? Gdip_BitmapFromScreen((ox + 2555) "|" oy "|885|1140") : 0
+    leftShot := LinuxGameBitmap(ox, oy, 885, 1140)
+    rightShot := leftShot > 0 ? LinuxGameBitmap(ox + 2555, oy, 885, 1140) : 0
     If (leftShot <= 0 || rightShot <= 0)
     {
         If (leftShot > 0)
@@ -529,7 +563,8 @@ InventoryPollReady()
             InventoryTrace("armed " key)
         }
         armed := grids.Count()
-        InventoryHotkeys(1, 1, grids.HasKey("shop") ? 1 : 0)
+        InventoryHotkeys(0, 1, grids.HasKey("shop"))
+        InventoryWatchMouse()
         Return
     }
     If (++pendingTries >= 36)

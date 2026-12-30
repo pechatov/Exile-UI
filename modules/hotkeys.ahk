@@ -89,7 +89,8 @@ Hotkeys_ESC()
 	global vars, settings
 	If !vars.favours.path || !LinuxFavoursGame()
 		LinuxFavoursClose()
-	If vars.hwnd.settings.main && WinActive("ahk_id " vars.hwnd.settings.main)
+	If vars.hwnd.settings.main && (WinActive("ahk_id " vars.hwnd.settings.main)
+	|| (WinActive("ahk_id " vars.hwnd.poe_client) && WinExist("ahk_id " vars.hwnd.settings.main)))
 	{
 		LinuxKeyWait("ESC")
 		Settings_menuClose()

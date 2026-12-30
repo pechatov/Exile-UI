@@ -5,6 +5,7 @@
 #MaxThreads 255
 #MaxMem 1024
 #Include %A_WorkingDir%
+#Include ..\integration\linux-capture.ahk
 #Include data\External Functions.ahk
 #Include data\JSON.ahk
 #Persistent

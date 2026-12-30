@@ -70,7 +70,7 @@ LinuxStashTab()
         , expedition: [0x182D3B,0x121417,0x141516,0x31353A,0x262727,0x171B1D,0x252527,0x36393C]
         , abyss: [0x090909,0x1D1C19,0x1A1A18,0x1A1A19,0x1D1D1C,0x22201D,0x2C2C2A,0x1A1A19]}
     scale := vars.client.h / 1440, top := Round(173 * scale)
-    bmp := Gdip_BitmapFromScreen(vars.client.x "|" vars.client.y + top "|" Round(830 * scale) "|" Round(125 * scale))
+    bmp := LinuxGameBitmap(vars.client.x, vars.client.y + top, Round(830 * scale), Round(125 * scale))
     If (bmp <= 0)
         Return
     result := LinuxRuneTab(bmp, scale, top)

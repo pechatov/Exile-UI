@@ -135,13 +135,20 @@ def footprint(image, col, row, size, grid=BAG, occupied=()):
             return 20
 
         def intensity(p, q):
-            # Green retains contrast against the red background of unusable gear.
-            channel = 1 if grid == SHOP else 0
-            return pixels[p, q][channel] if vertical else pixels[q, p][channel]
+            # Gold has both red and green. A red or green cell tint only lifts one.
+            rgb = pixels[p, q] if vertical else pixels[q, p]
+            return min(rgb[0], rgb[1])
 
         def contrast(p):
-            return sum(intensity(p, q) > max(intensity(p-2, q), intensity(p+2, q)) + 21
-                       for q in range(spans[segment]+6, spans[segment+1]-5, 3))
+            # A neighbouring item can hide one flank of a divider. Count each
+            # side separately so alternating highlights don't form a full line.
+            before = after = 0
+            for q in range(spans[segment]+6, spans[segment+1]-5, 3):
+                threshold = intensity(p, q) - 21
+                before += intensity(p-2, q) < threshold
+                after += intensity(p+2, q) < threshold
+            return max(before, after)
+
         return max(contrast(edges[index]+d) for d in (-1, 0, 1))
 
     def score(pos):
@@ -289,12 +296,16 @@ def log_evaluation(ident, result, pos):
         level = logging.ERROR
     elif ml.get("issues") or ml.get("unknown_modifiers"):
         level = logging.WARNING
+    reason = estimate.get("review_reason", ml.get("reason"))
+    craft = result.get("craft")
+    slots = (" free_prefix={free_prefix} free_suffix={free_suffix} weak={weak} low_tier={low_tier}".format(**craft)
+             if craft else "")
     logging.log(level, "Evaluation #%s job=%s panel=%s pos=%s base=%r kind=%r ilvl=%s color=%s "
-                "mode=%s reason=%s score=%s threshold=%s ms=%s issues=%s unknown=%d",
+                "mode=%s reason=%s score=%s threshold=%s ms=%s issues=%s unknown=%d%s",
                 ident, result["request_id"], result["panel"], pos, result["base"], result["kind"],
-                result["ilvl"], result["color"], ml.get("mode", "legacy"), ml.get("reason"),
+                result["ilvl"], result["color"], ml.get("mode", "legacy"), reason,
                 ml.get("score"), ml.get("threshold"), ml.get("elapsed_ms"), ml.get("issues", []),
-                len(ml.get("unknown_modifiers", [])))
+                len(ml.get("unknown_modifiers", [])), slots)
 
 
 def serve(spool):

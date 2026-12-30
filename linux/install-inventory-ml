@@ -28,8 +28,14 @@ fi
 python=$root/venv/bin/python
 uv pip install --python "$python" "$wheel" Pillow requests
 PYTHONPATH="$market/src" "$python" -B -m poe2_market.inventory_ml "$snapshot" --output "$root/families.json"
-install -m 600 "$market/src/poe2_market/inventory_ml.py" "$adapter/poe2_market/inventory_ml.py.new"
-mv "$adapter/poe2_market/inventory_ml.py.new" "$adapter/poe2_market/inventory_ml.py"
+# The adapter and the local rules share slot counting and the final frame decision.
+files=(inventory.py inventory.json inventory-rules.csv inventory_market.py inventory_ml.py)
+for file in "${files[@]}"; do
+    install -m 600 "$market/src/poe2_market/$file" "$adapter/poe2_market/$file.new"
+done
+for file in "${files[@]}"; do
+    mv "$adapter/poe2_market/$file.new" "$adapter/poe2_market/$file"
+done
 PYTHONPATH="$adapter" "$python" -B -c 'from poe2_market.inventory_ml import Evaluator; from PIL import Image; Evaluator.load()'
 if [[ ! -e $cfg/inventory-mode ]]; then
     echo shadow > "$cfg/inventory-mode"

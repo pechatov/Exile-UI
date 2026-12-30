@@ -85,6 +85,36 @@ class EvaluatorTests(unittest.TestCase):
             self.assertEqual(frame.getpixel((inv.X[x]-18, inv.Y[y]-785)), (72, 238, 148))
             self.assertEqual(frame.getpixel((inv.X[x]-4, inv.Y[y]-771)), inv.KEY)
 
+    def test_raiment_next_to_staff_on_tinted_cells(self):
+        # Flowing Raiment beside Chiming Staff. The divider's red component
+        # (60) nearly matches the background of the unusable staff (61).
+        x, y = inv.X, inv.Y
+        armour, staff = (1, 2, 2, 3), (3, 0, 1, 4)
+        for tint in ("#3d0505", "#052b05", "#04042a"):
+            panel = Image.new("RGB", (885, 1140), "#04042a")
+            draw = ImageDraw.Draw(panel)
+            draw.rectangle((x[3], y[0], x[4], y[4]), fill=tint)
+            for a in x:
+                draw.line((a, y[0], a, y[-1]), fill="#3c2e32")
+            for b in y:
+                draw.line((x[0], b, x[-1], b), fill="#3f3134")
+            if tint == "#3d0505":
+                draw.line((x[4], y[0], x[4], y[4]), fill="#562f1b")
+                for b in y[:4]:
+                    draw.line((x[3]+1, b, x[4]-1, b), fill="#56311d")
+            # The narrow chest, sockets and shaft leave parts of the internal grid visible.
+            draw.rectangle((x[2]-14, y[2]+16, x[2]+14, y[4]+25), fill="#735331")
+            draw.rectangle((x[1]+30, y[4]-15, x[3]-30, y[4]+15), fill="#735331")
+            draw.rectangle((x[3]+20, y[0]+10, x[4]-20, y[4]-28), fill="#735331")
+            for covered in (False, True):
+                if covered:
+                    draw.rectangle((x[3]+1, y[0], x[3]+4, y[4]), fill="#b3b9c4")
+                for left, top, w, h in (armour, staff):
+                    for col in range(left, left+w):
+                        for row in range(top, top+h):
+                            with self.subTest(tint=tint, covered=covered, col=col, row=row):
+                                self.assertEqual(inv.footprint(panel, col, row, (w, h)), (left, top, w, h))
+
     def test_diagonal_sceptre_between_daggers_below_talisman(self):
         # A dense icon above the sceptre hides more of the grid than the shaft.
         panel = Image.new("RGB", (885, 1140), "#040428")
@@ -268,6 +298,23 @@ class EvaluatorTests(unittest.TestCase):
         self.assertEqual(details["ml"], result["ml"])
         with Image.open(folder / "test_1.bmp") as frame:
             self.assertEqual(frame.getpixel((2, 2)), (72, 238, 148))
+
+    def test_craft_frame_without_price_and_log_reason(self):
+        result = self.score(gear("Boots", (1, "35% increased Movement Speed")))
+        result.update(panel="inventory", request_id="test_2", color="blue", divine_range=None,
+                      craft=dict(free_prefix=1, free_suffix=1, weak=["requirements"], low_tier=[]),
+                      estimate=dict(review=True, review_reason="craft"), ml=dict(mode="catboost", reason="model"))
+        pos = (0, 0, 2, 2)
+        frames = {}
+        inv.mark_frame(frames, pos, result["color"], inv.price_label(result["estimate"]))
+        for grid in (inv.BAG, inv.SHOP):
+            image = inv.render(frames, {"blue": "#42caff"}, grid)
+            self.assertEqual(image.getpixel((2, 2)), (66, 202, 255))
+            self.assertEqual(image.getpixel((65, 125)), inv.KEY)
+        with self.assertLogs(level="INFO") as logs:
+            inv.log_evaluation(2, result, pos)
+        self.assertIn("color=blue mode=catboost reason=craft", logs.output[0])
+        self.assertIn("free_prefix=1 free_suffix=1 weak=['requirements'] low_tier=[]", logs.output[0])
 
     def test_overlay_log_handles_partial_writes(self):
         trace = Path(self.temp) / "inventory.log"
