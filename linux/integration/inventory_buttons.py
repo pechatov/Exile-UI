@@ -5,15 +5,18 @@ import re
 import select
 import threading
 
+from input_events import report
+
 log = logging.getLogger(__name__)
 
 
 class BagButtons:
-    def __init__(self, badge, path, bounds):
+    def __init__(self, badge, path, bounds, handler=None):
         self.badge = badge
         self.ready = path
         self.press = path.with_suffix(".press")
         self.bounds = bounds
+        self.handler = handler
         self.stop = threading.Event()
         self.thread = threading.Thread(target=self.run, daemon=True)
 
@@ -37,6 +40,14 @@ class BagButtons:
     def handle(self, connection, event):
         from Xlib import X
 
+        if self.handler:
+            accepted = False
+            try:
+                accepted = not self.stop.is_set() and self.handler(event)
+            finally:
+                connection.allow_events(X.AsyncPointer if accepted else X.ReplayPointer, event.time)
+                connection.flush()
+            return
         left, top, right, bottom = self.bounds
         inside = left <= event.root_x < right and top <= event.root_y < bottom
         accept = inside and not self.stop.is_set()
@@ -47,6 +58,7 @@ class BagButtons:
             tmp = self.ready.with_suffix(".tmp")
             tmp.write_text(f"{event.detail} {event.root_x} {event.root_y}")
             tmp.replace(self.press)
+            report(b"bag8" if event.detail == 8 else b"bag9")
 
     def run(self):
         # A separate connection keeps synchronous button grabs independent of
@@ -57,9 +69,11 @@ class BagButtons:
         try:
             connection = display.Display()
             game = connection.get_input_focus().focus
-            if not hasattr(game, "get_wm_name") or game.get_wm_name() != "Path of Exile 2":
-                return
-            if (game.get_wm_class() or ("",))[-1] != "steam_app_2694490":
+            if self.handler:
+                if getattr(game, "id", None) != self.badge:
+                    return
+            elif (not hasattr(game, "get_wm_name") or game.get_wm_name() != "Path of Exile 2"
+                  or (game.get_wm_class() or ("",))[-1] != "steam_app_2694490"):
                 return
             errors = error.CatchError()
             for button in (8, 9):
@@ -67,7 +81,7 @@ class BagButtons:
                                  X.GrabModeSync, X.GrabModeAsync, X.NONE, X.NONE, onerror=errors)
             connection.sync()
             if errors.get_error():
-                log.warning("Cannot reserve backpack buttons, keeping the Wine hotkeys")
+                log.warning("Cannot reserve backpack buttons")
                 return
             self.ready.touch()
             while not self.stop.is_set():
@@ -77,7 +91,7 @@ class BagButtons:
                 if event.type == X.ButtonPress:
                     self.handle(connection, event)
         except Exception:
-            log.exception("Backpack buttons unavailable, keeping the Wine hotkeys")
+            log.exception("Backpack buttons unavailable")
         finally:
             if connection:
                 connection.close()

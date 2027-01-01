@@ -4,7 +4,9 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -24,6 +26,56 @@ WINDOW = {
 
 
 class FavoursCaptureTests(unittest.TestCase):
+    def test_managed_renderer_never_repairs_keys(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        overlay = Mock(managed=True)
+        overlay.update.side_effect = RuntimeError("stop")
+        (folder / "1-4-modifiers.grab").touch()
+        with patch.object(capture, "respond_modifiers") as respond:
+            with self.assertRaisesRegex(RuntimeError, "stop"):
+                capture.run_overlay(folder, overlay, "socket", Mock())
+            respond.assert_not_called()
+            overlay.restore_shift.assert_not_called()
+
+    def test_slow_screenshot_cannot_block_modifier_requests_or_redraw(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        overlay = Mock(managed=False)
+        shot = folder / "1-2-3-grid.grab"
+        shot.touch()
+        modifiers = folder / "1-4-modifiers.grab"
+        released = threading.Event()
+        started = threading.Event()
+
+        def stalled_capture(*args):
+            modifiers.touch()
+            started.set()
+            if not released.wait(2):
+                raise AssertionError("modifier request blocked behind screenshot")
+
+        def answer(request, display):
+            self.assertTrue(started.wait(1))
+            self.assertEqual(request, modifiers)
+            self.assertIs(display, overlay.display)
+            self.assertTrue((folder / "overlay").exists())
+            request.unlink()
+            shot.unlink()
+            released.set()
+
+        def stop_after_reply(*args):
+            if released.is_set():
+                raise RuntimeError("stop after redraw")
+
+        overlay.update.side_effect = stop_after_reply
+        with (patch.object(capture, "capture", side_effect=stalled_capture) as grab,
+              patch.object(capture, "respond_modifiers", side_effect=answer),
+              ThreadPoolExecutor(max_workers=1) as pool):
+            with self.assertRaisesRegex(RuntimeError, "stop after redraw"):
+                capture.run_overlay(folder, overlay, "socket", pool)
+        grab.assert_called_once_with("socket", "grid")
+        self.assertGreaterEqual(overlay.update.call_count, 2)
+        overlay.close.assert_called_once()
+        self.assertFalse(list(folder.iterdir()))
+
     def modifier_reply(self, mask, *, active=True, focused=True, expired=False, final_mask=None):
         x = SimpleNamespace(NONE=0, PointerRoot=1, LockMask=2, Mod2Mask=16)
         lib = SimpleNamespace(X=x, error=SimpleNamespace(XError=RuntimeError))

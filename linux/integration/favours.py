@@ -9,7 +9,6 @@ import os
 import sqlite3
 import subprocess
 import sys
-import threading
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -32,7 +31,6 @@ from poe2_market.favours_market import (
     TradeWait,
 )
 from favours_catalogue import catalogue, icon_path, warm
-from favours_capture import serve_capture
 from favours_overlay import COLOR_KEY as KEY, SIZE as OVERLAY_SIZE
 
 log = logging.getLogger(__name__)
@@ -1346,8 +1344,6 @@ class PriceUpdates:
 
 
 def serve(spool, tessdata, trade):
-    # Capture must still answer Escape and Defer while a trade query is pending.
-    threading.Thread(target=serve_capture, args=(spool,), daemon=True).start()
     history = History(SAMPLES.parent / "favours-history.sqlite3")
     try:
         with ThreadPoolExecutor(

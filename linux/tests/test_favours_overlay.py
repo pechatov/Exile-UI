@@ -1,3 +1,4 @@
+import os
 import sys
 import tempfile
 import unittest
@@ -41,6 +42,7 @@ class GamescopeTests(unittest.TestCase):
         screen.allowed_depths = [SimpleNamespace(depth=32, visuals=[visual])]
         self.create = screen.root.create_window
         self.window = self.create.return_value
+        self.buffer = self.window.create_pixmap.return_value
         self.overlay = GamescopeOverlay()
         self.addCleanup(self.overlay.close)
 
@@ -227,10 +229,10 @@ class GamescopeTests(unittest.TestCase):
         self.publish()
         self.scan.unlink()
         self.overlay.update(self.path)
-        self.assertEqual(self.window.put_image.call_args.args[1:5], (2575, 787, 2, 2))
-        count = self.window.put_image.call_count
+        self.assertEqual(self.buffer.put_image.call_args.args[1:5], (2575, 787, 2, 2))
+        count = self.buffer.put_image.call_count
         self.overlay.update(self.path)
-        self.assertEqual(self.window.put_image.call_count, count)
+        self.assertEqual(self.buffer.put_image.call_count, count)
         self.display.pending_events.side_effect = [1, 0]
         self.display.next_event.return_value = SimpleNamespace(
             type=sys.modules["Xlib"].X.UnmapNotify, window=SimpleNamespace(id=42)
@@ -238,6 +240,75 @@ class GamescopeTests(unittest.TestCase):
         self.overlay.route_windows()
         self.overlay.update(self.path)
         self.window.destroy.assert_called_once()
+        self.buffer.free.assert_called_once()
+
+    def panel_folder(self):
+        folder = self.path / "favours/wayland"
+        folder.mkdir(parents=True)
+        (self.path / "inventory").mkdir()
+        self.display.screen.return_value.root.query_tree.return_value.children = []
+        self.overlay.watch_windows(folder)
+        return folder
+
+    @patch("favours_overlay.BagButtons")
+    def test_native_bag_replaces_frames_without_restarting_buttons_or_mapping_windows(self, buttons):
+        folder = self.panel_folder()
+        panel = folder / "inventory.panel"
+        header = "123-456 2575 787 843 351"
+        panel.write_text(header)
+        self.overlay.update(folder.parent)
+        buttons.assert_called_once_with("123-456", folder / "bag-123-456", (2575, 787, 3418, 1138))
+        for i, name in enumerate(("123-40_1.bmp", "123-40_remove2.bmp"), start=1):
+            image = Image.new("RGB", (843, 351), COLOR_KEY)
+            image.putpixel((2, 3), (i, 10, 20))
+            image.save(self.path / "inventory" / name)
+            panel.write_text(f"{header} {name}")
+            self.overlay.update(folder.parent)
+            origin, layer = self.overlay.layers["inventory", "frame"]
+            self.assertEqual(origin, (2575, 787))
+            self.assertEqual(layer.getpixel((2, 3)), (i, 10, 20, 255))
+            self.assertEqual(layer.getpixel((0, 0)), (0, 0, 0, 0))
+            panel.touch()
+            self.overlay.update(folder.parent)
+            self.assertEqual(self.window.copy_area.call_count, i + 1)
+        self.create.assert_called_once()
+        self.window.map.assert_called_once()
+        self.window.set_input_focus.assert_not_called()
+        self.window.clear_area.assert_not_called()
+        self.window.put_image.assert_not_called()
+        buttons.return_value.start.assert_called_once()
+        buttons.return_value.close.assert_not_called()
+        os.utime(panel, (1, 1))
+        self.overlay.update(folder.parent)
+        buttons.return_value.close.assert_called_once()
+        self.window.destroy.assert_called_once()
+        self.assertFalse(self.overlay.layers)
+
+    def test_shop_tab_clear_and_close(self):
+        folder = self.panel_folder()
+        panel = folder / "shop.panel"
+        header = "123-456 22 215 840 840"
+        Image.new("RGB", (840, 840), COLOR_KEY).save(self.path / "inventory/123-40_1.bmp")
+        panel.write_text(header + " 123-40_1.bmp")
+        self.overlay.update(folder.parent)
+        self.assertIn(("shop", "frame"), self.overlay.layers)
+        panel.write_text(header)
+        self.overlay.update(folder.parent)
+        self.assertEqual(list(self.overlay.layers), [("shop", "badge")])
+        self.window.destroy.assert_not_called()
+        panel.unlink()
+        self.overlay.update(folder.parent)
+        self.window.destroy.assert_called_once()
+        self.assertFalse(self.overlay.layers)
+
+    def test_invalid_native_panel_never_arms_buttons(self):
+        folder = self.panel_folder()
+        with patch("favours_overlay.BagButtons") as buttons:
+            for data in ("123-456 0 0 3441 5", "123-456 2 3 0 4", "123-456 2 3 10 10 ../1-2_3.bmp"):
+                (folder / "inventory.panel").write_text(data)
+                self.overlay.update(folder.parent)
+            self.create.assert_not_called()
+            buttons.assert_not_called()
 
     def test_backpack_buttons_follow_badge_not_replaced_item_frames(self):
         self.display.screen.return_value.root.query_tree.return_value.children = []
@@ -260,7 +331,8 @@ class GamescopeTests(unittest.TestCase):
         self.assertEqual(self.window.shape_rectangles.call_args.args[-1], [])
         self.window.map.assert_called_once()
         x, y = ORIGIN
-        for call in self.window.put_image.call_args_list:
+        self.window.copy_area.assert_called_once_with(self.overlay.gc, self.buffer, 0, 0, 3440, 1440, 0, 0)
+        for call in self.buffer.put_image.call_args_list:
             _, left, top, width, height, _, depth, _, data = call.args
             self.assertEqual((left, top, width, depth), (x, y, SIZE[0], 32))
             self.assertLessEqual(len(data) + 24, 65535 * 4)

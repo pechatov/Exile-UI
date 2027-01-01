@@ -1,10 +1,15 @@
 """Route Wine tool windows and draw click-through overlays in Gamescope."""
 
+from functools import lru_cache
+import os
 from pathlib import Path
+import re
+import time
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from inventory_buttons import BagButtons
+from input_events import report
 
 COLOR_KEY = (128, 0, 128)
 SIZE = (1410, 703)
@@ -12,6 +17,19 @@ ORIGIN = (849, 356)
 WS_EX_NOACTIVATE = 0x08000000
 WS_EX_LAYERED = 0x80000
 WS_EX_TRANSPARENT = 0x20
+PANEL = re.compile(r"(\d+-\d+) (\d+) (\d+) (\d+) (\d+)(?: (\d+-\d+_(?:remove)?\d+\.bmp))?")
+
+
+@lru_cache(maxsize=1)
+def inventory_badge():
+    label = "ALT / M4/5   EVALUATE"
+    try:
+        font = ImageFont.truetype("DejaVuSans-Bold.ttf", 15)
+    except OSError:
+        font = ImageFont.load_default()
+    badge = Image.new("RGBA", (round(font.getlength(label)) + 18, 26), "#101318")
+    ImageDraw.Draw(badge).text((9, 13), label, anchor="lm", font=font, fill="#ffce78")
+    return badge
 
 
 def transparent_layer(image):
@@ -55,8 +73,11 @@ class GamescopeOverlay:
         self.opacity = self.display.intern_atom("_NET_WM_WINDOW_OPACITY")
         self.window = self.current = None
         self.layers = {}
+        self.folder = None
+        self.panels = {}
         self.dirty = False
         self.buttons = None
+        self.managed = os.getenv("EXILE_UI_MANAGED") == "1"
         self.game = None
         self.shift_down = set()
 
@@ -112,6 +133,7 @@ class GamescopeOverlay:
                     state=pointer.mask | X.ShiftMask, detail=code, same_screen=1,
                 ), event_mask=X.KeyReleaseMask)
             self.display.flush()
+            report(b"shift")
             self.shift_down.clear()
         except (error.XError, OSError, ValueError):
             self.shift_down.clear()
@@ -165,7 +187,7 @@ class GamescopeOverlay:
                 if (window.get_wm_class() or ("",))[-1] != "steam_app_2694490":
                     continue
                 if not attrs.override_redirect:
-                    if window.get_wm_name() == "Path of Exile 2":
+                    if not self.managed and window.get_wm_name() == "Path of Exile 2":
                         self.watch_game(window)
                     continue
                 style = window.get_full_property(self.exstyle, Xatom.CARDINAL)
@@ -185,7 +207,7 @@ class GamescopeOverlay:
                 # Copy only named, click-through windows, once per mapping.
                 bag = BagButtons.parse(title, window.id, self.folder)
                 if (bag or title in ("linux-inventory.ahk", "Exile UI: Stash prices")) and style.value[0] & WS_EX_TRANSPARENT:
-                    if bag:
+                    if bag and not self.managed:
                         if self.buttons:
                             self.buttons.close()
                         self.buttons = bag
@@ -213,6 +235,64 @@ class GamescopeOverlay:
                 continue
         self.display.flush()
 
+    def remove_panel(self, key):
+        if self.panels.pop(key, None) is None:
+            return
+        self.layers.pop((key, "badge"), None)
+        self.layers.pop((key, "frame"), None)
+        if key == "inventory" and self.buttons:
+            self.buttons.close()
+            self.buttons = None
+        self.dirty = True
+
+    def sync_panel(self, key):
+        # No Wine window is mapped for the badge or a new item frame. AHK
+        # touches the descriptor every 500 ms while the panel is active.
+        path = self.folder / (key + ".panel")
+        try:
+            stat = path.stat()
+            if time.time() - stat.st_mtime > 2 or stat.st_size > 128:
+                return self.remove_panel(key)
+            description = path.read_text(encoding="ascii")
+        except (OSError, UnicodeError):
+            return self.remove_panel(key)
+        previous = self.panels.get(key)
+        if previous and previous[0] == description:
+            return
+        match = PANEL.fullmatch(description)
+        if not match:
+            return self.remove_panel(key)
+        header, frame = match[1], match[6]
+        x, y, w, h = map(int, match.groups()[1:5])
+        if not w or not h or x + w > 3440 or y + h > 1440:
+            return self.remove_panel(key)
+        identity = (header, x, y, w, h)
+        if previous and previous[1] != identity:
+            self.remove_panel(key)
+        if frame:
+            bitmap = self.folder.parent.parent / "inventory" / frame
+            try:
+                with Image.open(bitmap, formats=["BMP"]) as image:
+                    if image.size != (w, h):
+                        return self.remove_panel(key)
+                    layer = transparent_layer(image)
+            except OSError:
+                # The producer may already have replaced this frame. Keep the
+                # last complete image until its successor is available.
+                return
+            self.layers[key, "frame"] = ((x, y), layer)
+        else:
+            self.layers.pop((key, "frame"), None)
+        if key not in self.panels:
+            self.layers[key, "badge"] = ((x + w - 210, y + h + 17), inventory_badge())
+            if key == "inventory" and not self.managed:
+                if self.buttons:
+                    self.buttons.close()
+                self.buttons = BagButtons(header, self.folder / ("bag-" + header), (x, y, x + w, y + h))
+                self.buttons.start()
+        self.panels[key] = (description, identity)
+        self.dirty = True
+
     def show(self):
         from Xlib import X, Xatom
         from Xlib.ext import shape
@@ -227,16 +307,19 @@ class GamescopeOverlay:
         self.window.set_wm_name("Exile UI overlays")
         self.window.change_property(self.overlay, Xatom.CARDINAL, 32, [1])
         self.window.shape_rectangles(shape.SO.Set, shape.SK.Input, X.Unsorted, 0, 0, [])
-        self.gc = self.window.create_gc()
+        self.gc = self.window.create_gc(foreground=0, graphics_exposures=False)
+        self.size = screen.width_in_pixels, screen.height_in_pixels
+        self.buffer = self.window.create_pixmap(*self.size, 32)
         self.window.map()
 
     def draw(self, layers):
         if self.window is None:
             self.show()
-        else:
-            self.window.clear_area()
+        # Upload strips off screen. Gamescope only sees the complete frame.
+        self.buffer.fill_rectangle(self.gc, 0, 0, *self.size)
         for origin, image in layers:
             self.put(origin, image)
+        self.window.copy_area(self.gc, self.buffer, 0, 0, *self.size, 0, 0)
         self.display.flush()
 
     def put(self, origin, image):
@@ -247,7 +330,7 @@ class GamescopeOverlay:
         rows = (self.display.display.info.max_request_length - 6) // image.width
         for top in range(0, image.height, rows):
             strip = image.crop((0, top, image.width, min(top + rows, image.height)))
-            self.window.put_image(
+            self.buffer.put_image(
                 self.gc, x, y + top, *strip.size, X.ZPixmap, 32, 0, strip.tobytes("raw", "BGRA")
             )
 
@@ -258,12 +341,16 @@ class GamescopeOverlay:
 
         # Unmapping alone can leave Gamescope displaying the last submitted frame.
         self.window.change_property(self.opacity, Xatom.CARDINAL, 32, [0])
+        self.buffer.free()
         self.gc.free()
         self.window.destroy()
         self.display.sync()
         self.window = self.current = None
 
     def update(self, folder):
+        if self.folder:
+            self.sync_panel("inventory")
+            self.sync_panel("shop")
         scan = next(folder.glob("*.scan"), None)
         if not scan:
             if not self.layers:

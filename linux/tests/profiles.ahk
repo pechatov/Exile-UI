@@ -6,7 +6,35 @@ If !FileExist("profile-test.tmp")
 	ExitApp, 2
 Try
 {
+	EnvGet, observation, EXILE_UI_INPUT_DIR
+	If observation
+	{
+		Check(LinuxObserveInit("ui"), "UI observation mapping")
+		For _, code in [28, 27, 29, 22, 27, 30, 27, 31]
+			LinuxObserve(code)
+	}
 	vars := {poe_version: " 2", general: {MultiThreading: 1}, hwnd: {}}, settings := {}
+	linuxManaged := 1
+	Gui, TestGame:New, +Hwndtarget
+	GroupAdd, poe_ahk_window, ahk_id %target%
+	GroupAdd, poe_window, ahk_id %target%
+	Gui, TestGame:Show, w360 h120, Test game
+	WinWaitActive, ahk_id %target%,, 2
+	Check(!ErrorLevel, "test game focus")
+	vars.hwnd.poe_client := target
+	LinuxEscapeRoute()
+	Check(!LinuxEscapeCapture(), "ordinary Esc belongs to game")
+	Gui, TestPopup:New, +Hwndpopup +ToolWindow
+	vars.hwnd.settings := {main: popup}
+	Gui, TestPopup:Show, NA w160 h60, Test settings
+	LinuxEscapeRoute()
+	Check(LinuxEscapeCapture(), "Esc closes visible settings")
+	Gui, TestPopup:Hide
+	LinuxEscapeRoute()
+	Check(!LinuxEscapeCapture(), "hidden settings do not consume Esc")
+	Gui, TestPopup:Destroy
+	Gui, TestGame:Destroy
+	vars.hwnd := {}, linuxManaged := 0
 	FileCreateDir, ini
 	FileCreateDir, ini 2
 	IniWrite, blue, ini\config.ini, settings, theme

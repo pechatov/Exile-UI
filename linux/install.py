@@ -268,8 +268,15 @@ def activate(stage, root=ROOT):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--market-repo", default=MARKET_REPO, help="Git URL or local poe2-market clone")
-    parser.add_argument("--check", action="store_true", help="prepare in a temporary directory and discard")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="prepare in a temporary directory and discard")
+    mode.add_argument("--audit", action="store_true", help="compare installed files offline, without changing them")
     args = parser.parse_args()
+    if args.audit:
+        sys.dont_write_bytecode = True
+        import audit
+        market = ROOT.parent.parent / "poe2-market" if args.market_repo == MARKET_REPO else Path(args.market_repo)
+        sys.exit(audit.run(ROOT, DATA, LAUNCHER, market, {AHK: AHK_HASH, OCR: OCR_HASH}))
     os.umask(0o077)
     dependencies()
     if args.check:

@@ -134,6 +134,30 @@ class RestoreTests(unittest.TestCase):
         self.assertFalse((self.data / "integration").exists())
         self.assertEqual(self.launcher.read_text(), "old")
 
+    def test_clean_install_upgrade_and_restore_full_bundle(self):
+        for name in ("app", "integration", "autohotkey", "tessdata"):
+            (self.stage / name).mkdir()
+            (self.stage / name / "version").write_text("first")
+        (self.stage / "source-commit.txt").write_text("first")
+        source = self.root / "source"
+        (source / "bin").mkdir(parents=True)
+        binary = source / "bin" / self.launcher.name
+        binary.write_text("first")
+        with patch.object(install, "ensure_closed"):
+            install.activate(self.stage, source)
+            old = {p.relative_to(self.data): p.read_bytes() for p in self.data.rglob("*") if p.is_file()}
+            for path in old:
+                (self.stage / path).parent.mkdir(exist_ok=True)
+                (self.stage / path).write_text("second")
+            binary.write_text("second")
+            install.activate(self.stage, source)
+        self.assertEqual(self.launcher.read_text(), "second")
+        backup, = (self.root / "exile-ui-backups").glob("*/source-commit.txt")
+        self.assertEqual((backup.parent / self.launcher.name).read_text(), "first")
+        for path, expected in old.items():
+            self.assertEqual((self.data / path).read_bytes(), b"second")
+            self.assertEqual((backup.parent / path).read_bytes(), expected)
+
     def test_input_hook_safeguards(self):
         repo = Path(__file__).resolve().parents[2]
         main_ahk = (repo / "Exile UI.ahk").read_text(encoding="utf-8-sig")
@@ -154,7 +178,10 @@ class RestoreTests(unittest.TestCase):
         self.assertNotIn("InventoryHotkeys(1, 1,", inventory_ahk)
         self.assertIn("SetTimer, InventoryWatchMouse,", inventory_ahk)
         self.assertIn('!(native && key = "inventory")', inventory_ahk)
-        self.assertIn('native := g.buttons && FileExist(g.buttons)', inventory_ahk)
+        self.assertIn('native := managed || (g.buttons && FileExist(g.buttons))', inventory_ahk)
+        self.assertIn('Hotkey, ~$LAlt, % managed ? "Off" : mode', inventory_ahk)
+        self.assertIn('Hotkey, ~$RAlt, % managed ? "Off" : mode', inventory_ahk)
+        self.assertIn("SetTimer, LinuxEscapeRoute, 50", hotkeys_ahk)
         self.assertIn('held && !g.held && key = "inventory"', inventory_ahk)
         self.assertIn("g.held && !held && IsObject(g.click)", inventory_ahk)
         self.assertIn("InventorySidePress(g)", inventory_ahk)
@@ -185,7 +212,7 @@ class RestoreTests(unittest.TestCase):
         if_lines = {line for line in logical_lines if line.startswith("#If ")}
         pruned_raw = [
             line.strip()[len("Hotkey, If, "):].strip()
-            for line in linux_hotkeys.splitlines()
+            for line in (linux_hotkeys + "\n" + hotkeys_ahk).splitlines()
             if line.strip().startswith("Hotkey, If, ")
         ]
         self.assertGreaterEqual(len(pruned_raw), 40)

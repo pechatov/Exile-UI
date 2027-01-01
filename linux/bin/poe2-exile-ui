@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Steam launch wrapper: shared XWayland session for PoE2, Exile UI, and Exiled Exchange 2."""
 import ctypes
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import signal
+import socket
 import struct
 import subprocess
 import sys
@@ -102,10 +105,6 @@ def gamescope_overlays(stop, log):
     name = d.intern_atom('_NET_WM_NAME')
     pid = d.intern_atom('_NET_WM_PID')
     exstyle = d.intern_atom('_WINE_HWND_EXSTYLE')
-    active_window = d.intern_atom('_NET_ACTIVE_WINDOW')
-    hdr_requested = d.intern_atom('GAMESCOPE_COLOR_APP_WANTS_HDR_FEEDBACK')
-    ready = False
-    focus_after = None
     exchange = None
     previous = None
     remapped = set()
@@ -182,24 +181,6 @@ def gamescope_overlays(stop, log):
                     # Gamescope owns keyboard and mouse focus in this session.
                     mouse = visible and any(r.width > 1 and r.height > 1 for r in rects)
                     mode = 1 if mouse else 0
-                    # When Exchange starts before PoE, it can miss the initial
-                    # focus event. Repeat it once during the game's splash.
-                    if not ready and visible and not mouse:
-                        hdr = root.get_full_property(hdr_requested, Xatom.CARDINAL)
-                        active = root.get_full_property(active_window, Xatom.WINDOW)
-                        if hdr and hdr.value[0] and active and active.value[0]:
-                            game = d.create_resource_object('window', active.value[0])
-                            if game.get_wm_name() == 'Path of Exile 2' and focus_after is None:
-                                focus_after = time.monotonic() + 7
-                            if (focus_after is not None and time.monotonic() >= focus_after
-                                    and game.get_wm_name() == 'Path of Exile 2'):
-                                ready = True
-                                exchange.change_property(focus, Xatom.CARDINAL, 32, [1])
-                                d.flush()
-                                stop.wait(0.3)
-                                previous = None
-                                log.write('[poe2-exile-ui] Refreshed Exchange focus after HDR startup.\n')
-                                log.flush()
                     if previous != mode:
                         exchange.change_property(focus, Xatom.CARDINAL, 32, [mode])
                         previous = mode
@@ -383,7 +364,183 @@ def manage_wasd_autorepeat(stop_event, log):
         libx11.XCloseDisplay(dpy)
 
 
-def maybe_start_exiled_exchange(log):
+@contextmanager
+def observation(log, spool):
+    # Diagnostics never gate game startup. No desktop or /tmp fallback.
+    if os.getenv('POE2_INPUT_OBSERVE') != '1':
+        yield {}
+        return
+    temp = None
+    child = None
+    options = {}
+    try:
+        runtime = Path(os.environ['XDG_RUNTIME_DIR'])
+        observer = data / 'integration/input_observer.py'
+        if not runtime.is_absolute() or runtime.stat().st_uid != os.getuid() or not observer.is_file():
+            raise ValueError
+        temp = tempfile.TemporaryDirectory(prefix='poe2-', dir=runtime)
+        folder = Path(temp.name)
+        # Pressure Vessel mounts the OCR session directory in Proton, but
+        # hides arbitrary host paths under /run/user. Keep the socket outside.
+        rings = Path(spool) / 'input'
+        rings.mkdir(mode=0o700)
+        for source in ('wine', 'ui'):
+            (rings / source).write_bytes(bytes(4 + 256 * 8))
+        output = state / (folder.name + '-input.jsonl')
+        address = str(folder / 'events')
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as server:
+            server.setsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED, 1)
+            server.bind(address)
+            child = subprocess.Popen(
+                [sys.executable, '-B', str(observer), str(rings), str(output),
+                 'hdr' if nested else 'sdr', str(server.fileno())],
+                pass_fds=(server.fileno(),), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        options = {'EXILE_UI_INPUT_SOCKET': address, 'EXILE_UI_INPUT_DIR': winpath(rings)}
+        log.write(f'[poe2-exile-ui] Input observer: {output.name}\n')
+        log.flush()
+    except (OSError, ValueError, KeyError):
+        log.write('[poe2-exile-ui] Input observer unavailable. Continuing without diagnostics.\n')
+    try:
+        yield options
+    finally:
+        if child is not None:
+            child.terminate()
+            try:
+                child.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+        if temp is not None:
+            temp.cleanup()
+
+
+@contextmanager
+def input_session(log, spool, diagnostics):
+    if os.getenv('POE2_INPUT') != '1':
+        yield diagnostics
+        return
+    options = {**diagnostics, 'EXILE_UI_MANAGED': '1', 'EXILE_UI_ACTIONS': ''}
+    actions = {'alt', 'mouse', 'price', 'inspect', 'recover', 'settings'}
+    actions.difference_update(os.getenv('POE2_INPUT_DISABLE', '').split(','))
+    if not nested:
+        actions.discard('recover')
+    folder = Path(spool) / 'control'
+    folder.mkdir(mode=0o700)
+    stop = threading.Event()
+    temp = child = watcher = None
+    try:
+        runtime = Path(os.environ['XDG_RUNTIME_DIR'])
+        if not runtime.is_absolute() or runtime.stat().st_uid != os.getuid():
+            raise ValueError
+        temp = tempfile.TemporaryDirectory(prefix='poe2-input-', dir=runtime)
+        address = str(Path(temp.name) / 'commands')
+        options.update(EXILE_UI_SESSION=secrets.token_hex(16), EXILE_UI_COMMANDS=address,
+                       EXILE_UI_SETTINGS=str(data / 'settings.request'),
+                       EXILE_UI_ACTIONS=','.join(sorted(actions)))
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+            server.bind(address)
+            server.listen(4)
+            child = subprocess.Popen(
+                [sys.executable, '-B', str(data / 'integration/input_service.py'), str(folder),
+                 'hdr' if nested else 'sdr', str(server.fileno())],
+                env={**os.environ, **options}, pass_fds=(server.fileno(),), stdout=log, stderr=log)
+
+        def guard():
+            deadline = time.monotonic() + 8
+            previous = None
+            while not stop.wait(0.2):
+                if child.poll() is not None:
+                    break
+                try:
+                    stamp = (folder / 'alive').stat().st_mtime_ns
+                except FileNotFoundError:
+                    stamp = None
+                if stamp is not None and stamp != previous:
+                    previous = stamp
+                    deadline = time.monotonic() + 1
+                if time.monotonic() >= deadline:
+                    child.kill()
+                    child.wait()
+                    break
+            if not stop.is_set():
+                for name in ('alive', 'buttons', 'offer', 'check', 'ok', 'release', 'result'):
+                    (folder / name).unlink(missing_ok=True)
+                log.write('[poe2-exile-ui] Input service stopped. Automatic copies disabled.\n')
+                log.flush()
+
+        watcher = threading.Thread(target=guard, daemon=True)
+        watcher.start()
+    except (OSError, KeyError, ValueError):
+        options['EXILE_UI_ACTIONS'] = ''
+        log.write('[poe2-exile-ui] Input service unavailable. Automatic copies disabled.\n')
+    try:
+        yield options
+    finally:
+        stop.set()
+        if watcher:
+            watcher.join()
+        if child and child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+        if temp:
+            temp.cleanup()
+
+
+def supervise_overlay(stop, log, spool, diagnostics):
+    """Only replace our own HDR child, and only after its X connection has closed."""
+    folder = Path(spool) / 'favours/wayland'
+    ready = folder / 'overlay'
+    script = data / 'integration/favours_capture.py'
+    for attempt in range(2):
+        if stop.is_set():
+            return
+        try:
+            child = subprocess.Popen([sys.executable, '-B', str(script), spool],
+                                     env={**os.environ, **diagnostics}, stdout=log, stderr=log)
+        except OSError:
+            log.write('[poe2-exile-ui] Could not start the Gamescope overlay.\n')
+            return
+        last = None
+        deadline = time.monotonic() + 10
+        try:
+            while not stop.wait(0.25) and child.poll() is None:
+                try:
+                    heartbeat = ready.stat().st_mtime_ns
+                except FileNotFoundError:
+                    heartbeat = None
+                if heartbeat is not None and heartbeat != last:
+                    last = heartbeat
+                    deadline = time.monotonic() + 3
+                if time.monotonic() >= deadline:
+                    break
+        finally:
+            ready.unlink(missing_ok=True)
+            if child.poll() is None:
+                child.terminate()
+                try:
+                    child.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait()
+            # SIGKILL leaves stale flags and undelivered side-button requests.
+            # Keep the live AHK descriptors for the replacement renderer.
+            ready.unlink(missing_ok=True)
+            for path in folder.glob('bag-*'):
+                path.unlink(missing_ok=True)
+        if stop.is_set():
+            return
+        if attempt or child.returncode == 0:
+            log.write('[poe2-exile-ui] Gamescope overlay unavailable. HDR evaluation suspended.\n')
+            return
+        log.write('[poe2-exile-ui] Restarting Gamescope overlay after failure.\n')
+        log.flush()
+
+
+def maybe_start_exiled_exchange(log, diagnostics):
     """Ensure Exiled Exchange 2 is running on the same XWayland display."""
     if os.environ.get('POE2_NO_EXILED_EXCHANGE') == '1':
         return None
@@ -400,6 +557,7 @@ def maybe_start_exiled_exchange(log):
         return None
     ee_log = (state / 'exiled-exchange-2.log').open('w')
     ee_env = os.environ.copy()
+    ee_env.update(diagnostics)
     for var in ('ELECTRON_RUN_AS_NODE', 'LD_PRELOAD', 'LD_LIBRARY_PATH',
                 'STEAM_RUNTIME', 'STEAM_ZENITY', 'SDL_VIDEODRIVER'):
         ee_env.pop(var, None)
@@ -484,8 +642,15 @@ command = args[:game_index] + desktop + [
           winpath(data / 'autohotkey/AutoHotkeyU64.exe'), '/ErrorStdOut',
           winpath(data / 'integration/launch.ahk')]
 
-with tempfile.TemporaryDirectory(prefix='ocr-', dir=state) as spool, (state / 'session.log').open('w') as log:
+with (tempfile.TemporaryDirectory(prefix='ocr-', dir=state) as spool,
+      (state / 'session.log').open('w') as log, observation(log, spool) as observer,
+      input_session(log, spool, observer) as diagnostics):
+    env.update(diagnostics)
     env['EXILE_UI_OCR'] = winpath(spool)
+    if nested:
+        # Presence of this directory selects the HDR path even during startup
+        # or a crash. Never fall back to mapping Wine panels inside Gamescope.
+        (Path(spool) / 'favours/wayland').mkdir(mode=0o700, parents=True)
     worker = subprocess.Popen([sys.executable, str(data / 'integration/ocr-worker.py'),
                                spool, str(data / 'tessdata')], stdout=log, stderr=log)
     workers = [worker]
@@ -499,8 +664,12 @@ with tempfile.TemporaryDirectory(prefix='ocr-', dir=state) as spool, (state / 's
     if favours.is_file():
         workers.append(subprocess.Popen([sys.executable, '-B', str(favours), spool,
                                          str(data / 'tessdata')], stdout=log, stderr=log))
-    ee_started = maybe_start_exiled_exchange(log)
+    ee_started = maybe_start_exiled_exchange(log, diagnostics)
     stop_helpers = threading.Event()
+    if nested:
+        display_thread = threading.Thread(target=supervise_overlay,
+                                          args=(stop_helpers, log, spool, diagnostics), daemon=True)
+        display_thread.start()
     overlay_thread = threading.Thread(
         target=gamescope_overlays if nested else sync_wine_desktop_title,
         args=(stop_helpers, log), daemon=True,
@@ -523,6 +692,8 @@ with tempfile.TemporaryDirectory(prefix='ocr-', dir=state) as spool, (state / 's
         result_code = result.returncode
     finally:
         stop_helpers.set()
+        if nested:
+            display_thread.join()
         overlay_thread.join(timeout=2)
         repeat_thread.join(timeout=2)
         for child in workers:
