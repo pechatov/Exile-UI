@@ -159,16 +159,28 @@ def footprint(image, col, row, size, grid=BAG, occupied=()):
         def background(i, j):
             return cell_background(pixels, xs[i], ys[j])
 
-        # On a fresh capture PoE highlights the hovered item in green. Accept
-        # only a unique match of the known size containing the copied cell.
+        # PoE tints the hovered item green. Inspect all placements containing
+        # the copied cell before trusting dividers obscured by the tooltip.
         matches = []
+        highlighted = set()
         for x, y in candidates:
-            cells = [background(i, j) for i in range(x, x+w) for j in range(y, y+h)]
-            empty[x, y] = cells.count("empty")
-            if cells.count("hover") == w*h:
+            cells = {(i, j): background(i, j) for i in range(x, x+w) for j in range(y, y+h)}
+            empty[x, y] = sum(value == "empty" for value in cells.values())
+            hover = {cell for cell, value in cells.items() if value == "hover"}
+            highlighted.update(hover)
+            if len(hover) == w*h:
                 matches.append((x, y))
         if len(matches) == 1:
             return *matches[0], w, h
+        # Dense artwork can cover the tint of entire cells, even the one
+        # under the cursor. Require a visible majority spanning all four
+        # edges so a smaller neighbour cannot pull the frame towards it.
+        if not matches and len(highlighted) > w*h // 2:
+            lit_x, lit_y = zip(*highlighted)
+            left, top = min(lit_x), min(lit_y)
+            if (max(lit_x) - left + 1 == w and max(lit_y) - top + 1 == h
+                    and empty.get((left, top)) == 0):
+                return left, top, w, h
         # A previous frame at the cursor may belong to a replaced item.
         occupied = [rect for rect in occupied if not overlaps(rect, (col, row, 1, 1))]
 

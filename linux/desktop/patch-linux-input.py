@@ -68,7 +68,56 @@ def write_asar(path: Path, header, blobs: dict):
     tmp.replace(path)
 
 
+PRICE_REQUEST = """
+function eeRegisterShortcut(owner, action, callback) {
+    if (process.env.POE2_GAMESCOPE_OVERLAY === "1" && process.env.XDG_RUNTIME_DIR &&
+        action.shortcut === "Ctrl + D" && action.action.type === "copy-item") {
+        // Hyprland consumes D before Wine can poll it. A touch carries no item data.
+        const fs = require("fs");
+        const file = require("path").join(process.env.XDG_RUNTIME_DIR, "ee2-poe2-price");
+        try {
+            owner.priceWatcher?.close();
+            fs.closeSync(fs.openSync(file, "a", 0o600));
+            owner.priceWatcher = fs.watch(file, event => {
+                if (event === "change" && owner.poeWindow.isActive) callback();
+            });
+        } catch (error) {
+            console.warn("Exchange price requests unavailable", error.message);
+        }
+    }
+    return Ji.globalShortcut.register(S0(action.shortcut), callback);
+}
+"""
+
+
 def patch_main_js(src: str) -> str:
+    # Gamescope delivers physical releases independently of uIOhook's
+    # synthetic key-ups. Leave the shortcut alone until its grab ends.
+    helper = Path(__file__).with_name("exchange_copy.py").read_text(encoding="utf-8")
+    changes = [
+        ('Ji.globalShortcut.register(S0(t.shortcut),()=>{', 'eeRegisterShortcut(this,t,()=>{'),
+        ('unregister(){Ji.globalShortcut.unregisterAll()}',
+         'unregister(){this.priceWatcher?.close();this.priceWatcher=null;Ji.globalShortcut.unregisterAll()}'),
+        ('if(this.logKeys&&this.logger.write(`debug [Shortcuts] Action type:',
+         'const waitForD=process.env.POE2_GAMESCOPE_OVERLAY==="1"&&'
+         't.shortcut==="Ctrl + D"&&t.action.type==="copy-item";'
+         'if(waitForD&&this.clipboard.isPolling)return;'
+         'if(!waitForD){if(this.logKeys&&this.logger.write(`debug [Shortcuts] Action type:'),
+        ('});if(t.action.type==="toggle-overlay")this.areaTracker',
+         '});}if(t.action.type==="toggle-overlay")this.areaTracker'),
+        ('async readItemText(){', 'async readItemText(timeout=yk){'),
+        ('this.elapsed<yk?', 'this.elapsed<timeout?'),
+        ('this.clipboard.readItemText().then(', 'this.clipboard.readItemText(waitForD?1600:yk).then('),
+        ('bk(t.keepModKeys?',
+         'waitForD?require("child_process").spawn("/usr/bin/python3",'
+         f'["-c",{json.dumps(helper)},this.gameConfig.showModsKey,'
+         'String(Date.now()+1200)],{stdio:["ignore","ignore","inherit"]}).unref():bk(t.keepModKeys?'),
+    ]
+    for old, new in changes:
+        if src.count(old) != 1:
+            raise ValueError(f'Unexpected Exchange shortcut code: {old}')
+        src = src.replace(old, new, 1)
+
     # 1. Patch bk() (pressKeysToCopyItemText) for Linux/XWayland/Wine 45ms hold via xdotool
     old_bk = (
         'function bk(e=[],t){t="Ctrl";let r=f0("Ctrl + C",t).split(" + ");'
@@ -150,7 +199,7 @@ def patch_main_js(src: str) -> str:
         raise ValueError('Could not locate OverlayWindow setup in main.js')
     src = src.replace(old_win, new_win, 1)
 
-    return src
+    return src + "\n" + PRICE_REQUEST
 
 
 # Xt and Nr look up bundled items by reference and translated name respectively.

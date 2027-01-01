@@ -52,12 +52,16 @@ def game_rect(region):
     return None
 
 
+def game_active(window):
+    return (
+        window.get("class") == "gamescope"
+        and window.get("title") == "Path of Exile 2"
+        and bool(window.get("fullscreen"))
+    )
+
+
 def capture_area(window, region):
-    if (
-        window.get("class") != "gamescope"
-        or window.get("title") != "Path of Exile 2"
-        or not window.get("fullscreen")
-    ):
+    if not game_active(window):
         return None
     width, height = window["size"]
     if width <= 0 or height <= 0 or width * 1440 != height * 3440:
@@ -131,6 +135,36 @@ def respond(request, socket):
         output.unlink(missing_ok=True)
 
 
+def game_focused():
+    try:
+        return game_active(hyprctl("activewindow"))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+
+
+def respond_modifiers(request, display):
+    """Check for released modifiers in the focused Gamescope session."""
+    from Xlib import X, error
+
+    idle = False
+    try:
+        # Holding Shift in combat should not launch hyprctl every timer tick.
+        root = display.screen().root
+        ignored = X.LockMask | X.Mod2Mask
+        if not (root.query_pointer().mask & ~ignored) and game_focused():
+            game = display.get_input_focus().focus
+            if (game not in (X.NONE, X.PointerRoot) and game.get_wm_name() == "Path of Exile 2"
+                    and (game.get_wm_class() or ("",))[-1] == "steam_app_2694490"):
+                # Recheck after the subprocess in case a press arrived meanwhile.
+                idle = not (root.query_pointer().mask & ~ignored)
+    except (OSError, ValueError, subprocess.SubprocessError, error.XError):
+        pass
+    try:
+        request.replace(request.with_suffix(".idle" if idle else ".busy"))
+    except FileNotFoundError:
+        pass  # The request expired or the inventory closed.
+
+
 def serve_capture(spool):
     try:
         socket = host_socket()
@@ -155,6 +189,7 @@ def serve_capture(spool):
             if overlay:
                 try:
                     overlay.route_windows()
+                    overlay.restore_shift(game_focused)
                     overlay.update(folder.parent)
                 except Exception:
                     log.exception("Gamescope overlay failed, falling back to Wine")
@@ -162,7 +197,10 @@ def serve_capture(spool):
                     overlay.close()
                     overlay = None
             for request in folder.glob("*.grab"):
-                respond(request, socket)
+                if overlay and request.name.endswith("-modifiers.grab"):
+                    respond_modifiers(request, overlay.display)
+                else:
+                    respond(request, socket)
             time.sleep(0.025)
     finally:
         marker.unlink(missing_ok=True)

@@ -43,6 +43,13 @@ result = subprocess.run(["wine", ahk, "/ErrorStdOut", "profiles.ahk"], cwd=app, 
 if result.returncode or "profile tests OK" not in result.stdout:
     sys.exit(f"Profile tests failed ({result.returncode}): {result.stdout}\n{result.stderr}")
 print(result.stdout)
+shutil.copy2(repo / "linux/tests/interaction.ahk", integ)
+(integ / "interaction-test.tmp").touch()
+result = subprocess.run(["wine", ahk, "/ErrorStdOut", "interaction.ahk"], cwd=integ, env=env,
+                        capture_output=True, text=True, timeout=30)
+if result.returncode or "interaction tests OK" not in result.stdout:
+    sys.exit(f"Interaction tests failed ({result.returncode}): {result.stdout}\n{result.stderr}")
+print(result.stdout)
 for rel, wait in [
     ("app/Exile UI.ahk", 18),
     ("app/modules/_secondary thread.ahk", 8),

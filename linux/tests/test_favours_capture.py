@@ -2,10 +2,12 @@ import io
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from PIL import Image
 
@@ -22,6 +24,46 @@ WINDOW = {
 
 
 class FavoursCaptureTests(unittest.TestCase):
+    def modifier_reply(self, mask, *, active=True, focused=True, expired=False, final_mask=None):
+        x = SimpleNamespace(NONE=0, PointerRoot=1, LockMask=2, Mod2Mask=16)
+        lib = SimpleNamespace(X=x, error=SimpleNamespace(XError=RuntimeError))
+        display = Mock()
+        game = display.get_input_focus.return_value.focus
+        game.get_wm_name.return_value = "Path of Exile 2" if focused else "Exiled Exchange 2"
+        game.get_wm_class.return_value = ("steam_app_2694490", "steam_app_2694490")
+        pointer = display.screen.return_value.root.query_pointer
+        pointer.return_value.mask = mask
+        if final_mask is not None:
+            pointer.side_effect = [SimpleNamespace(mask=m) for m in (mask, final_mask)]
+        with (tempfile.TemporaryDirectory() as tmp,
+              patch.dict(sys.modules, {"Xlib": lib}),
+              patch.object(capture, "hyprctl", return_value=WINDOW if active else {}) as ctl):
+            request = Path(tmp) / "1-42-modifiers.grab"
+            if not expired:
+                request.touch()
+            capture.respond_modifiers(request, display)
+            if mask & ~(x.LockMask | x.Mod2Mask):
+                ctl.assert_not_called()
+            return [p.suffix for p in Path(tmp).iterdir()]
+
+    def test_idle_modifiers_allow_caps_and_num_lock(self):
+        for mask in (0, 2, 16, 18):
+            self.assertEqual(self.modifier_reply(mask), [".idle"])
+
+    def test_held_modifier_or_mouse_button_prevents_release(self):
+        for mask in (1, 4, 8, 64, 128, 256, 512, 1024, 4 | 8):
+            with self.subTest(mask=mask):
+                self.assertEqual(self.modifier_reply(mask | 16), [".busy"])
+
+    def test_never_release_modifiers_in_other_windows_or_after_timeout(self):
+        self.assertEqual(self.modifier_reply(0, active=False), [".busy"])
+        self.assertEqual(self.modifier_reply(0, focused=False), [".busy"])
+        self.assertEqual(self.modifier_reply(0, expired=True), [])
+
+    def test_click_or_shift_during_focus_check_cancels_release(self):
+        for mask in (1, 4, 256, 1024):
+            self.assertEqual(self.modifier_reply(16, final_mask=16 | mask), [".busy"])
+
     def test_wine_does_not_start_wayland_capture(self):
         with patch.dict(os.environ, {}, clear=True), patch.object(capture, "hyprctl") as ctl:
             self.assertIsNone(capture.host_socket())

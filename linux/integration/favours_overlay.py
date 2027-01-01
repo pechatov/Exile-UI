@@ -9,6 +9,9 @@ from inventory_buttons import BagButtons
 COLOR_KEY = (128, 0, 128)
 SIZE = (1410, 703)
 ORIGIN = (849, 356)
+WS_EX_NOACTIVATE = 0x08000000
+WS_EX_LAYERED = 0x80000
+WS_EX_TRANSPARENT = 0x20
 
 
 def transparent_layer(image):
@@ -54,6 +57,8 @@ class GamescopeOverlay:
         self.layers = {}
         self.dirty = False
         self.buttons = None
+        self.game = None
+        self.shift_down = set()
 
     def watch_windows(self, folder=None):
         from Xlib import X
@@ -65,9 +70,54 @@ class GamescopeOverlay:
         self.win_pid = self.display.intern_atom("_NET_WM_PID")
         self.exstyle = self.display.intern_atom("_WINE_HWND_EXSTYLE")
         self.pending = {w.id: w for w in root.query_tree().children}
+        self.offscreen = set()
+
+    def watch_game(self, window):
+        from Xlib import X, XK
+
+        # Observe normal delivery to PoE only. Never grab the keyboard.
+        self.shift_codes = {self.display.keysym_to_keycode(k) for k in (XK.XK_Shift_L, XK.XK_Shift_R)} - {0}
+        window.change_attributes(event_mask=X.KeyPressMask | X.KeyReleaseMask | X.FocusChangeMask)
+        self.game = window
+        self.shift_down.clear()
+
+    def restore_shift(self, host_active):
+        """Supply a missing KeyRelease to the same Wine window that received the press."""
+        if not self.shift_down:
+            return
+        from Xlib import X, error
+        from Xlib.protocol.event import KeyRelease
+
+        game = self.game
+        try:
+            if game.query_pointer().mask & X.ShiftMask:
+                return
+            if self.display.get_input_focus().focus != game or not host_active():
+                self.shift_down.clear()
+                return
+            # An ordinary key-up or a new press may have arrived during the
+            # focus check. Let route_windows consume those events first.
+            keys = self.display.query_keymap()
+            pointer = game.query_pointer()
+            if self.display.get_input_focus().focus != game:
+                self.shift_down.clear()
+                return
+            if (pointer.mask & X.ShiftMask or any(keys[k // 8] & (1 << (k % 8)) for k in self.shift_codes)
+                    or self.display.pending_events()):
+                return
+            for code in self.shift_down:
+                game.send_event(KeyRelease(
+                    time=X.CurrentTime, root=pointer.root, window=game, child=X.NONE,
+                    root_x=pointer.root_x, root_y=pointer.root_y, event_x=pointer.win_x, event_y=pointer.win_y,
+                    state=pointer.mask | X.ShiftMask, detail=code, same_screen=1,
+                ), event_mask=X.KeyReleaseMask)
+            self.display.flush()
+            self.shift_down.clear()
+        except (error.XError, OSError, ValueError):
+            self.shift_down.clear()
 
     def route_windows(self):
-        from Xlib import X, Xatom, error
+        from Xlib import X, Xatom, Xutil, error
 
         # Wine finishes painting the picture and setting its shape after mapping.
         pending, self.pending = self.pending, {}
@@ -75,8 +125,26 @@ class GamescopeOverlay:
             event = self.display.next_event()
             if event.type == X.MapNotify:
                 self.pending[event.window.id] = event.window
+            elif event.type in (X.KeyPress, X.KeyRelease) and event.window == self.game:
+                if event.detail in self.shift_codes:
+                    if event.type == X.KeyPress:
+                        self.shift_down.add(event.detail)
+                    else:
+                        self.shift_down.discard(event.detail)
+            elif event.type == X.FocusOut and event.window == self.game:
+                self.shift_down.clear()
+            elif event.type == X.ConfigureNotify and event.window.id in self.offscreen:
+                self.pending[event.window.id] = event.window
+            elif event.type == X.PropertyNotify and event.atom in (self.exstyle, Xatom.WM_HINTS):
+                # Wine can republish the native style while the window is visible.
+                if event.window.id not in self.layers:
+                    pending[event.window.id] = event.window
             elif event.type in (X.UnmapNotify, X.DestroyNotify):
                 xid = event.window.id
+                if event.window == self.game:
+                    self.shift_down.clear()
+                    self.game = None
+                self.offscreen.discard(xid)
                 if self.buttons and xid == self.buttons.badge:
                     self.buttons.close()
                     self.buttons = None
@@ -88,12 +156,17 @@ class GamescopeOverlay:
             return
         for window in pending.values():
             try:
+                self.offscreen.discard(window.id)
                 # Gamescope only paints popups from another PID if they belong
                 # to the same Steam game. Never mark the hidden script host.
                 attrs = window.get_attributes()
-                if not attrs.override_redirect or attrs.map_state != X.IsViewable:
+                if attrs.map_state != X.IsViewable:
                     continue
                 if (window.get_wm_class() or ("",))[-1] != "steam_app_2694490":
+                    continue
+                if not attrs.override_redirect:
+                    if window.get_wm_name() == "Path of Exile 2":
+                        self.watch_game(window)
                     continue
                 style = window.get_full_property(self.exstyle, Xatom.CARDINAL)
                 pid = window.get_full_property(self.win_pid, Xatom.CARDINAL)
@@ -103,6 +176,7 @@ class GamescopeOverlay:
                     continue
                 geo = window.get_geometry()
                 if geo.width <= 1 or geo.height <= 1 or geo.x >= 3440 or geo.y >= 1440:
+                    self.offscreen.add(window.id)
                     continue
                 title = window.get_wm_name() or ""
                 if " - AutoHotkey v" in title:
@@ -110,7 +184,7 @@ class GamescopeOverlay:
                 # AHK replaces these windows whenever their content changes.
                 # Copy only named, click-through windows, once per mapping.
                 bag = BagButtons.parse(title, window.id, self.folder)
-                if (bag or title in ("linux-inventory.ahk", "Exile UI: Stash prices")) and style.value[0] & 0x20:
+                if (bag or title in ("linux-inventory.ahk", "Exile UI: Stash prices")) and style.value[0] & WS_EX_TRANSPARENT:
                     if bag:
                         if self.buttons:
                             self.buttons.close()
@@ -121,7 +195,20 @@ class GamescopeOverlay:
                     self.layers[window.id] = ((geo.x, geo.y), layer)
                     self.dirty = True
                     continue
-                window.change_property(self.steam_game, Xatom.CARDINAL, 32, [2694490])
+                # Wine handles F1/F2 input internally and declines X11 focus
+                # even without NOACTIVATE. Mark these popups as decorations
+                # before STEAM_GAME makes them eligible for Gamescope focus.
+                # This X11 hint leaves the HWND and its mouse handling intact.
+                window.change_attributes(event_mask=X.PropertyChangeMask)
+                hints = window.get_wm_hints()
+                declines_focus = hints and hints.flags & Xutil.InputHint and not hints.input
+                if style.value[0] & WS_EX_NOACTIVATE or declines_focus:
+                    decoration = style.value[0] | WS_EX_LAYERED | WS_EX_TRANSPARENT
+                    if style.value[0] != decoration:
+                        window.change_property(self.exstyle, Xatom.CARDINAL, 32, [decoration])
+                game = window.get_full_property(self.steam_game, Xatom.CARDINAL)
+                if not game or game.value[0] != 2694490:
+                    window.change_property(self.steam_game, Xatom.CARDINAL, 32, [2694490])
             except (error.BadWindow, error.BadDrawable, error.BadMatch, OSError):
                 continue
         self.display.flush()

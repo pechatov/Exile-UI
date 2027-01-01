@@ -145,3 +145,21 @@ end
 
 hl.on("window.active", refresh_poe2_keys)
 refresh_poe2_keys(hl.get_active_window())
+
+-- A held D reaches Wine even while Electron has the X11 shortcut grab.
+local exchange_price_key = hl.bind("CTRL + code:40", hl.dsp.exec_cmd(
+    [[touch -c -- "$XDG_RUNTIME_DIR/ee2-poe2-price"]]
+), {
+    description = "[Games|Path of Exile 2] Exiled Exchange price check",
+    dont_inhibit = true,
+    allow_input_capture = true,
+})
+
+local function refresh_exchange_price()
+    local win = hl.get_active_window()
+    exchange_price_key:set_enabled(win ~= nil and win.class == "gamescope" and win.title == "Path of Exile 2")
+end
+
+hl.on("window.active", refresh_exchange_price)
+hl.on("window.title", refresh_exchange_price)
+refresh_exchange_price()

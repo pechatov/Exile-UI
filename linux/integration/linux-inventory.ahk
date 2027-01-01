@@ -229,6 +229,8 @@ InventoryShopWheel()
 InventoryWatch:
     If !WinExist("ahk_id " game) || !FileExist(spool)
         ExitApp
+    ; Shift changes ordinary world clicks to attacks even with every panel closed.
+    InventoryCheckModifiers()
     ; Defer automatic panel captures until the drag ends.
     If InventoryLeftHeld() && WinActive("ahk_id " game)
         Return
@@ -239,6 +241,60 @@ InventoryWatch:
     If (invEnabled && A_TickCount < hideoutUntil && !pendingOpen && (!session || (armed && !grids.HasKey("inventory"))))
         InventoryDetectBag()
 Return
+
+InventoryModifierKeys()
+{
+    local
+    static keys := {160: "LShift", 161: "RShift", 162: "LControl", 163: "RControl"}
+    release := ""
+    For vk, name in keys
+        If (DllCall("GetAsyncKeyState", "Int", vk, "Short") & 0x8000)
+            release .= "{" name " up}"
+    Return release
+}
+
+InventoryModifiersIdle(folder)
+{
+    local
+    start := A_TickCount
+    path := folder "\" DllCall("GetCurrentProcessId") "-" start "-modifiers"
+    FileAppend,, % path ".grab"
+    If ErrorLevel
+        Return 0
+    While (FileExist(path ".grab") && A_TickCount - start < 120)
+        Sleep, 10
+    Try FileDelete, % path ".grab"
+    idle := FileExist(path ".idle") && A_TickCount - start < 120
+    Try FileDelete, % path ".idle"
+    Try FileDelete, % path ".busy"
+    Return idle
+}
+
+; Only release the same stale keys after two independent Gamescope replies.
+; The cursor can leave the bag before the physical key comes up.
+InventoryCheckModifiers()
+{
+    local
+    global game, invEnabled, sending
+    static previous := "", checked := 0
+    last := previous, previous := ""
+    If (!invEnabled || sending || !WinActive("ahk_id " game) || InventoryLeftHeld()
+        || !(release := InventoryModifierKeys()))
+        Return
+    folder := LinuxCaptureFolder()
+    If !FileExist(folder "\overlay")
+        Return
+    If (!InventoryModifiersIdle(folder) || !invEnabled || sending || !WinActive("ahk_id " game)
+        || InventoryLeftHeld() || InventoryModifierKeys() != release)
+        Return
+    If (last = release && A_TickCount - checked >= 75 && A_TickCount - checked < 500)
+    {
+        SendEvent, % "{Blind}" release
+        InventoryTrace("released stale modifiers " release)
+        Return
+    }
+    previous := release, checked := A_TickCount
+}
 
 InventoryDetectBag()
 {

@@ -115,6 +115,34 @@ class EvaluatorTests(unittest.TestCase):
         draw.rectangle((140, 70, 280, 280), outline="#604020")
         self.assertEqual(inv.footprint(image, 2, 1, (2, 3)), (2, 1, 2, 3))
 
+    def test_armour_under_tooltip_with_one_obscured_cell(self):
+        # Dastard Armour has two single-cell items above it. Its artwork
+        # hides the green background in the middle cell on the right.
+        image = Image.new("RGB", inv.BAG.size, "#00002a")
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((70, 140, 209, 350), fill="#002a00")
+        draw.rectangle((140, 210, 209, 279), fill="#71513d")
+        draw.rectangle((0, 0, 380, 137), fill="#101018")
+        draw.rectangle((70, 70, 210, 281), outline="#604020")
+        expected = (1, 2, 2, 3)
+        for previous in ((), [(1, 1, 2, 3)], [expected]):
+            for col in (1, 2):
+                for row in (2, 3, 4):
+                    with self.subTest(col=col, row=row, previous=previous):
+                        self.assertEqual(inv.footprint(image, col, row, (2, 3), occupied=previous), expected)
+
+    def test_partial_hover_requires_matching_bounds_and_no_empty_cells(self):
+        image = Image.new("RGB", inv.BAG.size, "#00002a")
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((70, 70, 210, 281), outline="#604020")
+        # The pointer moved to a 2x2 neighbour, or the bottom row has a
+        # stray green patch beside a clearly empty cell.
+        draw.rectangle((72, 142, 208, 278), fill="#002a00")
+        self.assertEqual(inv.footprint(image, 2, 2, (2, 3)), (1, 1, 2, 3))
+        draw.rectangle((72, 283, 138, 349), fill="#002a00")
+        draw.rectangle((142, 283, 208, 349), fill="#000000")
+        self.assertEqual(inv.footprint(image, 2, 2, (2, 3)), (1, 1, 2, 3))
+
     def test_replacement_uses_its_own_capture_and_retains_other_frames(self):
         spool = Path(self.temp) / "spool"
         folder = spool / "inventory"
