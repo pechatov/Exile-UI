@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Steam launch wrapper: shared host XWayland session for PoE2, Exile UI, and Exiled Exchange 2."""
+"""Steam launch wrapper: shared XWayland session for PoE2, Exile UI, and Exiled Exchange 2."""
 import ctypes
+import json
 import os
 from pathlib import Path
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import sys
 import tempfile
@@ -18,6 +20,20 @@ WASD_KEYCODES = (25, 38, 39, 40)
 data = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share')) / 'exile-ui'
 state = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')) / 'exile-ui'
 state.mkdir(parents=True, exist_ok=True)
+
+
+hdr_output = os.getenv('POE2_HDR_OUTPUT', 'DP-1')
+
+
+def hdr_white_nits():
+    try:
+        value = int((state.parent / f'hypr-{hdr_output.lower().replace("-", "")}-hdr-nits').read_text())
+        if 100 <= value <= 400:
+            return value
+    except (OSError, ValueError):
+        pass
+    return 300
+
 
 if sys.argv[1:] == ['--settings']:
     (data / 'settings.request').touch()
@@ -32,6 +48,167 @@ try:
                       ('pathofexilesteam.exe', 'pathofexile.exe', 'pathofexile_x64steam.exe'))
 except StopIteration:
     sys.exit('Exile UI: could not identify the Path of Exile executable in Steam command')
+
+
+def monitor_hdr():
+    try:
+        outputs = json.loads(subprocess.check_output(
+            ['hyprctl', '-j', 'monitors'], timeout=3))
+        return any(m['name'] == hdr_output and m['colorManagementPreset'].startswith('hdr')
+                   for m in outputs)
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        return False
+
+
+# Gamescope provides one X server for Wine, Exile UI and Exchange.
+# Only the game should load the Steam overlay and Gamescope WSI.
+nested = os.environ.pop('POE2_HDR_SESSION', '') == '1'
+if (not nested and os.getenv('POE2_HDR') != '0' and not os.getenv('GAMESCOPE_WAYLAND_DISPLAY')
+        and monitor_hdr() and shutil.which('gamescope')):
+    outer = os.environ.copy()
+    outer['POE2_HDR_SESSION'] = '1'
+    for key in ('LD_PRELOAD', 'LD_LIBRARY_PATH'):
+        if key in outer:
+            outer['POE2_SAVED_' + key] = outer.pop(key)
+    for key in ('ENABLE_HDR_WSI', 'ENABLE_GAMESCOPE_WSI', 'DXVK_HDR'):
+        outer.pop(key, None)
+    cmd = ['gamescope', '--backend', 'wayland', '-f',
+           '-w', '3440', '-h', '1440', '-W', '3440', '-H', '1440', '-r', os.getenv('POE2_HDR_HZ', '175'),
+           '--hdr-enabled', '--hdr-sdr-content-nits', str(hdr_white_nits()),
+           '--', sys.executable, str(Path(__file__).resolve()), *args]
+    with (state / 'gamescope.log').open('w') as log:
+        os.dup2(log.fileno(), 1)
+        os.dup2(log.fileno(), 2)
+        os.execvpe(cmd[0], cmd, outer)
+
+
+def gamescope_overlays(stop, log):
+    """Route Exchange and the separate Exile UI windows in the nested X server."""
+    import select
+    from Xlib import X, Xatom, display, error
+    from Xlib.ext import shape
+
+    d = display.Display()
+    root = d.screen().root
+    # Direct Wayland presentation bypasses Gamescope's HDR gain.
+    gain_atom = d.intern_atom('GAMESCOPE_HDR_INPUT_GAIN')
+    white_atom = d.intern_atom('GAMESCOPE_SDR_ON_HDR_CONTENT_BRIGHTNESS')
+    root.change_property(d.intern_atom('GAMESCOPE_COMPOSITE_FORCE'), Xatom.CARDINAL, 32, [1])
+    last_white = None
+    next_check = 0
+    root.change_attributes(event_mask=X.SubstructureNotifyMask)
+    overlay = d.intern_atom('STEAM_OVERLAY')
+    focus = d.intern_atom('STEAM_INPUT_FOCUS')
+    name = d.intern_atom('_NET_WM_NAME')
+    pid = d.intern_atom('_NET_WM_PID')
+    exstyle = d.intern_atom('_WINE_HWND_EXSTYLE')
+    active_window = d.intern_atom('_NET_ACTIVE_WINDOW')
+    hdr_requested = d.intern_atom('GAMESCOPE_COLOR_APP_WANTS_HDR_FEEDBACK')
+    ready = False
+    focus_after = None
+    exchange = None
+    previous = None
+    remapped = set()
+
+    def mapped(w):
+        nonlocal exchange, previous
+        attrs = w.get_attributes()
+        if attrs.map_state != X.IsViewable:
+            return
+        cls = (w.get_wm_class() or ('',))[-1].lower()
+        if cls == 'exiled-exchange-2' and w.get_full_text_property(name) == 'Exiled Exchange 2':
+            exchange, previous = w, None
+            w.change_property(overlay, Xatom.CARDINAL, 32, [1])
+            log.write(f'[poe2-exile-ui] Gamescope Exchange overlay 0x{w.id:x}\n')
+            log.flush()
+            return
+        if cls != 'steam_app_2694490':
+            return
+        # The script host is a hidden Windows message window. Wine can map it
+        # before its final style arrives, leaving an opaque rectangle in front.
+        if ' - AutoHotkey v' in (w.get_wm_name() or ''):
+            w.unmap()
+            return
+        if attrs.override_redirect or w.id in remapped:
+            return
+        # Only remap tool windows.
+        style = w.get_full_property(exstyle, Xatom.CARDINAL)
+        if not style or not (style.value[0] & 0x80):  # WS_EX_TOOLWINDOW
+            return
+        proc = w.get_full_property(pid, Xatom.CARDINAL)
+        if not proc or not Path(f'/proc/{proc.value[0]}/comm').read_text().startswith('AutoHotkey'):
+            return
+        geo = w.get_geometry()
+        if (geo.width <= 1 or geo.height <= 1 or geo.x >= 3440 or geo.y >= 1440
+                or (geo.width, geo.height) == (2580, 1080)):
+            return
+        # Gamescope classifies Wine popups when they are mapped. Ordinary
+        # top-level windows from another process can disappear behind the game.
+        remapped.add(w.id)
+        w.unmap()
+        w.change_attributes(override_redirect=True)
+        w.map()
+
+    try:
+        pending = root.query_tree().children
+        while not stop.is_set():
+            if time.monotonic() >= next_check:
+                next_check = time.monotonic() + 1
+                white = hdr_white_nits()
+                if white != last_white:
+                    for atom, value in ((gain_atom, white / 203.0), (white_atom, white)):
+                        bits = struct.unpack('=I', struct.pack('=f', value))[0]
+                        root.change_property(atom, Xatom.CARDINAL, 32, [bits])
+                    last_white = white
+            while d.pending_events():
+                event = d.next_event()
+                if event.type == X.MapNotify:
+                    pending.append(event.window)
+                elif event.type == X.DestroyNotify:
+                    remapped.discard(event.window.id)
+                    if event.window == exchange:
+                        exchange = None
+            for w in pending:
+                try:
+                    mapped(w)
+                except (error.BadWindow, error.BadDrawable, OSError):
+                    pass
+            pending = []
+            if exchange is not None:
+                try:
+                    visible = exchange.get_attributes().map_state == X.IsViewable
+                    rects = exchange.shape_get_rectangles(shape.SK.Input).rectangles
+                    # Electron reduces its input region to 1x1 when hidden.
+                    # Gamescope owns keyboard and mouse focus in this session.
+                    mouse = visible and any(r.width > 1 and r.height > 1 for r in rects)
+                    mode = 1 if mouse else 0
+                    # When Exchange starts before PoE, it can miss the initial
+                    # focus event. Repeat it once during the game's splash.
+                    if not ready and visible and not mouse:
+                        hdr = root.get_full_property(hdr_requested, Xatom.CARDINAL)
+                        active = root.get_full_property(active_window, Xatom.WINDOW)
+                        if hdr and hdr.value[0] and active and active.value[0]:
+                            game = d.create_resource_object('window', active.value[0])
+                            if game.get_wm_name() == 'Path of Exile 2' and focus_after is None:
+                                focus_after = time.monotonic() + 7
+                            if (focus_after is not None and time.monotonic() >= focus_after
+                                    and game.get_wm_name() == 'Path of Exile 2'):
+                                ready = True
+                                exchange.change_property(focus, Xatom.CARDINAL, 32, [1])
+                                d.flush()
+                                stop.wait(0.3)
+                                previous = None
+                                log.write('[poe2-exile-ui] Refreshed Exchange focus after HDR startup.\n')
+                                log.flush()
+                    if previous != mode:
+                        exchange.change_property(focus, Xatom.CARDINAL, 32, [mode])
+                        previous = mode
+                except (error.BadWindow, error.BadDrawable):
+                    exchange = None
+            d.flush()
+            select.select([d], [], [], 0.05 if exchange else 0.5)
+    finally:
+        d.close()
 
 
 def winpath(path):
@@ -207,7 +384,7 @@ def manage_wasd_autorepeat(stop_event, log):
 
 
 def maybe_start_exiled_exchange(log):
-    """Ensure Exiled Exchange 2 is running on the same host XWayland display."""
+    """Ensure Exiled Exchange 2 is running on the same XWayland display."""
     if os.environ.get('POE2_NO_EXILED_EXCHANGE') == '1':
         return None
     ee_bin = Path.home() / '.local/bin/exiled-exchange-2'
@@ -226,7 +403,11 @@ def maybe_start_exiled_exchange(log):
     for var in ('ELECTRON_RUN_AS_NODE', 'LD_PRELOAD', 'LD_LIBRARY_PATH',
                 'STEAM_RUNTIME', 'STEAM_ZENITY', 'SDL_VIDEODRIVER'):
         ee_env.pop(var, None)
-    log.write('[poe2-exile-ui] Starting Exiled Exchange 2 on host XWayland.\n')
+    if nested:
+        ee_env.pop('ENABLE_GAMESCOPE_WSI', None)
+        ee_env['DISABLE_GAMESCOPE_WSI'] = '1'
+        ee_env['POE2_GAMESCOPE_OVERLAY'] = '1'
+    log.write('[poe2-exile-ui] Starting Exiled Exchange 2 on shared XWayland.\n')
     log.flush()
     proc = subprocess.Popen(
         [str(ee_bin)],
@@ -262,28 +443,34 @@ def stop_exiled_exchange(ee_started):
 
 
 if not (data / 'autohotkey/AutoHotkeyU64.exe').is_file() or not (data / 'app/Exile UI.ahk').is_file():
-    sys.exit('Exile UI is not installed. Run install.py from poe-overlay-2.0 first.')
+    sys.exit('Exile UI is not installed. Run linux/install.py first.')
 
 game = Path(args[game_index])
 env = os.environ.copy()
-# Run Proton directly on host XWayland (:0) inside a 3440x1440 Wine virtual desktop
-# so Exile UI (inside Wine) and Exiled Exchange 2 (native XWayland) share one X11 server.
 env.update({'PROTON_ENABLE_WAYLAND': '0', 'PROTON_USE_WAYLAND': '0',
-            'PROTON_USE_XALIA': '0', 'DXVK_HDR': '0', 'DISABLE_HDR_WSI': '1',
-            'DISABLE_GAMESCOPE_WSI': '1', 'WINEDEBUG': '-all'})
+            'PROTON_USE_XALIA': '0', 'DISABLE_HDR_WSI': '1', 'WINEDEBUG': '-all'})
 env.pop('ENABLE_HDR_WSI', None)
-env.pop('ENABLE_GAMESCOPE_WSI', None)
+if nested:
+    for key in ('LD_PRELOAD', 'LD_LIBRARY_PATH'):
+        if 'POE2_SAVED_' + key in env:
+            env[key] = env.pop('POE2_SAVED_' + key)
+    env.pop('DISABLE_GAMESCOPE_WSI', None)
+    env.pop('DXVK_NO_HDR', None)
+    env.update({'ENABLE_GAMESCOPE_WSI': '1', 'DXVK_HDR': '1'})
+else:
+    env.pop('ENABLE_GAMESCOPE_WSI', None)
+    env.update({'DISABLE_GAMESCOPE_WSI': '1', 'DXVK_HDR': '0'})
 env['EXILE_UI_DATA'] = winpath(data)
 env['EXILE_UI_GAME'] = winpath(game)
 env['EXILE_UI_GAME_ARGS'] = subprocess.list2cmdline(args[game_index + 1:])
 
-# The pixel checks require a stable, supported resolution and SDR colors.
+# The pixel checks require a stable, supported resolution.
 prefix = Path(env['STEAM_COMPAT_DATA_PATH']) / 'pfx'
 for config in (prefix / 'drive_c/users').glob('*/Documents/My Games/Path of Exile 2/poe2_production_Config.ini'):
     original = config.read_text()
     updated = original
     for key, value in {'fullscreen': 'false', 'borderless_windowed_fullscreen': 'true',
-                       'resolution_width': '3440', 'resolution_height': '1440', 'hdr': 'false'}.items():
+                       'resolution_width': '3440', 'resolution_height': '1440', 'hdr': 'true' if nested else 'false'}.items():
         updated = re.sub(rf'^{key}=.*$', f'{key}={value}', updated, flags=re.M)
     if updated != original:
         backup = state / 'backups/poe2-before-launch.ini'
@@ -292,7 +479,8 @@ for config in (prefix / 'drive_c/users').glob('*/Documents/My Games/Path of Exil
             shutil.copy2(config, backup)
         config.write_text(updated)
 
-command = args[:game_index] + ['explorer.exe', '/desktop=ExileUI,3440x1440',
+desktop = [] if nested else ['explorer.exe', '/desktop=ExileUI,3440x1440']
+command = args[:game_index] + desktop + [
           winpath(data / 'autohotkey/AutoHotkeyU64.exe'), '/ErrorStdOut',
           winpath(data / 'integration/launch.ahk')]
 
@@ -312,13 +500,14 @@ with tempfile.TemporaryDirectory(prefix='ocr-', dir=state) as spool, (state / 's
         workers.append(subprocess.Popen([sys.executable, '-B', str(favours), spool,
                                          str(data / 'tessdata')], stdout=log, stderr=log))
     ee_started = maybe_start_exiled_exchange(log)
-    stop_title_sync = threading.Event()
-    title_thread = threading.Thread(
-        target=sync_wine_desktop_title, args=(stop_title_sync, log), daemon=True,
+    stop_helpers = threading.Event()
+    overlay_thread = threading.Thread(
+        target=gamescope_overlays if nested else sync_wine_desktop_title,
+        args=(stop_helpers, log), daemon=True,
     )
-    title_thread.start()
+    overlay_thread.start()
     repeat_thread = threading.Thread(
-        target=manage_wasd_autorepeat, args=(stop_title_sync, log), daemon=True,
+        target=manage_wasd_autorepeat, args=(stop_helpers, log), daemon=True,
     )
     repeat_thread.start()
     result_code = 0
@@ -333,8 +522,8 @@ with tempfile.TemporaryDirectory(prefix='ocr-', dir=state) as spool, (state / 's
         result = subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT)
         result_code = result.returncode
     finally:
-        stop_title_sync.set()
-        title_thread.join(timeout=2)
+        stop_helpers.set()
+        overlay_thread.join(timeout=2)
         repeat_thread.join(timeout=2)
         for child in workers:
             child.terminate()
