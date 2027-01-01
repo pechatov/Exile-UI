@@ -2,6 +2,7 @@ LinuxInventoryTrigger(isF6 := 0)
 {
     local
     global vars, settings
+    LinuxObserve(isF6 ? 26 : 28)
     If settings.features.inventory && WinActive("ahk_id " vars.hwnd.poe_client)
         LinuxInventoryPost(0x8002, isF6)
 }

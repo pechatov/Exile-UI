@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -33,7 +34,7 @@ class LauncherTests(unittest.TestCase):
         self.enterContext(patch("os.dup2"))
         self.enterContext(patch("os.killpg"))
         self.enterContext(patch("signal.signal"))
-        self.enterContext(patch("threading.Thread"))
+        self.thread = self.enterContext(patch("threading.Thread"))
         self.enterContext(patch("shutil.which", return_value="/usr/bin/gamescope"))
         self.monitor = self.enterContext(patch("subprocess.check_output", return_value=json.dumps([
             {"name": "DP-1", "colorManagementPreset": "hdr"}
@@ -79,6 +80,170 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(self.run.call_args.kwargs["env"]["DXVK_HDR"], "0")
         self.assertEqual(self.config.read_text(), "hdr=false\n")
         self.assertNotIn("POE2_GAMESCOPE_OVERLAY", self.spawn.call_args.kwargs["env"])
+        self.assertNotIn("EXILE_UI_INPUT_DIR", self.run.call_args.kwargs["env"])
+        self.assertFalse(any("pass_fds" in c.kwargs for c in self.spawn.call_args_list))
+        self.assertNotIn("supervise_overlay", [c.kwargs["target"].__name__ for c in self.thread.call_args_list])
+
+    def test_overlay_restart_waits_for_stalled_process_and_drops_side_presses(self):
+        os.environ.update(POE2_HDR_SESSION="1", GAMESCOPE_WAYLAND_DISPLAY="gamescope-test")
+        self.invoke()
+        supervise, = [c.kwargs["target"] for c in self.thread.call_args_list
+                      if c.kwargs["target"].__name__ == "supervise_overlay"]
+        folder = Path.home() / "favours/wayland"
+        folder.mkdir(parents=True)
+        stop = Mock()
+        stop.wait.return_value = stop.is_set.return_value = False
+        stalled = Mock(returncode=-9)
+        stalled.poll.return_value = None
+        stalled.wait.side_effect = [subprocess.TimeoutExpired("overlay", 1), -9]
+        failed = Mock(returncode=1)
+        failed.poll.return_value = 1
+
+        def start(cmd, **kwargs):
+            self.assertTrue(cmd[2].endswith("/favours_capture.py"))
+            self.assertEqual(kwargs["env"]["EXILE_UI_INPUT_SOCKET"], "session-only")
+            self.assertFalse((folder / "overlay").exists())
+            self.assertFalse(list(folder.glob("bag-*")))
+            (folder / "overlay").touch()
+            (folder / "bag-2-3.press").touch()
+            if self.spawn.call_count == 1:
+                return stalled
+            stalled.kill.assert_called_once()
+            self.assertEqual(stalled.wait.call_count, 2)
+            return failed
+
+        self.spawn.reset_mock()
+        self.spawn.side_effect = start
+        with patch("time.monotonic", side_effect=[0, 1, 1, 5, 6]):
+            supervise(stop, Mock(), str(Path.home()), {"EXILE_UI_INPUT_SOCKET": "session-only"})
+        stalled.terminate.assert_called_once()
+        self.assertEqual(self.spawn.call_count, 2)
+        self.assertEqual(list(folder.iterdir()), [])
+
+    def test_observer_uses_private_inner_session_only(self):
+        runtime = Path.home() / "run"
+        runtime.mkdir(mode=0o700)
+        observer = Path.home() / ".local/share/exile-ui/integration/input_observer.py"
+        observer.parent.mkdir()
+        observer.touch()
+        os.environ.update(POE2_INPUT_OBSERVE="1", XDG_RUNTIME_DIR=str(runtime))
+        self.invoke()
+        self.spawn.assert_not_called()
+        os.environ.update(self.launch.call_args.args[2])
+        os.environ.update(DISPLAY=":123", GAMESCOPE_WAYLAND_DISPLAY="gamescope-test")
+        sessions = []
+
+        def inspect(cmd, **kwargs):
+            if str(observer) in cmd:
+                rings = Path(cmd[3])
+                folder, = runtime.glob("poe2-*")
+                self.assertEqual(folder.stat().st_mode & 0o777, 0o700)
+                self.assertTrue((folder / "events").is_socket())
+                self.assertEqual(rings.stat().st_mode & 0o777, 0o700)
+                self.assertEqual((rings / "wine").stat().st_size, 2052)
+                self.assertEqual((rings / "ui").stat().st_size, 2052)
+                self.assertFalse(rings.is_relative_to(runtime))
+                self.assertEqual(cmd[5], "hdr")
+                self.assertEqual(os.environ["DISPLAY"], ":123")
+                self.assertEqual(kwargs["pass_fds"], (int(cmd[6]),))
+                sessions.append((folder, rings))
+            return Mock()
+        self.spawn.side_effect = inspect
+        self.invoke()
+        self.assertEqual(len(sessions), 1)
+        folder, rings = sessions[0]
+        self.assertFalse(folder.exists())
+        self.assertFalse(rings.exists())
+        game = self.run.call_args.kwargs["env"]
+        self.assertEqual(game["EXILE_UI_INPUT_DIR"], game["EXILE_UI_OCR"] + r"\input")
+        self.assertEqual(game["EXILE_UI_INPUT_DIR"], "Z:" + str(rings).replace("/", "\\"))
+        expected = str(folder / "events")
+        self.assertEqual(self.run.call_args.kwargs["env"]["EXILE_UI_INPUT_SOCKET"], expected)
+        self.assertEqual(self.spawn.call_args.kwargs["env"]["EXILE_UI_INPUT_SOCKET"], expected)
+
+    def test_single_managed_owner_and_private_session(self):
+        runtime = Path.home() / "run"
+        runtime.mkdir(mode=0o700)
+        os.environ.update(POE2_INPUT="1", POE2_INPUT_DISABLE="mouse,inspect", POE2_HDR="0",
+                          XDG_RUNTIME_DIR=str(runtime))
+        services = []
+
+        def check(cmd, **kwargs):
+            if any(str(a).endswith("input_service.py") for a in cmd):
+                env = kwargs["env"]
+                services.append(env)
+                address = Path(env["EXILE_UI_COMMANDS"])
+                self.assertTrue(address.is_socket())
+                self.assertEqual(address.parent.parent, runtime)
+                self.assertEqual(address.parent.stat().st_mode & 0o777, 0o700)
+                self.assertEqual(Path(cmd[3]).stat().st_mode & 0o777, 0o700)
+                self.assertEqual(kwargs["pass_fds"], (int(cmd[-1]),))
+                self.assertRegex(env["EXILE_UI_SESSION"], "^[a-f0-9]{32}$")
+                self.assertEqual(env["EXILE_UI_ACTIONS"], "alt,price,settings")
+            return Mock()
+
+        self.spawn.side_effect = check
+        self.invoke()
+        service, = services
+        for env in (self.run.call_args.kwargs["env"], self.spawn.call_args.kwargs["env"]):
+            self.assertEqual(env["EXILE_UI_SESSION"], service["EXILE_UI_SESSION"])
+            self.assertEqual(env["EXILE_UI_MANAGED"], "1")
+        self.assertEqual(list(runtime.iterdir()), [])
+
+    def test_missing_runtime_disables_both_senders_without_stopping_game(self):
+        os.environ.update(POE2_INPUT="1", POE2_HDR="0")
+        self.invoke()
+        for env in (self.run.call_args.kwargs["env"], self.spawn.call_args.kwargs["env"]):
+            self.assertEqual(env["EXILE_UI_MANAGED"], "1")
+            self.assertEqual(env["EXILE_UI_ACTIONS"], "")
+            self.assertNotIn("EXILE_UI_COMMANDS", env)
+
+    def test_stopped_heartbeat_kills_only_input_and_removes_permissions(self):
+        runtime = Path.home() / "run"
+        runtime.mkdir(mode=0o700)
+        os.environ.update(POE2_INPUT="1", POE2_HDR="0", XDG_RUNTIME_DIR=str(runtime))
+        service = Mock()
+        service.poll.side_effect = [None, None, -9]
+        others = Mock()
+
+        def spawn(cmd, **kwargs):
+            if any(str(a).endswith("input_service.py") for a in cmd):
+                return service
+            return others
+
+        def game(cmd, **kwargs):
+            if cmd[0] == "pgrep":
+                return Mock(returncode=1)
+            guard, = [c.kwargs["target"] for c in self.thread.call_args_list
+                      if c.kwargs["target"].__name__ == "guard"]
+            folder, = (Path.home() / ".local/state/exile-ui").glob("ocr-*/control")
+            for name in ("alive", "buttons", "offer", "check", "ok", "release", "result"):
+                (folder / name).touch()
+            with patch("time.monotonic", side_effect=[0, 1, 1, 3]):
+                guard()
+            service.kill.assert_called_once()
+            service.wait.assert_called_once()
+            others.kill.assert_not_called()
+            self.assertEqual(list(folder.iterdir()), [])
+            return Mock(returncode=0)
+
+        self.spawn.side_effect = spawn
+        self.run.side_effect = game
+        self.invoke()
+
+    def test_missing_runtime_or_failed_observer_does_not_stop_launch(self):
+        os.environ.update(POE2_INPUT_OBSERVE="1", POE2_HDR="0")
+        self.invoke()
+        self.assertNotIn("EXILE_UI_INPUT_DIR", self.run.call_args.kwargs["env"])
+        observer = Path.home() / ".local/share/exile-ui/integration/input_observer.py"
+        observer.parent.mkdir()
+        observer.touch()
+        os.environ["XDG_RUNTIME_DIR"] = str(Path.home())
+        self.spawn.side_effect = [OSError(), Mock(), Mock()]
+        self.run.side_effect = [Mock(returncode=1), Mock(returncode=0)]
+        self.invoke()
+        self.assertNotIn("EXILE_UI_INPUT_DIR", self.run.call_args.kwargs["env"])
+        self.assertFalse(list(Path.home().glob("poe2-*")))
 
     def test_other_monitor_does_not_trigger_hdr(self):
         os.environ["POE2_HDR_OUTPUT"] = "HDMI-A-1"

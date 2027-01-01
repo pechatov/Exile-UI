@@ -102,6 +102,8 @@ LinuxFavoursRequest(immediate := 0)
     global vars
     If !LinuxFavoursGame()
         Return
+    If immediate
+        LinuxObserve(24)
     action := "rescan"
     If !immediate
     {
@@ -292,7 +294,7 @@ LinuxFavoursDraw(restore := 0)
         Return
     ; Gamescope reads the same atomic .view.bmp without a second Wine window.
     EnvGet, spool, EXILE_UI_OCR
-    If FileExist(spool "\favours\wayland\overlay")
+    If FileExist(spool "\favours\wayland")
         Return
     old := "Favours" vars.favours.layer
     vars.favours.layer := !vars.favours.layer

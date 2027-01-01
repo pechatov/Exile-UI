@@ -1,5 +1,6 @@
-"""Read Favours regions from Hyprland when Gamescope bypasses Wine's framebuffer."""
+"""Gamescope overlay and capture service, independent of the price workers."""
 
+from concurrent.futures import ThreadPoolExecutor
 import io
 import json
 import logging
@@ -8,8 +9,10 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import time
 from fractions import Fraction
+from pathlib import Path
 
 from PIL import Image
 
@@ -114,6 +117,8 @@ def capture(socket, region):
 
 
 def respond(request, socket):
+    if not request.exists():
+        return
     region = request.stem.rsplit("-", 1)[-1]
     if not game_rect(region):
         return
@@ -165,44 +170,55 @@ def respond_modifiers(request, display):
         pass  # The request expired or the inventory closed.
 
 
+def run_overlay(folder, overlay, socket, pool):
+    marker = folder / "overlay"
+    capture_job = None
+    parent = os.getppid()
+    try:
+        overlay.watch_windows(folder)
+        marker.touch()
+        heartbeat = time.monotonic()
+        while folder.is_dir() and os.getppid() == parent:
+            # A slow grim must not hold up the 120 ms modifier check. Xlib
+            # stays on this thread, only the screenshot runs in the pool.
+            overlay.route_windows()
+            if not overlay.managed:
+                for request in folder.glob("*-modifiers.grab"):
+                    respond_modifiers(request, overlay.display)
+                overlay.restore_shift(game_focused)
+            overlay.update(folder.parent)
+            if time.monotonic() - heartbeat >= 0.25:
+                marker.touch()
+                heartbeat = time.monotonic()
+            if capture_job is not None and capture_job.done():
+                capture_job.result()
+                capture_job = None
+            if capture_job is None:
+                # Remove old labels before a new F4 capture. The files are the
+                # queue: a cancelled request disappears even while grim is busy.
+                for request in folder.glob("*.grab"):
+                    if (game_rect(request.stem.rsplit("-", 1)[-1])
+                            and not request.with_suffix(".bmp").exists()):
+                        capture_job = pool.submit(respond, request, socket)
+                        break
+            time.sleep(0.01)
+    finally:
+        marker.unlink(missing_ok=True)
+        overlay.close()
+
+
 def serve_capture(spool):
     try:
         socket = host_socket()
     except (OSError, ValueError, subprocess.SubprocessError):
-        log.warning("Cannot find the Hyprland display for Favours", exc_info=True)
+        log.warning("Cannot find the Hyprland display for Gamescope", exc_info=True)
         return
     if not socket:
         return
     folder = spool / "favours" / "wayland"
-    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    marker = folder / "overlay"
-    overlay = None
-    try:
-        try:
-            overlay = GamescopeOverlay()
-            overlay.watch_windows(folder)
-            marker.touch()
-        except Exception:
-            log.exception("Cannot open Gamescope overlay, falling back to Wine")
-        while folder.is_dir():
-            # Remove old labels before serving a new F4 capture.
-            if overlay:
-                try:
-                    overlay.route_windows()
-                    overlay.restore_shift(game_focused)
-                    overlay.update(folder.parent)
-                except Exception:
-                    log.exception("Gamescope overlay failed, falling back to Wine")
-                    marker.unlink(missing_ok=True)
-                    overlay.close()
-                    overlay = None
-            for request in folder.glob("*.grab"):
-                if overlay and request.name.endswith("-modifiers.grab"):
-                    respond_modifiers(request, overlay.display)
-                else:
-                    respond(request, socket)
-            time.sleep(0.025)
-    finally:
-        marker.unlink(missing_ok=True)
-        if overlay:
-            overlay.close()
+    with ThreadPoolExecutor(max_workers=1, thread_name_prefix="capture") as pool:
+        run_overlay(folder, GamescopeOverlay(), socket, pool)
+
+
+if __name__ == "__main__":
+    serve_capture(Path(sys.argv[1]))

@@ -28,6 +28,7 @@ SetTitleMatchMode, 2
 SetBatchLines, -1
 OnExit("Exit")
 Menu, Tray, Tip, Exile UI
+EnvGet, linuxManaged, EXILE_UI_MANAGED
 ; Exile UI settings are available through F2.
 
 vars := {"general": {"runcheck": A_TickCount}, "logging": FileExist("data\log.txt"), "MainThread": 1, "news": {}, "update": [0]}, LLK_Log("waiting for valid game-clients...")
@@ -41,7 +42,7 @@ While !WinExist("ahk_class POEWindowClass") && !WinExist("ahk_exe GeForceNOW.exe
 }
 
 ;band-aid fix for situations in which the client was launched after the script, and the script detected an unsupported resolution because the PoE-client window was being resized during window-detection
-If win_not_exist && (WinExist("ahk_class POEWindowClass") || WinExist("ahk_exe GeForceNOW.exe"))
+If !linuxManaged && win_not_exist && (WinExist("ahk_class POEWindowClass") || WinExist("ahk_exe GeForceNOW.exe"))
 	Sleep, 5000
 LLK_Log("found game-client")
 vars.poe_version := CheckClient(), Profiles_Init(), LLK_Log("--- tool launched" (vars.poe_version ? " (PoE 2)" : "") " ---")
@@ -96,6 +97,7 @@ Init_sanctum(), LLK_Log("initialized sanctum planner settings")
 Init_stash(), LLK_Log("initialized stash-ninja settings")
 Init_statlas(), LLK_Log("initialized statlas settings")
 Init_Runeshape(), LLK_Log("initialized rune-ninja settings")
+LinuxObserveInit("ui")
 Init_hotkeys(), LLK_Log("initialized hotkey settings")
 If !settings.features.favours
 {
@@ -113,7 +115,8 @@ vars.system.timeout := 0
 LLK_Log("waiting for focus on client-window...")
 If !settings.general.dev
 {
-	WinActivate, ahk_group poe_window
+	If !linuxManaged
+		WinActivate, ahk_group poe_window
 	WinWaitActive, ahk_group poe_window
 }
 Else
@@ -143,6 +146,7 @@ For key, val in vars.addons.list
 Return
 
 #Include %A_ScriptDir%\..\integration\linux-capture.ahk
+#Include %A_ScriptDir%\..\integration\linux-observe.ahk
 #Include %A_ScriptDir%\..\integration\linux-hotkeys.ahk
 #Include modules\_functions.ahk
 #Include modules\profile-path.ahk

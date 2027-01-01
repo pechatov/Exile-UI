@@ -25,7 +25,27 @@ Loop
     Sleep, 250
 }
 WinGet, gamePID, PID, ahk_class POEWindowClass
-Sleep, 5000
+; The first window may still be a splash screen. Wait for the game client to
+; have its final size and process messages without forcing it to the front.
+Loop
+{
+    hwnd := WinActive("ahk_class POEWindowClass ahk_pid " gamePID)
+    If (hwnd && !DllCall("IsIconic", "Ptr", hwnd))
+    {
+        VarSetCapacity(rect, 16, 0)
+        If (DllCall("GetClientRect", "Ptr", hwnd, "Ptr", &rect)
+            && NumGet(rect, 8, "Int") = 3440 && NumGet(rect, 12, "Int") = 1440)
+        {
+            SendMessage, 0, 0, 0,, ahk_id %hwnd%,,,, 250
+            If (ErrorLevel != "FAIL" && WinActive("ahk_id " hwnd))
+                Break
+        }
+    }
+    Process, Exist, %gamePID%
+    If !ErrorLevel
+        ExitApp
+    Sleep, 150
+}
 Run, % """" A_AhkPath """ /ErrorStdOut """ root "\app\Exile UI.ahk""", % root "\app", UseErrorLevel, overlayPID
 If !ErrorLevel && FileExist(root "\integration\watch-overlay.ahk")
     Run, % """" A_AhkPath """ /ErrorStdOut """ root "\integration\watch-overlay.ahk""", % root "\app", UseErrorLevel
@@ -48,10 +68,12 @@ Else
     Process, WaitClose, %gamePID%
 DetectHiddenWindows, On
 WinClose, % root "\app\Exile UI.ahk ahk_class AutoHotkey"
-Sleep, 1500
-Process, Exist, %overlayPID%
-If ErrorLevel
-    Process, Close, %overlayPID%
+If overlayPID
+{
+    Process, WaitClose, %overlayPID%, 2
+    If ErrorLevel
+        Process, Close, %overlayPID%
+}
 ; A partially initialized overlay can leave its secondary thread alive.
 WinGet, scripts, List, ahk_class AutoHotkey
 Loop, %scripts%

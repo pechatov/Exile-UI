@@ -30,7 +30,7 @@ def collect_files(node, prefix=''):
     return files
 
 
-def write_asar(path: Path, header, blobs: dict):
+def build_asar(header, blobs: dict):
     # Rebuild offsets deterministically for all packed files
     new_payload = bytearray()
 
@@ -63,26 +63,74 @@ def write_asar(path: Path, header, blobs: dict):
     header_str_size = 4 + len(padded_hdr)
     header_size = 4 + header_str_size
     prefix = struct.pack('<IIII', 4, header_size, header_str_size, len(hdr_bytes))
-    tmp = path.with_suffix('.asar.tmp')
-    tmp.write_bytes(prefix + padded_hdr + bytes(new_payload))
-    tmp.replace(path)
+    return prefix + padded_hdr + bytes(new_payload)
 
 
-PRICE_REQUEST = """
+PRICE_REQUEST = r"""
+function eeSessionCopy(owner, mods) {
+    if (owner.copyPending || !process.env.EXILE_UI_COMMANDS ||
+        !(process.env.EXILE_UI_ACTIONS || "").split(",").includes("price")) {
+        return Promise.reject(new Error("No active price request"));
+    }
+    owner.copyPending = true;
+    const alt = String(mods).includes("Alt"), shift = String(mods).includes("Shift");
+    const mode = alt && shift ? "price_both" : alt ? "price_alt" : shift ? "price_shift" : "price";
+    const stamp = process.hrtime.bigint() / 1000000n;
+    return new Promise((resolve, reject) => {
+        const conn = require("net").createConnection(process.env.EXILE_UI_COMMANDS);
+        let text = "";
+        conn.setEncoding("utf8");
+        conn.setTimeout(1500, () => conn.destroy(new Error("Price timeout")));
+        conn.on("error", reject);
+        conn.on("connect", () => conn.write(process.env.EXILE_UI_SESSION + " " + stamp + " " + mode + "\n"));
+        conn.on("data", chunk => {
+            text += chunk;
+            if (text.length > 65536) conn.destroy(new Error("Oversized item"));
+        });
+        conn.on("end", () => {
+            if (!owner.overlay?.isInteractable && Kc(text)) resolve(text);
+            else reject(new Error("Price request cancelled"));
+        });
+        conn.on("close", () => reject(new Error("Closed")));
+    }).finally(() => {owner.copyPending = false});
+}
+
+function eeManagedPrice(owner, action) {
+    const target = action.action;
+    const position = Ji.screen.getCursorScreenPoint();
+    eeSessionCopy(owner, owner.gameConfig.showModsKey).then(text => {
+        owner.areaTracker.removeListeners();
+        owner.server.sendEventTo("last-active", {name:"MAIN->CLIENT::item-text",
+            payload:{target:target.target, clipboard:text, position, focusOverlay:!!target.focusOverlay}});
+        if (target.focusOverlay && owner.overlay.wasUsedRecently) owner.overlay.assertOverlayActive();
+    }).catch(() => {});
+}
+
 function eeRegisterShortcut(owner, action, callback) {
     if (process.env.POE2_GAMESCOPE_OVERLAY === "1" && process.env.XDG_RUNTIME_DIR &&
         action.shortcut === "Ctrl + D" && action.action.type === "copy-item") {
         // Hyprland consumes D before Wine can poll it. A touch carries no item data.
         const fs = require("fs");
+        const managed = process.env.EXILE_UI_MANAGED === "1";
+        if (managed && owner.priceWatcher) return true;
         const file = require("path").join(process.env.XDG_RUNTIME_DIR, "ee2-poe2-price");
         try {
             owner.priceWatcher?.close();
             fs.closeSync(fs.openSync(file, "a", 0o600));
+            let last = fs.statSync(file, {bigint:true}).mtimeNs;
             owner.priceWatcher = fs.watch(file, event => {
-                if (event === "change" && owner.poeWindow.isActive) callback();
+                if (event !== "change") return;
+                const stamp = fs.statSync(file, {bigint:true, throwIfNoEntry:false})?.mtimeNs;
+                if (!stamp || stamp === last) return;
+                last = stamp;
+                if (Math.abs(Date.now() - Number(stamp / 1000000n)) >= 250) return;
+                if (managed) eeManagedPrice(owner, action);
+                else if (owner.poeWindow.isActive) callback("file");
             });
+            return true;
         } catch (error) {
             console.warn("Exchange price requests unavailable", error.message);
+            return false;
         }
     }
     return Ji.globalShortcut.register(S0(action.shortcut), callback);
@@ -94,24 +142,36 @@ def patch_main_js(src: str) -> str:
     # Gamescope delivers physical releases independently of uIOhook's
     # synthetic key-ups. Leave the shortcut alone until its grab ends.
     helper = Path(__file__).with_name("exchange_copy.py").read_text(encoding="utf-8")
+    events = Path(__file__).parents[1] / "integration/input_events.py"
+    helper = helper.replace("from input_events import report", events.read_text(encoding="utf-8"))
     changes = [
-        ('Ji.globalShortcut.register(S0(t.shortcut),()=>{', 'eeRegisterShortcut(this,t,()=>{'),
+        ('l.action.type==="toggle-overlay")}register(){for(let t of this.actions)',
+         'l.action.type==="toggle-overlay");'
+         'if(process.env.EXILE_UI_MANAGED==="1"&&process.env.POE2_GAMESCOPE_OVERLAY==="1"){'
+         'this.priceWatcher?.close();this.priceWatcher=null;'
+         'const price=this.actions.find(a=>a.shortcut==="Ctrl + D"&&a.action.type==="copy-item");'
+         'if(price)eeRegisterShortcut(this,price,()=>{})}}register(){for(let t of this.actions)'),
+        ('Ji.globalShortcut.register(S0(t.shortcut),()=>{', 'eeRegisterShortcut(this,t,eeSource=>{'),
         ('unregister(){Ji.globalShortcut.unregisterAll()}',
-         'unregister(){this.priceWatcher?.close();this.priceWatcher=null;Ji.globalShortcut.unregisterAll()}'),
+         'unregister(){if(process.env.EXILE_UI_MANAGED!=="1"){this.priceWatcher?.close();this.priceWatcher=null}'
+         'Ji.globalShortcut.unregisterAll()}'),
         ('if(this.logKeys&&this.logger.write(`debug [Shortcuts] Action type:',
          'const waitForD=process.env.POE2_GAMESCOPE_OVERLAY==="1"&&'
          't.shortcut==="Ctrl + D"&&t.action.type==="copy-item";'
+         'const managedCopy=process.env.EXILE_UI_MANAGED==="1"&&t.action.type==="copy-item";'
          'if(waitForD&&this.clipboard.isPolling)return;'
-         'if(!waitForD){if(this.logKeys&&this.logger.write(`debug [Shortcuts] Action type:'),
+         'if(!waitForD&&!managedCopy){if(this.logKeys&&this.logger.write(`debug [Shortcuts] Action type:'),
         ('});if(t.action.type==="toggle-overlay")this.areaTracker',
          '});}if(t.action.type==="toggle-overlay")this.areaTracker'),
         ('async readItemText(){', 'async readItemText(timeout=yk){'),
         ('this.elapsed<yk?', 'this.elapsed<timeout?'),
-        ('this.clipboard.readItemText().then(', 'this.clipboard.readItemText(waitForD?1600:yk).then('),
+        ('this.clipboard.readItemText().then(',
+         '(managedCopy?eeSessionCopy(this,this.gameConfig.showModsKey):this.clipboard.readItemText(waitForD?1600:yk)).then('),
         ('bk(t.keepModKeys?',
-         'waitForD?require("child_process").spawn("/usr/bin/python3",'
+         'managedCopy?void 0:waitForD?require("child_process").spawn("/usr/bin/python3",'
          f'["-c",{json.dumps(helper)},this.gameConfig.showModsKey,'
-         'String(Date.now()+1200)],{stdio:["ignore","ignore","inherit"]}).unref():bk(t.keepModKeys?'),
+         'String(Date.now()+1200),eeSource==="file"?"file":"shortcut"],'
+         '{stdio:["ignore","ignore","inherit"]}).unref():bk(t.keepModKeys?'),
     ]
     for old, new in changes:
         if src.count(old) != 1:
@@ -255,10 +315,8 @@ def patch_renderer_js(src: str) -> str:
     return UNIQUE_HELPERS + src
 
 
-def main():
-    if not BACKUP.exists():
-        shutil.copy2(ASAR, BACKUP)
-    header, payload = read_asar(BACKUP)
+def patched_archive(original):
+    header, payload = read_asar(original)
     blobs = {}
     for rel, entry in collect_files(header):
         if entry.get('unpacked'):
@@ -273,7 +331,15 @@ def main():
     patched = patch_main_js(main_js)
     blobs['main.js'] = patched.encode('utf-8')
     blobs[RENDERER] = patch_renderer_js(blobs[RENDERER].decode('utf-8')).encode('utf-8')
-    write_asar(ASAR, header, blobs)
+    return build_asar(header, blobs)
+
+
+def main():
+    if not BACKUP.exists():
+        shutil.copy2(ASAR, BACKUP)
+    tmp = ASAR.with_suffix('.asar.tmp')
+    tmp.write_bytes(patched_archive(BACKUP))
+    tmp.replace(ASAR)
     print(f'Successfully patched {ASAR} (main.js and {RENDERER})')
 
 

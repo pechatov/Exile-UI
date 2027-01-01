@@ -27,6 +27,6 @@ jobs:
           python-version: "3.13"
       - run: |
           sudo apt-get update
-          sudo apt-get install -y fonts-dejavu-core tesseract-ocr xdotool x11-utils
-          python -m pip install Pillow requests
+          sudo apt-get install -y fonts-dejavu-core tesseract-ocr xdotool x11-utils wine wine64 bubblewrap xvfb python3-xlib python3-pil
+          python -m pip install Pillow requests python-xlib
       - run: ./linux/check.sh

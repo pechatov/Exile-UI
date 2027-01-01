@@ -5,6 +5,8 @@ import subprocess
 import sys
 import time
 
+from input_events import report
+
 
 def host_active():
     info = json.loads(subprocess.check_output(["hyprctl", "-j", "activewindow"], timeout=0.25))
@@ -60,6 +62,7 @@ def copy_with_fallback(sample, send, modifiers, deadline, owner):
             return True
     if time.monotonic() >= deadline or owner() != previous:
         return True
+    report(b"retry")
     return copy_item(sample, send, modifiers[:1], deadline)
 
 
@@ -111,6 +114,9 @@ def main(show_mods, deadline):
 
 
 if __name__ == "__main__":
+    report(b"file" if sys.argv[3:] == ["file"] else b"shortcut")
     remaining = int(sys.argv[2]) / 1000 - time.time()
     if not main(sys.argv[1], time.monotonic() + remaining):
+        report(b"cancel")
         sys.exit("Exchange cancelled Ctrl+D before sending C")
+    report(b"sent")

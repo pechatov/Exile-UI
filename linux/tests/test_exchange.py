@@ -9,6 +9,80 @@ PATCH = runpy.run_path(str(Path(__file__).parents[1] / "desktop/patch-linux-inpu
 
 
 class ExchangeTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "requires Node.js")
+    def test_hdr_registers_a_single_price_watcher_without_an_x11_shortcut(self):
+        subprocess.run(["node", "-"], check=True, timeout=8, input=PATCH["PRICE_REQUEST"] + r"""
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const dir = fs.mkdtempSync(require("path").join(require("os").tmpdir(), "watch-test-"));
+Object.assign(process.env, {EXILE_UI_MANAGED:"1", POE2_GAMESCOPE_OVERLAY:"1", XDG_RUNTIME_DIR:dir});
+const owner = {};
+const action = {shortcut:"Ctrl + D", action:{type:"copy-item"}};
+const file = dir + "/ee2-poe2-price";
+let count = 0;
+eeManagedPrice = (o, a) => {
+    assert.equal(o, owner);
+    assert.equal(a, action);
+    count++;
+};
+try {
+    assert(eeRegisterShortcut(owner, action, assert.fail));
+    const watch = owner.priceWatcher;
+    assert(eeRegisterShortcut(owner, action, assert.fail));
+    assert.equal(owner.priceWatcher, watch);
+    const earlier = new Date(Date.now() - 10000);
+    fs.utimesSync(file, earlier, earlier);
+    watch.emit("change", "change");
+    assert.equal(count, 0);
+    const now = new Date();
+    fs.utimesSync(file, now, now);
+    watch.emit("change", "change");
+    watch.emit("change", "change");
+    assert.equal(count, 1);
+} finally {
+    owner.priceWatcher?.close();
+    fs.rmSync(dir, {recursive:true, force:true});
+}
+""", text=True)
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node.js")
+    def test_price_session_one_message_per_press_and_no_legacy_fallback(self):
+        subprocess.run(["node", "-"], check=True, timeout=8, input=PATCH["PRICE_REQUEST"] + r"""
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const dir = fs.mkdtempSync(require("path").join(require("os").tmpdir(), "exchange-test-"));
+const file = dir + "/commands";
+const requests = [];
+const Kc = text => text.startsWith("Item Class: Rings\n");
+const owner = {overlay: {isInteractable: false}};
+const server = require("net").createServer(conn => {
+    conn.once("data", data => {
+        requests.push(data.toString());
+        conn.end("Item Class: Rings\nRarity: Rare\nTest");
+    });
+});
+server.listen(file, async () => {
+    try {
+        process.env.EXILE_UI_SESSION = "ab".repeat(16);
+        process.env.EXILE_UI_COMMANDS = file;
+        process.env.EXILE_UI_ACTIONS = "alt,price";
+        const first = eeSessionCopy(owner, "Alt + Shift");
+        await assert.rejects(eeSessionCopy(owner, "Alt"));
+        assert.match(await first, /^Item Class: Rings/);
+        assert.equal(requests.length, 1);
+        assert.match(requests[0], /^(ab){16} \d+ price_both\n$/);
+        owner.overlay.isInteractable = true;
+        await assert.rejects(eeSessionCopy(owner, ""));
+        process.env.EXILE_UI_ACTIONS = "alt";
+        await assert.rejects(eeSessionCopy(owner, ""));
+        assert.equal(requests.length, 2);
+        assert.equal(owner.copyPending, false);
+    } finally {
+        server.close(() => fs.rmSync(dir, {recursive:true, force:true}));
+    }
+});
+""", text=True)
+
     def test_unexpected_renderer_is_rejected(self):
         with self.assertRaises(ValueError):
             PATCH["patch_renderer_js"]("")

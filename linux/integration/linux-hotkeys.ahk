@@ -1,5 +1,6 @@
 LinuxSettings()
 {
+    LinuxObserve(22)
     LLK_Log("Linux: opening settings")
     Settings_menu("general", 0, 0)
 }
@@ -21,11 +22,38 @@ LinuxKeyWait(key, maxMs := 10000)
 LinuxCopyItem()
 {
     local
+    global linuxManaged, vars
+    If linuxManaged
+    {
+        EnvGet, spool, EXILE_UI_OCR
+        control := spool "\control"
+        If (!FileExist(control "\alive") || !WinActive("ahk_id " vars.hwnd.poe_client))
+            Return 0
+        tick := DllCall("GetTickCount64", "Int64")
+        id := DllCall("GetCurrentProcessId") "-" tick
+        MouseGetPos, x, y
+        path := control "\inspect", reply := control "\done-" id
+        FileAppend, % id " " tick " " (vars.hwnd.poe_client + 0) " " x " " y, % path ".part", UTF-8-RAW
+        If ErrorLevel
+            Return 0
+        FileMove, % path ".part", %path%, 1
+        If ErrorLevel
+            Return 0
+        While (!FileExist(reply) && DllCall("GetTickCount64", "Int64") - tick < 650)
+            Sleep, 10
+        FileRead, result, %reply%
+        FileDelete, %reply%
+        Return WinActive("ahk_id " vars.hwnd.poe_client) && result = DllCall("GetClipboardSequenceNumber")
+    }
+    If !WinActive("ahk_id " vars.hwnd.poe_client)
+        Return 0
     pressedCtrl := !GetKeyState("Ctrl", "P")
     Try
     {
         If pressedCtrl
             SendInput, {Blind}{LControl down}
+        If (!WinActive("ahk_id " vars.hwnd.poe_client) || !(DllCall("GetAsyncKeyState", "Int", 17, "Short") & 0x8000))
+            Return 0
         SendInput, {Blind}{SC02E down}
         Sleep, 20
         SendInput, {Blind}{SC02E up}
@@ -35,6 +63,7 @@ LinuxCopyItem()
         If pressedCtrl
             SendInput, {Blind}{LControl up}
     }
+    Return 1
 }
 
 ; Wine paints later-added background controls (disabled full progress bars in v1.65
@@ -44,14 +73,22 @@ LinuxCopyItem()
 LinuxPaint()
 {
     local
-    global vars
+    global vars, linuxManaged
     static pid := DllCall("GetCurrentProcessId"), painted := {}
     LinuxCampaign()
-    request := A_ScriptDir "\..\settings.request"
+    If linuxManaged
+    {
+        EnvGet, spool, EXILE_UI_OCR
+        request := spool "\control\settings"
+    }
+    Else
+        request := A_ScriptDir "\..\settings.request"
     If FileExist(request)
     {
+        FileRead, tick, %request%
         FileDelete, %request%
-        LinuxSettings()
+        If (!linuxManaged || (DllCall("GetTickCount64", "Int64") - tick < 600 && WinActive("ahk_group poe_ahk_window")))
+            LinuxSettings()
     }
     WinGet, windows, List, ahk_pid %pid%
     alive := {}

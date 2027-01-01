@@ -1,7 +1,7 @@
 ﻿Init_hotkeys()
 {
 	local
-	global vars, settings, db
+	global vars, settings, db, linuxManaged
 
 	If !FileExist(vars.iniDir "\hotkeys.ini")
 		IniWrite, % "", % vars.iniDir "\hotkeys.ini", settings
@@ -46,7 +46,7 @@
 		Hotkey, % "*" Hotkeys_Convert(settings.hotkeys.omnikey), Omnikey2, On
 	}
 
-	If !Blank(settings.hotkeys.menuwidget)
+	If !Blank(settings.hotkeys.menuwidget) && (!linuxManaged || settings.hotkeys.menuwidget != "F2")
 		Hotkey, % "~" Hotkeys_Convert(settings.hotkeys.menuwidget), LinuxSettings, On
 
 	For index, val in ["", 2]
@@ -60,6 +60,11 @@
 	Hotkey, IfWinActive, ahk_group poe_ahk_window
 	Hotkey, % Hotkeys_Convert(settings.hotkeys.tab), Hotkeys_Tab, On
 	LinuxPruneHotkeys()
+	If linuxManaged
+	{
+		LinuxEscapeRoute()
+		SetTimer, LinuxEscapeRoute, 50
+	}
 
 	If vars.client.stream
 		Return
@@ -83,10 +88,47 @@ Hotkeys_Convert(key)
 		Return append "SC0" Format("{:X}", GetKeySC(key))
 }
 
+LinuxEscapeRoute()
+{
+	static previous := -1
+	active := !!LinuxEscapeCapture()
+	If (active != previous)
+	{
+		Hotkey, If, LinuxEscapeCapture()
+		Hotkey, SC001, % active ? "On" : "Off"
+		Hotkey, If
+		previous := active
+	}
+}
+
+LinuxEscapeCapture()
+{
+	local
+	global vars, linuxManaged
+	If !WinActive("ahk_group poe_ahk_window")
+		Return 0
+	If !linuxManaged || !WinActive("ahk_id " vars.hwnd.poe_client)
+		Return 1
+	For _, key in ["settings", "radial", "async", "async_pricing", "async_logs", "exchange", "leveltracker_gemcutting"
+		, "leveltracker_gemlinks", "anoints", "sanctum_relics", "lootfilter", "recombination", "stash", "TLDR"
+		, "legion", "maptracker_dates", "maptrackernotes_edit", "mapinfo", "maptracker_logs", "geartracker"
+		, "omni_context", "cheatsheet_calibration", "cheatsheet", "iteminfo"]
+		If (hwnd := vars.hwnd[key].main) && WinExist("ahk_id " hwnd)
+			Return 1
+	For _, hwnd in [vars.hwnd.searchstrings_context, vars.hwnd.alarm.alarm_set.main, vars.hwnd.sanctum.second
+		, vars.hwnd.maptracker_logs.sum_tooltip, vars.hwnd.maptracker_logs.maptracker_edit, vars.hwnd.iteminfo_markers.1]
+		If hwnd && WinExist("ahk_id " hwnd)
+			Return 1
+	Return vars.quickpob.pending || vars.hwnd.quickpob.Count() = 2 || vars.snipping_tool.GUI || vars.maptracker.loot
+		|| vars.leveltracker.skilltree_schematics.GUI || WinExist("LLK-UI: Clone-Frames Borders")
+		|| WinExist("Exile UI: Drop-Down List") || WinExist("Exile UI: RGB-Picker") || WinExist("OCR debug")
+}
+
 Hotkeys_ESC()
 {
 	local
-	global vars, settings
+	global vars, settings, linuxManaged
+	LinuxObserve(27)
 	If !vars.favours.path || !LinuxFavoursGame()
 		LinuxFavoursClose()
 	If vars.hwnd.settings.main && (WinActive("ahk_id " vars.hwnd.settings.main)
@@ -94,6 +136,7 @@ Hotkeys_ESC()
 	{
 		LinuxKeyWait("ESC")
 		Settings_menuClose()
+		LinuxObserve(30)
 		Return
 	}
 
@@ -103,9 +146,11 @@ Hotkeys_ESC()
 		LinuxKeyWait("ESC")
 		Return
 	}
-	KeyWait, ESC, T0.25
-	If ErrorLevel
+	If !linuxManaged
+		KeyWait, ESC, T0.25
+	If (!linuxManaged && ErrorLevel)
 	{
+		LinuxObserve(31)
 		Gui_MenuWidget()
 		LinuxKeyWait("ESC")
 		Sleep 200
@@ -226,7 +271,7 @@ Hotkeys_ESC()
 			If (consumed := val.func.ESC(passESC))
 				Break
 
-		If !consumed || passESC
+		If !linuxManaged && (!consumed || passESC)
 		{
 			SendInput, {Blind}{ESC down}
 			If GetKeyState("ESC", "P")
@@ -234,18 +279,22 @@ Hotkeys_ESC()
 			Else
 				Sleep, 25
 			SendInput, {Blind}{ESC up}
+			LinuxObserve(29)
 		}
 	}
 	Else
 	{
 		If vars.hwnd.async_pricing.main && WinExist("ahk_id " vars.hwnd.async_pricing.main)
 			AsyncTradeReprice("close")
+		If linuxManaged
+			Return
 		SendInput, {Blind}{ESC down}
 		If GetKeyState("ESC", "P")
 			LinuxKeyWait("ESC")
 		Else
 			Sleep, 25
 		SendInput, {Blind}{ESC up}
+		LinuxObserve(29)
 	}
 	LinuxKeyWait("ESC")
 	If LinuxFavoursGame()
@@ -845,10 +894,13 @@ SC015::Cheatsheet_Image("", A_ThisHotkey)
 
 #Include ..\integration\linux-favours.ahk
 
-#IfWinActive ahk_group poe_window
-
-#IfWinActive ahk_group poe_ahk_window
-
+#If LinuxEscapeCapture()
 SC001::Hotkeys_ESC()
 
+#IfWinActive ahk_group poe_window
+~SC001::
+	LinuxObserve(35)
+	If vars.favours.path
+		LinuxFavoursQueue("escape")
+Return
 #If

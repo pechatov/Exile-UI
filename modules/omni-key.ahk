@@ -1,11 +1,12 @@
 ﻿Omnikey()
 {
 	local
-	global vars, settings, db
+	global vars, settings, db, linuxManaged
 
 	If vars.omnikey.last	;when the omni-key was last pressed ;for certain hotkeys, AHK keeps firing whatever is bound to it while holding down the key
 		Return			;there is a separate function activated when releasing the omni-key that clears this variable again
 	vars.omnikey.last := A_TickCount
+	LinuxObserve(21)
 	String_Scroll("ESC") ;close searchstring-scrolling
 
 	If vars.client.stream
@@ -14,8 +15,10 @@
 		Return
 	}
 
-	guide := vars.leveltracker.guide, Clipboard := ""
-	If (vars.general.wMouse = vars.hwnd.poe_client) && !WinActive("ahk_id " vars.hwnd.poe_client)
+	guide := vars.leveltracker.guide
+	If !linuxManaged
+		Clipboard := ""
+	If !linuxManaged && (vars.general.wMouse = vars.hwnd.poe_client) && !WinActive("ahk_id " vars.hwnd.poe_client)
 	{
 		WinActivate, % "ahk_id " vars.hwnd.poe_client
 		WinWaitActive, % "ahk_id " vars.hwnd.poe_client
@@ -37,8 +40,9 @@
 		Return
 	}
 
-	LinuxCopyItem()
-	ClipWait, 0.1
+	copied := LinuxCopyItem()
+	If !linuxManaged
+		ClipWait, 0.1
 
 	; Empty slots do not supply item text. A short press still runs the usual action.
 	If vars.poe_version && settings.features.stash && (settings.general.input_method = 1)
@@ -58,7 +62,7 @@
 		}
 	}
 
-	If Clipboard
+	If (copied && Clipboard)
 	{
 		If (settings.general.lang_client = "unknown")
 		{

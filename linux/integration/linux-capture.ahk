@@ -11,6 +11,8 @@ LinuxGameBitmap(x, y, w, h, region := "")
     folder := LinuxCaptureFolder()
     If !FileExist(folder)
         Return Gdip_BitmapFromScreen(x "|" y "|" w "|" h)
+    If !FileExist(folder "\overlay")
+        Return 0
 
     If (region = "")
         region := "rect_" Round(x) "_" Round(y) "_" Round(w) "_" Round(h)
