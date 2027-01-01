@@ -229,7 +229,7 @@ InventoryShopWheel()
 InventoryWatch:
     If !WinExist("ahk_id " game) || !FileExist(spool)
         ExitApp
-    ; Shift changes ordinary world clicks to attacks even with every panel closed.
+    ; Stale Shift turns clicks into attacks. Stale Alt turns Ctrl+click into a chat link.
     InventoryCheckModifiers()
     ; Defer automatic panel captures until the drag ends.
     If InventoryLeftHeld() && WinActive("ahk_id " game)
@@ -245,7 +245,8 @@ Return
 InventoryModifierKeys()
 {
     local
-    static keys := {160: "LShift", 161: "RShift", 162: "LControl", 163: "RControl"}
+    static keys := {160: "LShift", 161: "RShift", 162: "LControl", 163: "RControl"
+        , 164: "LAlt", 165: "RAlt"}
     release := ""
     For vk, name in keys
         If (DllCall("GetAsyncKeyState", "Int", vk, "Short") & 0x8000)
@@ -685,40 +686,61 @@ InventoryAlt(id, altKey)
     KeyWait, %altKey%
     If (session != id || sending || A_PriorKey != altKey || grids[key].tab != tab)
         Return
-    If (InventoryCell(x, y) = key && col = x && row = y)
+    folder := LinuxCaptureFolder()
+    If (FileExist(folder "\overlay") && !InventoryModifiersIdle(folder))
+        Return
+    If (session = id && !sending && grids[key].tab = tab
+        && InventoryCell(x, y) = key && col = x && row = y)
     {
         InventoryTrace(altKey)
         InventoryCopy(id, 1)
     }
 }
 
+InventoryCtrlDown()
+{
+    ; The hook's physical flag may outlive a Ctrl+click in Wine.
+    Return DllCall("GetAsyncKeyState", "Int", 0x11, "Short") & 0x8000
+}
+
+InventorySendCopy()
+{
+    local
+    global game, sending
+    If (sending || !WinActive("ahk_id " game) || InventoryLeftHeld())
+        Return 0
+    sending := 1
+    pressedCtrl := !InventoryCtrlDown()
+    Try
+    {
+        If pressedCtrl
+            SendEvent, {Blind}{LControl down}
+        ; A plain C opens Character and closes the merchant.
+        If (!WinActive("ahk_id " game) || !InventoryCtrlDown())
+            Return 0
+        SendEvent, {Blind}{SC02E down}
+        Sleep, 35
+        SendEvent, {Blind}{SC02E up}
+        Return 1
+    }
+    Finally
+    {
+        If pressedCtrl
+            SendEvent, {Blind}{LControl up}
+        sending := 0
+    }
+}
+
 InventoryCopy(id, sendCopy)
 {
-    global sending, game, session, grids
+    global game, session, grids
     If !(key := InventoryCell(col, row))
         Return
     g := grids[key]
     tab := g.tab, revision := g.revision
     seq := DllCall("GetClipboardSequenceNumber")
-    If sendCopy
-    {
-        pressedCtrl := !GetKeyState("Ctrl", "P")
-        sending := 1
-        Try
-        {
-            If pressedCtrl
-                SendEvent, {Blind}{LControl down}
-            SendEvent, {Blind}{SC02E down}
-            Sleep, 35
-            SendEvent, {Blind}{SC02E up}
-        }
-        Finally
-        {
-            If pressedCtrl
-                SendEvent, {Blind}{LControl up}
-            sending := 0
-        }
-    }
+    If (sendCopy && !InventorySendCopy())
+        Return InventoryTrace("copy cancelled before C")
     Loop, 35
     {
         Sleep, 12

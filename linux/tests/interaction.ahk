@@ -10,6 +10,7 @@ folder := LinuxCaptureFolder()
 FileCreateDir, %folder%
 FileAppend,, % folder "\overlay"
 Gui, New, +Hwndgame
+Gui, Add, Edit, x5 y45 w140 h25
 Gui, Show, w160 h100, Interaction test
 WinWaitActive, ahk_id %game%,, 3
 If ErrorLevel
@@ -17,6 +18,7 @@ If ErrorLevel
 OnMessage(0x201, "TestClick")
 OnMessage(0x202, "TestClick")
 invEnabled := 1, armed := 0, grids := {}, session := "", sending := 0
+savedClipboard := ClipboardAll
 SetTimer, Answer, 10
 Try
 {
@@ -45,6 +47,22 @@ Try
     sending := 0
     Tick(2)
     AssertClick("interact", "release stale Ctrl")
+    AssertCopy(0)
+    SendEvent, {Blind}{LControl down}
+    AssertCopy(1)
+    SendEvent, {Blind}{LControl up}
+    For _, alt in ["LAlt", "RAlt"]
+    {
+        response := "busy"
+        SendEvent, % "{Blind}{" alt " down}"
+        Tick(2)
+        AssertCtrlClick("link", "preserve held " alt)
+        response := "idle"
+        Tick(1)
+        AssertCtrlClick("link", "one idle reply for " alt)
+        Tick(1)
+        AssertCtrlClick("ctrl", "release stale " alt)
+    }
 }
 Catch e
 {
@@ -53,10 +71,27 @@ Catch e
 }
 Finally
 {
-    SendEvent, {Blind}{LShift up}{LControl up}
+    SendEvent, {Blind}{LShift up}{LControl up}{LAlt up}{RAlt up}
+    Clipboard := savedClipboard
 }
 FileAppend, interaction tests OK, *
 ExitApp, 0
+
+AssertCopy(held)
+{
+    global game, sending
+    expected := "item " A_TickCount
+    ControlSetText, Edit1, %expected%, ahk_id %game%
+    ControlFocus, Edit1, ahk_id %game%
+    ; Select the whole field. A bare C would replace the selection.
+    SendMessage, 0xB1, 0, -1, Edit1, ahk_id %game%
+    If !InventorySendCopy()
+        Throw Exception("copy cancelled")
+    Sleep, 80
+    ControlGetText, actual, Edit1, ahk_id %game%
+    If (Clipboard != expected || actual != expected || !!InventoryCtrlDown() != held || sending)
+        Throw Exception("Ctrl+C failed with prior Ctrl state " held ", field " actual)
+}
 
 Answer:
     If (response = "timeout")
@@ -78,9 +113,17 @@ TestClick(wParam, lParam, message)
 {
     global clicks
     If (message = 0x201)
-        clicks .= GetKeyState("Shift") ? "attack" : GetKeyState("Ctrl") ? "ctrl" : "interact"
+        clicks .= GetKeyState("Shift") ? "attack" : !GetKeyState("Ctrl") ? "interact"
+            : GetKeyState("Alt") ? "link" : "ctrl"
     Else
         clicks .= "-up"
+}
+
+AssertCtrlClick(expected, reason)
+{
+    SendEvent, {Blind}{LControl down}
+    AssertClick(expected, reason)
+    SendEvent, {Blind}{LControl up}
 }
 
 AssertClick(expected, reason)
