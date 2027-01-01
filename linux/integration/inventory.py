@@ -120,28 +120,91 @@ def overlaps(first, second):
     return x < a + width and a < x + w and y < b + height and b < y + h
 
 
+def cell_background(pixels, left, top):
+    """Sample the interior, clear of frame borders and grid lines."""
+    green = dark = 0
+    # 11 x 11 samples in a 70-71 px cell. Even a narrow weapon with no
+    # artwork in one corner still has a red, blue or green background there.
+    for x in range(left+8, left+63, 5):
+        for y in range(top+8, top+63, 5):
+            r, g, b = pixels[x, y][:3]
+            green += 25 <= g <= 85 and max(r, b) <= 15
+            dark += max(r, g, b) < 25
+    if green >= 8:
+        return "hover"
+    if dark >= 110:
+        return "empty"
+    return "item"
+
+
 def footprint(image, col, row, size, grid=BAG, occupied=()):
-    """Prefer free cells and avoid crossing intact grid lines."""
+    """Locate an item on the current grid or, for older clients, the opening panel."""
     w, h = size
     cols, rows = len(grid.x)-1, len(grid.y)-1
     if not (0 <= col < cols and 0 <= row < rows and 1 <= w <= 2 and 1 <= h <= 4):
         raise ValueError("Invalid inventory cell")
+    candidates = [(x, y) for x in range(max(0, col-w+1), min(col, cols-w)+1)
+                  for y in range(max(0, row-h+1), min(row, rows-h)+1)]
+    if len(candidates) == 1:
+        return *candidates[0], w, h
+
     pixels = image.load()
+    xs, ys = grid.x, grid.y
+    empty = {}
+    if image.size == grid.size:
+        xs = tuple(x - xs[0] for x in xs)
+        ys = tuple(y - ys[0] for y in ys)
+
+        @lru_cache(None)
+        def background(i, j):
+            return cell_background(pixels, xs[i], ys[j])
+
+        # PoE tints the hovered item green. Inspect all placements containing
+        # the copied cell before trusting dividers obscured by the tooltip.
+        matches = []
+        highlighted = set()
+        for x, y in candidates:
+            cells = {(i, j): background(i, j) for i in range(x, x+w) for j in range(y, y+h)}
+            empty[x, y] = sum(value == "empty" for value in cells.values())
+            hover = {cell for cell, value in cells.items() if value == "hover"}
+            highlighted.update(hover)
+            if len(hover) == w*h:
+                matches.append((x, y))
+        if len(matches) == 1:
+            return *matches[0], w, h
+        # Dense artwork can cover the tint of entire cells, even the one
+        # under the cursor. Require a visible majority spanning all four
+        # edges so a smaller neighbour cannot pull the frame towards it.
+        if not matches and len(highlighted) > w*h // 2:
+            lit_x, lit_y = zip(*highlighted)
+            left, top = min(lit_x), min(lit_y)
+            if (max(lit_x) - left + 1 == w and max(lit_y) - top + 1 == h
+                    and empty.get((left, top)) == 0):
+                return left, top, w, h
+        # A previous frame at the cursor may belong to a replaced item.
+        occupied = [rect for rect in occupied if not overlaps(rect, (col, row, 1, 1))]
 
     @lru_cache(None)
     def seam(vertical, index, segment):
-        edges, spans = (grid.x, grid.y) if vertical else (grid.y, grid.x)
+        edges, spans = (xs, ys) if vertical else (ys, xs)
         if index in (0, len(edges)-1):
             return 20
 
         def intensity(p, q):
-            # Green retains contrast against the red background of unusable gear.
-            channel = 1 if grid == SHOP else 0
-            return pixels[p, q][channel] if vertical else pixels[q, p][channel]
+            # Gold has both red and green. A red or green cell tint only lifts one.
+            rgb = pixels[p, q] if vertical else pixels[q, p]
+            return min(rgb[0], rgb[1])
 
         def contrast(p):
-            return sum(intensity(p, q) > max(intensity(p-2, q), intensity(p+2, q)) + 21
-                       for q in range(spans[segment]+6, spans[segment+1]-5, 3))
+            # A neighbouring item can hide one flank of a divider. Count each
+            # side separately so alternating highlights don't form a full line.
+            before = after = 0
+            for q in range(spans[segment]+6, spans[segment+1]-5, 3):
+                threshold = intensity(p, q) - 21
+                before += intensity(p-2, q) < threshold
+                after += intensity(p+2, q) < threshold
+            return max(before, after)
+
         return max(contrast(edges[index]+d) for d in (-1, 0, 1))
 
     def score(pos):
@@ -159,10 +222,8 @@ def footprint(image, col, row, size, grid=BAG, occupied=()):
                         for j in range(y+1, y+h))
         rect = (x, y, w, h)
         free = all(other == rect or not overlaps(rect, other) for other in occupied)
-        return free, -dividers, vertical + horizontal
+        return free, -empty.get(pos, 0), -dividers, vertical + horizontal
 
-    candidates = [(x, y) for x in range(max(0, col-w+1), min(col, cols-w)+1)
-                  for y in range(max(0, row-h+1), min(row, rows-h)+1)]
     left, top = max(candidates, key=score)
     return left, top, w, h
 
@@ -289,12 +350,16 @@ def log_evaluation(ident, result, pos):
         level = logging.ERROR
     elif ml.get("issues") or ml.get("unknown_modifiers"):
         level = logging.WARNING
+    reason = estimate.get("review_reason", ml.get("reason"))
+    craft = result.get("craft")
+    slots = (" free_prefix={free_prefix} free_suffix={free_suffix} weak={weak} low_tier={low_tier}".format(**craft)
+             if craft else "")
     logging.log(level, "Evaluation #%s job=%s panel=%s pos=%s base=%r kind=%r ilvl=%s color=%s "
-                "mode=%s reason=%s score=%s threshold=%s ms=%s issues=%s unknown=%d",
+                "mode=%s reason=%s score=%s threshold=%s ms=%s issues=%s unknown=%d%s",
                 ident, result["request_id"], result["panel"], pos, result["base"], result["kind"],
-                result["ilvl"], result["color"], ml.get("mode", "legacy"), ml.get("reason"),
+                result["ilvl"], result["color"], ml.get("mode", "legacy"), reason,
                 ml.get("score"), ml.get("threshold"), ml.get("elapsed_ms"), ml.get("issues", []),
-                len(ml.get("unknown_modifiers", [])))
+                len(ml.get("unknown_modifiers", [])), slots)
 
 
 def serve(spool):
@@ -317,6 +382,7 @@ def process_jobs(spool, trace):
         forward_input(trace)
         for job in sorted(folder.glob("*.job"), key=lambda p: p.stat().st_mtime_ns):
             item_text = ident = None
+            snapshot = job.with_suffix(".grid.bmp")
             try:
                 session, action = job.stem.split("_", 1)
                 if action == "open":
@@ -364,6 +430,11 @@ def process_jobs(spool, trace):
                     grid, image, frames = views[name]
                     result = router.evaluate(item_text, profile) if router else evaluate(item_text, profile)
                     result.update(panel=name, request_id=job.stem)
+                    if snapshot.exists():
+                        with Image.open(snapshot) as current:
+                            if current.size != grid.size:
+                                raise ValueError("Unexpected inventory grid dimensions")
+                            image = current.convert("RGB")
                     pos = footprint(image, int(col), int(row), dimensions(result), grid, frames)
                     ident = record(db, item_text, result, pos)
                     log_evaluation(ident, result, pos)
@@ -375,6 +446,7 @@ def process_jobs(spool, trace):
                     logging.error("Unsaved item job=%s text=%r", job.stem, item_text,
                                   extra={"private_item": True})
             finally:
+                snapshot.unlink(missing_ok=True)
                 job.unlink(missing_ok=True)
         time.sleep(0.025)
 

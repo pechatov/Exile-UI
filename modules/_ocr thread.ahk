@@ -3,6 +3,7 @@
 #SingleInstance Force
 #Requires AutoHotkey >=1.1.36 <2
 #Include data\JSON.ahk
+#Include %A_WorkingDir%\..\integration\linux-capture.ahk
 #Include %A_WorkingDir%\..\integration\linux-ocr.ahk
 
 SetBatchLines, -1
@@ -163,13 +164,18 @@ ScreenCap()
 {
 	global
 
-	If runeshaping
+	If runeshaping || FileExist(LinuxCaptureFolder())
 	{
 		VarSetCapacity(origin, 8, 0)
 		DllCall("ClientToScreen", "Ptr", poe_client.1, "Ptr", &origin)
 		left := NumGet(origin, 0, "Int") + clip.1 + (blackbars ? blackbars.1 : 0)
 		top := NumGet(origin, 4, "Int") + clip.2 + (blackbars ? blackbars.2 : 0)
-		pBitmap := Gdip_BitmapFromScreen(left "|" top "|" clip.3 "|" clip.4)
+		pBitmap := LinuxGameBitmap(left, top, Round(clip.3), Round(clip.4))
+		If (pBitmap <= 0)
+		{
+			StringSend("OCR failed")
+			ExitApp
+		}
 	}
 	Else
 	{

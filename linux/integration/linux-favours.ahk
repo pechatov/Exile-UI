@@ -1,16 +1,35 @@
-; A single delayed frame per manual click. Only the matching grid leaves Wine.
+; Check the panel after a click. Only a matching grid goes to the price worker.
 #IfWinActive ahk_group poe_window
-~LButton Up::LinuxLeftButtonUp()
 SC03E::LinuxFavoursRequest(1)
 ~SC017::LinuxInventoryTrigger(0)
 F6::LinuxInventoryTrigger(1)
 #IfWinActive
 
-LinuxLeftButtonUp()
+; A global LButton hotkey makes Wine wait for AHK on every mouse movement.
+; Favours and stash tabs only need one notification when a click ends.
+LinuxWatchClick()
 {
+    local
+    pressed := DllCall("GetAsyncKeyState", "Int", 0x01, "Short") & 0x8000
+    If !LinuxClickReleased(pressed, WinActive("ahk_group poe_window"))
+        Return
+    If GetKeyState("Ctrl") || GetKeyState("Alt") || GetKeyState("Shift") || GetKeyState("LWin") || GetKeyState("RWin")
+        Return
     If LinuxStashHeader()
         SetTimer, LinuxStashSwitch, -220
     LinuxFavoursRequest()
+}
+
+LinuxClickReleased(pressed, focused)
+{
+    static held := 0, armed := 0
+    If (pressed && !held)
+        armed := !!focused
+    If !focused
+        armed := 0
+    released := held && !pressed && armed
+    held := pressed
+    Return released
 }
 
 LinuxFavoursGame()
@@ -32,6 +51,11 @@ LinuxFavoursHotkeys(state)
     Hotkey, ~Space Up, LinuxFavoursClose, %mode%
     Hotkey, ~SC017 Up, LinuxFavoursClose, %mode%
     Hotkey, IfWinActive
+}
+
+LinuxFavoursBitmap(region, ox, oy, x, y, w, h)
+{
+    Return LinuxGameBitmap(ox + x, oy + y, w, h, region)
 }
 
 LinuxFavoursDeferBorder(bmp)
@@ -64,7 +88,7 @@ LinuxFavoursDeferScreen()
     global vars
     ; A tooltip can hide the title when selecting an item. Check the red
     ; border just outside the grid, away from the price labels.
-    bmp := Gdip_BitmapFromScreen((vars.client.x + 1695) "|" (vars.client.y + 440) "|1|501")
+    bmp := LinuxFavoursBitmap("defer", vars.client.x, vars.client.y, 1695, 440, 1, 501)
     If (bmp <= 0)
         Return 0
     keep := LinuxFavoursDeferBorder(bmp)
@@ -127,7 +151,7 @@ LinuxFavoursFooterScreen(ox, oy)
     ; The metal edge below the grid stays visible under an item tooltip.
     static samples := [[1090,1070,0x605146],[1162,1071,0x756559],[1230,1071,0x948274]
         , [1292,1070,0x7b6c63],[1363,1073,0x796b5f],[1425,1071,0x987a65]]
-    bmp := Gdip_BitmapFromScreen((ox + 1090) "|" (oy + 1070) "|336|4")
+    bmp := LinuxFavoursBitmap("footer", ox, oy, 1090, 1070, 336, 4)
     If (bmp <= 0)
         Return 0
     hits := 0
@@ -140,7 +164,7 @@ LinuxFavoursFooterScreen(ox, oy)
 LinuxFavoursTitleScreen(ox, oy)
 {
     local
-    bmp := Gdip_BitmapFromScreen((ox + 920) "|" (oy + 180) "|788|108")
+    bmp := LinuxFavoursBitmap("title", ox, oy, 920, 180, 788, 108)
     If (bmp <= 0)
         Return 0
     visible := LinuxFavoursTitleMatches(bmp)
@@ -213,9 +237,9 @@ LinuxFavoursCapture()
             LinuxFavoursClose()
         Return
     }
-    vars.favoursPending := ""
     If vars.favours.path
     {
+        vars.favoursPending := ""
         If FileExist(vars.favours.path ".scan")
             LinuxFavoursDraw(1)
         Else
@@ -225,7 +249,14 @@ LinuxFavoursCapture()
     EnvGet, spool, EXILE_UI_OCR
     If !FileExist(spool "\favours")
         Return
-    grid := Gdip_BitmapFromScreen((vars.client.x + 849) "|" (vars.client.y + 356) "|843|703")
+    grid := LinuxFavoursBitmap("grid", vars.client.x, vars.client.y, 849, 356, 843, 703)
+    If (job != vars.favoursPending)
+    {
+        If (grid > 0)
+            Gdip_DisposeImage(grid)
+        Return
+    }
+    vars.favoursPending := ""
     If (grid <= 0)
         Return
     path := spool "\favours\" DllCall("GetCurrentProcessId") "-" A_TickCount
@@ -258,6 +289,10 @@ LinuxFavoursDraw(restore := 0)
             Return
     }
     Else If !restore || !FileExist(path ".view.bmp")
+        Return
+    ; Gamescope reads the same atomic .view.bmp without a second Wine window.
+    EnvGet, spool, EXILE_UI_OCR
+    If FileExist(spool "\favours\wayland\overlay")
         Return
     old := "Favours" vars.favours.layer
     vars.favours.layer := !vars.favours.layer

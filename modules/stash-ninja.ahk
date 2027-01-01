@@ -342,7 +342,7 @@ Stash(mode, test := 0)
 	Gui, %GUI_name%: Add, Progress, % "Disabled xp yp wp hp BackgroundBlack", % 0
 
 	LinuxStashPrepare(hwnd_stash)
-	Gui, %GUI_name%: Show, % "NA x" vars.client.x " y" vars.client.y
+	Gui, %GUI_name%: Show, % "NA x" vars.client.x " y" vars.client.y, Exile UI: Stash prices
 	LLK_Overlay(hwnd_stash, "show",, GUI_name), LLK_Overlay(hwnd_old, "destroy")
 	vars.stash.GUI := 1, vars.stash.wait := 0
 	If (mode != "refresh") && WinExist("ahk_id " vars.hwnd.settings.main) && (vars.settings.active = "stash-ninja")

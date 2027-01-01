@@ -185,9 +185,13 @@ Screenchecks_ImageSearch(name := "") ;performing image screen-checks: use parame
 	If !name && !Settings_ScreenChecksValid("image").1.Count()
 		Return
 
-	pHaystack := Gdip_BitmapFromHWND(vars.hwnd.poe_client, 1) ;take screenshot from client
-	If settings.general.blackbars
-		pCopy := Gdip_CloneBitmapArea(pHaystack, vars.client.x - vars.monitor.x, 0, vars.client.w, vars.client.h,, 1), Gdip_DisposeBitmap(pHaystack), pHaystack := pCopy
+	wayland := FileExist(LinuxCaptureFolder())
+	If !wayland
+	{
+		pHaystack := Gdip_BitmapFromHWND(vars.hwnd.poe_client, 1)
+		If settings.general.blackbars
+			pCopy := Gdip_CloneBitmapArea(pHaystack, vars.client.x - vars.monitor.x, 0, vars.client.w, vars.client.h,, 1), Gdip_DisposeBitmap(pHaystack), pHaystack := pCopy
+	}
 
 	For index, val in vars.imagesearch.search
 	{
@@ -210,12 +214,22 @@ Screenchecks_ImageSearch(name := "") ;performing image screen-checks: use parame
 		Else x1 := vars.imagesearch[val].x1, y1 := vars.imagesearch[val].y1, x2 := vars.imagesearch[val].x2, y2 := vars.imagesearch[val].y2
 
 		pNeedle := Gdip_CreateBitmapFromHBITMAP(vars.pics.screen_checks[val]) ;load the reference image
-		If InStr(val, "runeshaping") && !settings_menu
+		If wayland || (InStr(val, "runeshaping") && !settings_menu)
 		{
-			header := Gdip_BitmapFromScreen((vars.client.x + x1) "|" (vars.client.y + y1) "|" (x2 - x1) "|" (y2 - y1))
-			match := Gdip_ImageSearch(header, pNeedle, LIST, 0, 0, 0, 0, vars.imagesearch.variation)
-			Gdip_DisposeImage(header)
-			LIST := x1 "," y1
+			; Calibration searches the whole client. Normal checks only need the saved area.
+			w := settings_menu ? vars.client.w : x2 - x1, h := settings_menu ? vars.client.h : y2 - y1
+			header := LinuxGameBitmap(vars.client.x + x1, vars.client.y + y1, w, h)
+			match := 0
+			If (header > 0)
+			{
+				match := Gdip_ImageSearch(header, pNeedle, LIST, 0, 0, 0, 0, vars.imagesearch.variation,, 1, 1)
+				Gdip_DisposeImage(header)
+				If (match > 0)
+				{
+					pos := StrSplit(LIST, ",")
+					LIST := (x1 + pos.1) "," (y1 + pos.2)
+				}
+			}
 		}
 		Else match := Gdip_ImageSearch(pHaystack, pNeedle, LIST, x1, y1, x2, y2, vars.imagesearch.variation,, 1, 1)
 		If (match > 0) ;search within the screenshot
@@ -239,14 +253,16 @@ Screenchecks_ImageSearch(name := "") ;performing image screen-checks: use parame
 				}
 			}
 			Gdip_DisposeImage(pNeedle)
-			Gdip_DisposeImage(pHaystack)
+			If pHaystack
+				Gdip_DisposeImage(pHaystack)
 			Return 1
 		}
 		Else Gdip_DisposeImage(pNeedle)
 		If name
 			break
 	}
-	Gdip_DisposeImage(pHaystack)
+	If pHaystack
+		Gdip_DisposeImage(pHaystack)
 	Return 0
 }
 

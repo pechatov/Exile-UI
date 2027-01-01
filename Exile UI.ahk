@@ -3,7 +3,6 @@
 #SingleInstance Force
 #Requires AutoHotkey >=1.1.36 <2 64-bit
 #InstallKeybdHook
-#InstallMouseHook
 #Hotstring NoMouse
 #UseHook
 #IfTimeout 100
@@ -133,6 +132,8 @@ If (check := LLK_IniRead(vars.iniDir "\config.ini", "versions", "reload settings
 }
 LLK_Log("+++ tool is running +++")
 SetTimer, LinuxPaint, 250
+If vars.poe_version && (settings.features.favours || settings.features.stash)
+	SetTimer, LinuxWatchClick, 15
 
 Menu, Tray, Add
 Menu, Tray, Add, Settings, Settings_menu
@@ -141,6 +142,7 @@ For key, val in vars.addons.list
 	func := val.info.classname, vars.addons.list[key].func := new %func%(val.info.name)
 Return
 
+#Include %A_ScriptDir%\..\integration\linux-capture.ahk
 #Include %A_ScriptDir%\..\integration\linux-hotkeys.ahk
 #Include modules\_functions.ahk
 #Include modules\profile-path.ahk
@@ -183,6 +185,8 @@ Exit()
 	local
 	global vars, settings, Json
 
+	If vars.favours.path
+		LinuxFavoursClose()
 	Gdip_Shutdown(vars.general.Gdip)
 	vars.log.file.Close()
 

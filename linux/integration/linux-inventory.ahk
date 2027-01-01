@@ -3,6 +3,7 @@
 #SingleInstance Force
 #Requires AutoHotkey >=1.1.36 <2 64-bit
 #IfTimeout 100
+#Include %A_ScriptDir%\linux-capture.ahk
 #Include %A_ScriptDir%\..\app\data\External Functions.ahk
 #Include %A_ScriptDir%\..\app\modules\profile-path.ahk
 SetBatchLines, -1
@@ -84,27 +85,88 @@ Return
 Return
 #If
 
-; Enable session hooks only while an inventory/shop panel is open.
-InventoryHotkeys(sessionOn, armedOn, shopOn)
+; Even an inactive #If mouse binding sends every motion through Wine's hook.
+; Keep keyboard shortcuts armed, but unregister all mouse buttons over the Atlas.
+InventoryWatchMouse()
+{
+    global armed, game, grids
+    If !armed
+        Return
+    focused := WinActive("ahk_id " game)
+    key := focused ? InventoryInside() : ""
+    g := grids.inventory
+    native := g.buttons && FileExist(g.buttons)
+    ; A drag can start outside the bag. Only clear a frame on release if
+    ; the press itself was inside, even when the pointer has since left.
+    held := InventoryLeftHeld()
+    If (native && focused && held && !g.held && key = "inventory")
+        InventoryLeftDown()
+    If (g.held && !held && IsObject(g.click) && native)
+        InventoryLeftClick()
+    If IsObject(g)
+        g.held := !!held
+    over := focused && ((key && !(native && key = "inventory")) || InventoryTabHit())
+    ; Never arm halfway through a drag. A click that began on an item must
+    ; still deliver its release if the cursor moves out of the grid.
+    If (focused && (over || IsObject(g.click)) && held)
+        Return
+    InventoryHotkeys(over, 1, grids.HasKey("shop"))
+    If (native && FileExist(g.buttons ".press"))
+        InventorySidePress(g)
+}
+
+InventorySidePress(g)
+{
+    global session, sending, grids
+    path := g.buttons ".press"
+    FileRead, data, %path%
+    FileDelete, %path%
+    If (sending || !RegExMatch(data, "^(8|9) (\d+) (\d+)$", hit))
+        Return
+    ; Never copy a different item if the pointer moved during delivery.
+    If (grids.inventory != g || InventoryCell(col, row) != "inventory")
+        Return
+    If (col != Floor((hit2 - g.x) * g.cols / g.w) || row != Floor((hit3 - g.y) * g.rows / g.h))
+        Return
+    InventoryTrace(hit1 = 8 ? "XButton1" : "XButton2")
+    InventoryCopy(session, 1)
+}
+
+InventoryLeftHeld()
+{
+    Return DllCall("GetAsyncKeyState", "Int", 0x01, "Short") & 0x8000
+}
+
+InventoryHotkeys(mouseOn, armedOn, shopOn)
 {
     local
-    static sState := -1, aState := -1, tState := -1
-    If (sessionOn != sState)
+    static mouse := -1, wheel := -1, aState := -1, tState := -1
+    If (mouseOn != mouse)
     {
-        sState := sessionOn
-        mode := sessionOn ? "On" : "Off"
+        mouse := mouseOn
+        mode := mouseOn ? "On" : "Off"
         Hotkey, IfWinActive, ahk_class POEWindowClass
         Hotkey, ~*LButton, InventoryLeftDown, %mode%
         Hotkey, ~*LButton Up, InventoryLeftClick, %mode%
+        Hotkey, If, InventoryInside()
+        Hotkey, *XButton1, %mode%
+        Hotkey, *XButton2, %mode%
+        Hotkey, If
+    }
+    If (wheel != (mouseOn && shopOn))
+    {
+        wheel := mouseOn && shopOn
+        mode := wheel ? "On" : "Off"
+        Hotkey, IfWinActive, ahk_class POEWindowClass
+        Hotkey, ~*WheelUp, InventoryShopWheel, %mode%
+        Hotkey, ~*WheelDown, InventoryShopWheel, %mode%
         Hotkey, IfWinActive
     }
     If (armedOn != aState)
     {
         aState := armedOn
         mode := armedOn ? "On" : "Off"
-        Hotkey, If, InventoryInside()
-        Hotkey, *XButton1, %mode%
-        Hotkey, *XButton2, %mode%
+        SetTimer, InventoryWatchMouse, % armedOn ? 15 : "Off"
         Hotkey, If, !sending && InventoryInside()
         Hotkey, ~$LAlt, %mode%
         Hotkey, ~$RAlt, %mode%
@@ -116,8 +178,6 @@ InventoryHotkeys(sessionOn, armedOn, shopOn)
         tState := shopOn
         mode := shopOn ? "On" : "Off"
         Hotkey, IfWinActive, ahk_class POEWindowClass
-        Hotkey, ~*WheelUp, InventoryShopWheel, %mode%
-        Hotkey, ~*WheelDown, InventoryShopWheel, %mode%
         Hotkey, ~*Left, InventoryTab, %mode%
         Hotkey, ~*Right, InventoryTab, %mode%
         Hotkey, IfWinActive
@@ -169,6 +229,11 @@ InventoryShopWheel()
 InventoryWatch:
     If !WinExist("ahk_id " game) || !FileExist(spool)
         ExitApp
+    ; Stale Shift turns clicks into attacks. Stale Alt turns Ctrl+click into a chat link.
+    InventoryCheckModifiers()
+    ; Defer automatic panel captures until the drag ends.
+    If InventoryLeftHeld() && WinActive("ahk_id " game)
+        Return
     If armed
         InventoryCheckPanels()
     Else If (session && !WinActive("ahk_id " game))
@@ -176,6 +241,61 @@ InventoryWatch:
     If (invEnabled && A_TickCount < hideoutUntil && !pendingOpen && (!session || (armed && !grids.HasKey("inventory"))))
         InventoryDetectBag()
 Return
+
+InventoryModifierKeys()
+{
+    local
+    static keys := {160: "LShift", 161: "RShift", 162: "LControl", 163: "RControl"
+        , 164: "LAlt", 165: "RAlt"}
+    release := ""
+    For vk, name in keys
+        If (DllCall("GetAsyncKeyState", "Int", vk, "Short") & 0x8000)
+            release .= "{" name " up}"
+    Return release
+}
+
+InventoryModifiersIdle(folder)
+{
+    local
+    start := A_TickCount
+    path := folder "\" DllCall("GetCurrentProcessId") "-" start "-modifiers"
+    FileAppend,, % path ".grab"
+    If ErrorLevel
+        Return 0
+    While (FileExist(path ".grab") && A_TickCount - start < 120)
+        Sleep, 10
+    Try FileDelete, % path ".grab"
+    idle := FileExist(path ".idle") && A_TickCount - start < 120
+    Try FileDelete, % path ".idle"
+    Try FileDelete, % path ".busy"
+    Return idle
+}
+
+; Only release the same stale keys after two independent Gamescope replies.
+; The cursor can leave the bag before the physical key comes up.
+InventoryCheckModifiers()
+{
+    local
+    global game, invEnabled, sending
+    static previous := "", checked := 0
+    last := previous, previous := ""
+    If (!invEnabled || sending || !WinActive("ahk_id " game) || InventoryLeftHeld()
+        || !(release := InventoryModifierKeys()))
+        Return
+    folder := LinuxCaptureFolder()
+    If !FileExist(folder "\overlay")
+        Return
+    If (!InventoryModifiersIdle(folder) || !invEnabled || sending || !WinActive("ahk_id " game)
+        || InventoryLeftHeld() || InventoryModifierKeys() != release)
+        Return
+    If (last = release && A_TickCount - checked >= 75 && A_TickCount - checked < 500)
+    {
+        SendEvent, % "{Blind}" release
+        InventoryTrace("released stale modifiers " release)
+        Return
+    }
+    previous := release, checked := A_TickCount
+}
 
 InventoryDetectBag()
 {
@@ -185,7 +305,7 @@ InventoryDetectBag()
         Return
     id := session
     WinGetPos, ox, oy, width, height, ahk_id %game%
-    If (width != 3440 || height != 1440 || !InventoryPanelVisible("inventory", {corner: ""}, ox, oy))
+    If (width != 3440 || height != 1440 || InventoryPanelVisible("inventory", {corner: ""}, ox, oy) != 1)
         Return
     If (id != session || !invEnabled || A_TickCount >= hideoutUntil)
         Return
@@ -201,7 +321,7 @@ InventoryDetectBag()
 ; ignoring flat backgrounds that would also match a closed panel.
 InventoryCorner(ox, oy)
 {
-    bmp := Gdip_BitmapFromScreen((ox + 3424) "|" oy "|16|16")
+    bmp := LinuxGameBitmap(ox + 3424, oy, 16, 16)
     If (bmp <= 0)
         Return ""
     a := Gdip_GetPixel(bmp, 15, 0), b := Gdip_GetPixel(bmp, 15, 6)
@@ -224,9 +344,9 @@ InventoryPanelVisible(key, g, ox, oy)
     bag := key = "inventory"
     left := bag ? 320 : 250
     x := ox + (bag ? 2555 : 0) + left
-    bmp := Gdip_BitmapFromScreen(x "|" (oy + 80) (bag ? "|240|28" : "|310|84"))
+    bmp := LinuxGameBitmap(x, oy + 80, bag ? 240 : 310, bag ? 28 : 84)
     If (bmp <= 0)
-        Return 0
+        Return -1
     gold := 0, ink := 0
     For _, p in (bag ? bagGold : shopGold)
     {
@@ -271,7 +391,14 @@ InventoryCheckPanels()
     closed := []
     For key, g in grids
     {
-        If !active
+        If active && (width != 3440 || height != 1440 || ox != g.ox || oy != g.oy)
+            Return InventoryClear("window changed")
+        ; Gamescope can keep Wine focused while another host window is active.
+        ; An unavailable capture must not discard previously evaluated items.
+        visible := active ? InventoryPanelVisible(key, g, ox, oy) : -1
+        If (id != session)
+            Return
+        If (visible < 0)
         {
             If !g.paused
             {
@@ -280,11 +407,6 @@ InventoryCheckPanels()
             }
             Continue
         }
-        If (width != 3440 || height != 1440 || ox != g.ox || oy != g.oy)
-            Return InventoryClear("window changed")
-        visible := InventoryPanelVisible(key, g, ox, oy)
-        If (id != session)
-            Return
         If !visible
         {
             ; Ignore brief occlusion and transition frames.
@@ -312,7 +434,7 @@ InventoryCheckPanels()
         InventoryHidePanel(key, grids.Delete(key))
     }
     armed := grids.Count()
-    InventoryHotkeys(1, 1, grids.HasKey("shop") ? 1 : 0)
+    InventoryWatchMouse()
 }
 
 InventoryInside()
@@ -364,7 +486,7 @@ InventoryTabHit()
     MouseGetPos, mx, my
     g := grids.shop
     ; The coloured tabs sit between the Shop/Earnings selector and the grid.
-    Return (mx >= g.x && mx < g.x + g.w && my >= g.y - 47 && my < g.y)
+    Return (!g.paused && !g.misses && mx >= g.x && mx < g.x + g.w && my >= g.y - 47 && my < g.y)
 }
 
 InventoryTab()
@@ -399,7 +521,7 @@ InventoryRefreshShop()
     If (width != 3440 || height != 1440)
         Return InventoryFailure("unexpected window size " width "x" height)
     file := session "_tab" g.tab
-    shot := Gdip_BitmapFromScreen(ox "|" oy "|885|1140")
+    shot := LinuxGameBitmap(ox, oy, 885, 1140)
     If (shot <= 0)
         Return InventoryFailure("screen capture failed")
     err := Gdip_SaveBitmapToFile(shot, file ".bmp")
@@ -457,8 +579,8 @@ InventoryCapture()
     If (width != 3440 || height != 1440)
         Return InventoryFailure("unexpected window size " width "x" height)
     ; Capture only the two 885x1140 edge panels instead of the full 3440x1140 screen.
-    leftShot := Gdip_BitmapFromScreen(ox "|" oy "|885|1140")
-    rightShot := leftShot > 0 ? Gdip_BitmapFromScreen((ox + 2555) "|" oy "|885|1140") : 0
+    leftShot := LinuxGameBitmap(ox, oy, 885, 1140)
+    rightShot := leftShot > 0 ? LinuxGameBitmap(ox + 2555, oy, 885, 1140) : 0
     If (leftShot <= 0 || rightShot <= 0)
     {
         If (leftShot > 0)
@@ -529,7 +651,8 @@ InventoryPollReady()
             InventoryTrace("armed " key)
         }
         armed := grids.Count()
-        InventoryHotkeys(1, 1, grids.HasKey("shop") ? 1 : 0)
+        InventoryHotkeys(0, 1, grids.HasKey("shop"))
+        InventoryWatchMouse()
         Return
     }
     If (++pendingTries >= 36)
@@ -563,40 +686,61 @@ InventoryAlt(id, altKey)
     KeyWait, %altKey%
     If (session != id || sending || A_PriorKey != altKey || grids[key].tab != tab)
         Return
-    If (InventoryCell(x, y) = key && col = x && row = y)
+    folder := LinuxCaptureFolder()
+    If (FileExist(folder "\overlay") && !InventoryModifiersIdle(folder))
+        Return
+    If (session = id && !sending && grids[key].tab = tab
+        && InventoryCell(x, y) = key && col = x && row = y)
     {
         InventoryTrace(altKey)
         InventoryCopy(id, 1)
     }
 }
 
+InventoryCtrlDown()
+{
+    ; The hook's physical flag may outlive a Ctrl+click in Wine.
+    Return DllCall("GetAsyncKeyState", "Int", 0x11, "Short") & 0x8000
+}
+
+InventorySendCopy()
+{
+    local
+    global game, sending
+    If (sending || !WinActive("ahk_id " game) || InventoryLeftHeld())
+        Return 0
+    sending := 1
+    pressedCtrl := !InventoryCtrlDown()
+    Try
+    {
+        If pressedCtrl
+            SendEvent, {Blind}{LControl down}
+        ; A plain C opens Character and closes the merchant.
+        If (!WinActive("ahk_id " game) || !InventoryCtrlDown())
+            Return 0
+        SendEvent, {Blind}{SC02E down}
+        Sleep, 35
+        SendEvent, {Blind}{SC02E up}
+        Return 1
+    }
+    Finally
+    {
+        If pressedCtrl
+            SendEvent, {Blind}{LControl up}
+        sending := 0
+    }
+}
+
 InventoryCopy(id, sendCopy)
 {
-    global sending, game, session, grids
+    global game, session, grids
     If !(key := InventoryCell(col, row))
         Return
     g := grids[key]
     tab := g.tab, revision := g.revision
     seq := DllCall("GetClipboardSequenceNumber")
-    If sendCopy
-    {
-        pressedCtrl := !GetKeyState("Ctrl", "P")
-        sending := 1
-        Try
-        {
-            If pressedCtrl
-                SendEvent, {Blind}{LControl down}
-            SendEvent, {Blind}{SC02E down}
-            Sleep, 35
-            SendEvent, {Blind}{SC02E up}
-        }
-        Finally
-        {
-            If pressedCtrl
-                SendEvent, {Blind}{LControl up}
-            sending := 0
-        }
-    }
+    If (sendCopy && !InventorySendCopy())
+        Return InventoryTrace("copy cancelled before C")
     Loop, 35
     {
         Sleep, 12
@@ -616,10 +760,26 @@ InventoryCopy(id, sendCopy)
         Sleep, 12
     If (session != id || grids[key] != g || tab != g.tab || revision != g.revision || !WinActive("ahk_id " game))
         Return
-    InventoryQueueFrame(key, g, col, row, item)
+    ; Items can move or replace one another without reopening the backpack.
+    ; Only capture the grid on an explicit evaluation, never during a drag.
+    shot := 0
+    If (key = "inventory" && !RegExMatch(item, "^Item Class: (Stackable Currency|Rings|Amulets)\n"))
+    {
+        If InventoryLeftHeld()
+            Return
+        shot := LinuxGameBitmap(g.x, g.y, g.w, g.h)
+        If (shot <= 0)
+            Return InventoryTrace("ERROR inventory grid capture failed")
+        If (session != id || grids[key] != g || revision != g.revision || !WinActive("ahk_id " game) || InventoryLeftHeld())
+        {
+            Gdip_DisposeImage(shot)
+            Return
+        }
+    }
+    InventoryQueueFrame(key, g, col, row, item, shot)
 }
 
-InventoryQueueFrame(key, g, col, row, item := "")
+InventoryQueueFrame(key, g, col, row, item := "", shot := 0)
 {
     global session, serial
     action := item = "" ? "remove" : ""
@@ -628,12 +788,26 @@ InventoryQueueFrame(key, g, col, row, item := "")
         payload := key " " payload " " g.tab Chr(10) item
     file := session "_" action (++serial)
     SplitPath, file, requestId
+    ; The .job rename publishes the text and its matching snapshot together.
+    If shot
+    {
+        err := Gdip_SaveBitmapToFile(shot, file ".grid.bmp")
+        Gdip_DisposeImage(shot)
+        If err
+        {
+            FileDelete, % file ".grid.bmp"
+            Return InventoryTrace("ERROR cannot save grid job=" requestId)
+        }
+    }
     FileAppend, % payload, % file ".copy", UTF-8-RAW
+    If !ErrorLevel
+        FileMove, % file ".copy", % file ".job"
     If ErrorLevel
-        Return InventoryTrace("ERROR cannot write job=" requestId)
-    FileMove, % file ".copy", % file ".job"
-    If ErrorLevel
+    {
+        FileDelete, % file ".copy"
+        FileDelete, % file ".grid.bmp"
         Return InventoryTrace("ERROR cannot queue job=" requestId)
+    }
     InventoryTrace((action ? action : "copied") " " key " " col "," row " job=" requestId)
     g.queue.Push({file: file, tab: g.tab, start: A_TickCount})
     SetTimer, InventoryPollFrames, -12
@@ -700,7 +874,16 @@ InventoryBadge(key, g)
     Gui, %key%Badge:Margin, 9, 4
     Gui, %key%Badge:Font, s11 cFFCE78 Bold, Arial
     Gui, %key%Badge:Add, Text,, ALT / M4/5   EVALUATE
-    Gui, %key%Badge:Show, % "NA x" (g.x + g.w - 210) " y" (g.y + g.h + 17)
+    title := A_ScriptName
+    folder := LinuxCaptureFolder()
+    If (key = "inventory" && FileExist(folder "\overlay"))
+    {
+        id := DllCall("GetCurrentProcessId") "-" A_TickCount
+        g.buttons := folder "\bag-" id
+        g.held := !!InventoryLeftHeld()
+        title := "Exile UI: Bag " id " " g.x " " g.y " " g.w " " g.h
+    }
+    Gui, %key%Badge:Show, % "NA x" (g.x + g.w - 210) " y" (g.y + g.h + 17), %title%
 }
 
 InventoryShowFrame(key, g)
